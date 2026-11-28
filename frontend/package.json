@@ -5,7 +5,8 @@
     "ng": "ng",
     "start": "ng serve --port 4200",
     "build": "ng build",
-    "test": "ng test --watch=false --browsers=ChromeHeadless"
+    "test": "ng test --watch=false --browsers=ChromeHeadless",
+    "e2e": "playwright test"
   },
   "private": true,
   "dependencies": {
@@ -26,6 +27,7 @@
     "@angular-devkit/build-angular": "^18.2.0",
     "@angular/cli": "^18.2.0",
     "@angular/compiler-cli": "^18.2.0",
+    "@playwright/test": "^1.65.1",
     "@types/qrcode": "^1.5.5",
     "typescript": "~5.5.4"
   }

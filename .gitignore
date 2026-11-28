@@ -35,3 +35,6 @@ build/
 ### Local environment - never commit real secrets ###
 .env
 !.env.example
+frontend/test-results/
+frontend/e2e/screenshots/
+frontend/playwright-report/
