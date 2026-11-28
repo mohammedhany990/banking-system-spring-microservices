@@ -35,8 +35,7 @@ public class Card {
 
     private LocalDate expiryDate;
 
-    @Column(name = "cvv", nullable = false, length = 3)
-    private String cvv;
+    private java.math.BigDecimal spendingLimit;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)

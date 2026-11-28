@@ -17,7 +17,6 @@ public interface CardMapper {
 
     CardResponse toCardResponse(Card card);
 
-    @Mapping(target = "cvv", ignore = true)
     Card toCard(CardResponse cardResponse);
 
     List<CardResponse> toCardResponseList(List<Card> cards);

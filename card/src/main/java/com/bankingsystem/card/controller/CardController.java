@@ -177,4 +177,33 @@ public class CardController {
         return ResponseEntity.ok(response);
     }
 
+
+    @PutMapping("/{id}/freeze")
+    public ResponseEntity<ApiResponse<CardResponse>> freezeCard(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.<CardResponse>builder()
+                .success(true)
+                .message("Card frozen successfully")
+                .data(cardService.freezeCard(id))
+                .build());
+    }
+
+    @PutMapping("/{id}/unfreeze")
+    public ResponseEntity<ApiResponse<CardResponse>> unfreezeCard(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.<CardResponse>builder()
+                .success(true)
+                .message("Card unfrozen successfully")
+                .data(cardService.unfreezeCard(id))
+                .build());
+    }
+
+    @PutMapping("/{id}/limit")
+    public ResponseEntity<ApiResponse<CardResponse>> setSpendingLimit(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, java.math.BigDecimal> body) {
+        return ResponseEntity.ok(ApiResponse.<CardResponse>builder()
+                .success(true)
+                .message("Spending limit updated")
+                .data(cardService.setSpendingLimit(id, body.get("spendingLimit")))
+                .build());
+    }
 }

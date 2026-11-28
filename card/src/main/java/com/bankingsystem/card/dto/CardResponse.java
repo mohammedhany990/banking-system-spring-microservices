@@ -24,4 +24,5 @@ public class CardResponse {
     private CardType cardType;
     private CardStatus status;
     private Long accountId;
+    private java.math.BigDecimal spendingLimit;
 }

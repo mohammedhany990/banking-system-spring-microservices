@@ -2,7 +2,7 @@ package com.bankingsystem.card.helper;
 
 import java.time.LocalDate;
 import java.time.Year;
-import java.util.Random;
+import java.security.SecureRandom;
 
 import com.bankingsystem.card.entity.Card;
 import com.bankingsystem.card.entity.CardNetwork;
@@ -11,7 +11,7 @@ import com.bankingsystem.card.entity.CardType;
 
 public class CardUtils {
 
-    private static final Random random = new Random();
+    private static final SecureRandom random = new SecureRandom();
 
 
     public static Card generateCard(Long accountId, CardType type, CardNetwork network, String holderName) {
@@ -19,7 +19,6 @@ public class CardUtils {
                 .cardNumber(generateCardNumber(network))
                 .cardHolderName(holderName)
                 .expiryDate(generateExpiryDate())
-                .cvv(generateCVV(network))
                 .cardNetwork(network)
                 .cardType(type)
                 .status(CardStatus.ACTIVE)
@@ -62,7 +61,7 @@ public class CardUtils {
 
     private static int calculateLuhnCheckDigit(String number) {
         int sum = 0;
-        boolean alternate = false;
+        boolean alternate = true;
 
         for (int i = number.length() - 1; i >= 0; i--) {
             int digit = Character.getNumericValue(number.charAt(i));
