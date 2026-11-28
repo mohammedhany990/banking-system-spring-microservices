@@ -1,0 +1,64 @@
+import { Component, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterModule } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
+import { BankingService, BankAccount } from '../../core/banking.service';
+import { TranslatePipe } from '../../core/translate.pipe';
+
+@Component({
+  selector: 'app-statements',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe],
+  template: `
+  <h1>{{ 'statements.title' | t }}</h1>
+  <div class="panel">
+    <div class="form-row">
+      <label>{{ 'statements.pick' | t }}
+        <select [(ngModel)]="accountId">
+          <option *ngFor="let a of accounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+        </select>
+      </label>
+      <label>{{ 'statements.start' | t }}<input type="date" [(ngModel)]="from"></label>
+      <label>{{ 'statements.end' | t }}<input type="date" [(ngModel)]="to"></label>
+      <button class="inline-btn" (click)="download()" [disabled]="!accountId">{{ 'statements.downloadCsv' | t }}</button>
+    </div>
+    <p class="muted">{{ 'accountDetail.history' | t }}: <a *ngIf="accountId" [routerLink]="['/accounts', accountId]">{{ 'accountDetail.statement' | t }} →</a></p>
+    <div class="error" *ngIf="error">{{ error }}</div>
+  </div>`
+})
+export class StatementsComponent implements OnInit {
+  private auth = inject(AuthService);
+  private banking = inject(BankingService);
+
+  accounts: BankAccount[] = [];
+  accountId: number | null = null;
+  from = '';
+  to = '';
+  error = '';
+
+  ngOnInit() {
+    const cid = this.auth.customerId;
+    if (cid) {
+      this.banking.getMyAccounts(cid).subscribe(a => this.accounts = a);
+    }
+  }
+
+  download() {
+    this.error = '';
+    const from = this.from ? `${this.from}T00:00:00` : null;
+    const to = this.to ? `${this.to}T23:59:59` : null;
+    this.banking.statementCsv(this.accountId!, from, to).subscribe({
+      next: csv => {
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `statement-${this.accountId}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: e => this.error = e?.error?.message || 'Error'
+    });
+  }
+}

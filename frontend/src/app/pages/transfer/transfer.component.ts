@@ -1,0 +1,147 @@
+import { Component, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../core/auth.service';
+import { BankingService, BankAccount, Beneficiary } from '../../core/banking.service';
+import { TranslatePipe } from '../../core/translate.pipe';
+
+@Component({
+  selector: 'app-transfer',
+  standalone: true,
+  imports: [CommonModule, FormsModule, TranslatePipe],
+  template: `
+  <h1>{{ 'transfer.title' | t }}</h1>
+
+  <div class="panel">
+    <h2>{{ 'transfer.new' | t }}</h2>
+    <div class="tabs">
+      <button class="tab" [class.on]="mode === 'transfer'" (click)="mode = 'transfer'">{{ 'transfer.send' | t }}</button>
+      <button class="tab" [class.on]="mode === 'deposit'" (click)="mode = 'deposit'">{{ 'transfer.deposit' | t }}</button>
+      <button class="tab" [class.on]="mode === 'withdraw'" (click)="mode = 'withdraw'">{{ 'transfer.withdraw' | t }}</button>
+    </div>
+
+    <label>{{ (mode === 'transfer' ? 'common.from' : 'common.account') | t }}
+      <select [(ngModel)]="fromAccountId">
+        <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }} ({{ a.balance | number:'1.2-2' }})</option>
+      </select>
+    </label>
+
+    <label *ngIf="mode === 'transfer'">{{ 'common.to' | t }}
+      <select [(ngModel)]="toAccountId">
+        <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ 'transfer.toMyAccount' | t }}: {{ a.accountType }} · {{ a.accountNumber }}</option>
+        <option *ngFor="let b of beneficiaries" [ngValue]="b.accountId">{{ b.nickname }} · {{ b.accountNumber }}</option>
+      </select>
+    </label>
+
+    <label>{{ 'common.amount' | t }}<input type="number" min="0.01" step="0.01" [(ngModel)]="amount"></label>
+    <label>{{ 'common.description' | t }}<input [(ngModel)]="description"></label>
+    <button (click)="submit()" [disabled]="busy || !valid">{{ 'common.submit' | t }}</button>
+    <div class="success" *ngIf="doneMsg">{{ doneMsg | t }}</div>
+    <div class="error" *ngIf="error">{{ error }}</div>
+  </div>
+
+  <div class="panel">
+    <h2>{{ 'transfer.beneficiaries' | t }}</h2>
+    <div class="form-row">
+      <label>{{ 'transfer.nickname' | t }}<input [(ngModel)]="benNickname"></label>
+      <label>{{ 'transfer.accountNumber' | t }}<input [(ngModel)]="benAccountNumber"></label>
+      <button class="inline-btn" (click)="addBeneficiary()" [disabled]="!benNickname || !benAccountNumber">{{ 'transfer.addBeneficiary' | t }}</button>
+    </div>
+    <div class="success" *ngIf="benSaved">{{ 'transfer.beneficiarySaved' | t }}</div>
+    <div class="error" *ngIf="benError">{{ benError }}</div>
+    <div class="row-between" *ngFor="let b of beneficiaries">
+      <span>{{ b.nickname }} <span class="muted">· {{ b.accountNumber }}</span></span>
+      <button class="link" (click)="removeBeneficiary(b.id)">{{ 'common.delete' | t }}</button>
+    </div>
+    <p class="muted" *ngIf="beneficiaries.length === 0">{{ 'common.none' | t }}</p>
+  </div>`
+})
+export class TransferComponent implements OnInit {
+  private auth = inject(AuthService);
+  private banking = inject(BankingService);
+
+  accounts: BankAccount[] = [];
+  beneficiaries: Beneficiary[] = [];
+  mode: 'transfer' | 'deposit' | 'withdraw' = 'transfer';
+  fromAccountId: number | null = null;
+  toAccountId: number | null = null;
+  amount: number | null = null;
+  description = '';
+  busy = false;
+  doneMsg = '';
+  error = '';
+  benNickname = '';
+  benAccountNumber = '';
+  benSaved = false;
+  benError = '';
+
+  get activeAccounts(): BankAccount[] {
+    return this.accounts.filter(a => a.active);
+  }
+
+  get otherAccounts(): BankAccount[] {
+    return this.activeAccounts.filter(a => a.id !== this.fromAccountId);
+  }
+
+  get valid(): boolean {
+    if (!this.fromAccountId || !this.amount || this.amount <= 0) { return false; }
+    return this.mode !== 'transfer' || !!this.toAccountId;
+  }
+
+  ngOnInit() {
+    this.reload();
+  }
+
+  reload() {
+    const cid = this.auth.customerId;
+    if (cid) {
+      this.banking.getMyAccounts(cid).subscribe(a => this.accounts = a);
+    }
+    this.banking.listBeneficiaries().subscribe(b => this.beneficiaries = b);
+  }
+
+  submit() {
+    this.busy = true;
+    this.error = '';
+    this.doneMsg = '';
+    const key = crypto.randomUUID();
+    const amount = Number(this.amount);
+    const op = this.mode === 'deposit'
+      ? this.banking.deposit(this.fromAccountId!, amount, this.description, key)
+      : this.mode === 'withdraw'
+        ? this.banking.withdraw(this.fromAccountId!, amount, this.description, key)
+        : this.banking.transfer(this.fromAccountId!, this.toAccountId!, amount, this.description, key);
+    op.subscribe({
+      next: () => {
+        this.busy = false;
+        this.doneMsg = this.mode === 'transfer' ? 'transfer.sent' : 'transfer.done';
+        this.amount = null;
+        this.description = '';
+        this.reload();
+      },
+      error: e => {
+        this.busy = false;
+        this.error = e?.error?.message || 'Operation failed';
+      }
+    });
+  }
+
+  addBeneficiary() {
+    this.benSaved = false;
+    this.benError = '';
+    this.banking.addBeneficiary(this.benAccountNumber, this.benNickname).subscribe({
+      next: () => {
+        this.benSaved = true;
+        this.benNickname = '';
+        this.benAccountNumber = '';
+        this.banking.listBeneficiaries().subscribe(b => this.beneficiaries = b);
+      },
+      error: e => this.benError = e?.error?.message || 'Error'
+    });
+  }
+
+  removeBeneficiary(id: number) {
+    this.banking.deleteBeneficiary(id).subscribe(() =>
+      this.banking.listBeneficiaries().subscribe(b => this.beneficiaries = b));
+  }
+}

@@ -2,11 +2,42 @@ import { Routes } from '@angular/router';
 import { LoginComponent } from './pages/login/login.component';
 import { RegisterComponent } from './pages/register/register.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
+import { AccountsComponent } from './pages/accounts/accounts.component';
+import { AccountDetailComponent } from './pages/account-detail/account-detail.component';
+import { TransferComponent } from './pages/transfer/transfer.component';
+import { StandingOrdersComponent } from './pages/standing-orders/standing-orders.component';
+import { CardsComponent } from './pages/cards/cards.component';
+import { LoansComponent } from './pages/loans/loans.component';
+import { BillsComponent } from './pages/bills/bills.component';
+import { StatementsComponent } from './pages/statements/statements.component';
+import { NotificationsComponent } from './pages/notifications/notifications.component';
+import { SettingsComponent } from './pages/settings/settings.component';
+import { AdminComponent } from './pages/admin/admin.component';
+import { ShellComponent } from './shell/shell.component';
 import { authGuard } from './core/auth.guard';
+import { adminGuard } from './core/admin.guard';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
-  { path: '', component: DashboardComponent, canActivate: [authGuard] },
+  {
+    path: '',
+    component: ShellComponent,
+    canActivate: [authGuard],
+    children: [
+      { path: '', component: DashboardComponent },
+      { path: 'accounts', component: AccountsComponent },
+      { path: 'accounts/:id', component: AccountDetailComponent },
+      { path: 'transfer', component: TransferComponent },
+      { path: 'standing-orders', component: StandingOrdersComponent },
+      { path: 'cards', component: CardsComponent },
+      { path: 'loans', component: LoansComponent },
+      { path: 'bills', component: BillsComponent },
+      { path: 'statements', component: StatementsComponent },
+      { path: 'notifications', component: NotificationsComponent },
+      { path: 'settings', component: SettingsComponent },
+      { path: 'admin', component: AdminComponent, canActivate: [adminGuard] },
+    ]
+  },
   { path: '**', redirectTo: '' }
 ];

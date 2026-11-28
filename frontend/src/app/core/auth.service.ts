@@ -51,6 +51,11 @@ export class AuthService {
     return localStorage.getItem('role');
   }
 
+  get customerId(): number | null {
+    const id = localStorage.getItem('customerId');
+    return id ? Number(id) : null;
+  }
+
   register(fullName: string, username: string, email: string, password: string) {
     return this.api.post<UserProfile>('/user-service/api/v1/auth/register', { fullName, username, email, password });
   }

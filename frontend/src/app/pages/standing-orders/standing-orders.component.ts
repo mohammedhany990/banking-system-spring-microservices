@@ -1,0 +1,115 @@
+import { Component, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../core/auth.service';
+import { BankingService, BankAccount, StandingOrder } from '../../core/banking.service';
+import { TranslatePipe } from '../../core/translate.pipe';
+
+@Component({
+  selector: 'app-standing-orders',
+  standalone: true,
+  imports: [CommonModule, FormsModule, TranslatePipe],
+  template: `
+  <h1>{{ 'so.title' | t }}</h1>
+
+  <div class="panel">
+    <h2>{{ 'so.new' | t }}</h2>
+    <div class="form-row">
+      <label>{{ 'so.fromAccount' | t }}
+        <select [(ngModel)]="fromAccountId">
+          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+        </select>
+      </label>
+      <label>{{ 'so.toAccount' | t }}
+        <select [(ngModel)]="toAccountId">
+          <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+        </select>
+      </label>
+    </div>
+    <div class="form-row">
+      <label>{{ 'common.amount' | t }}<input type="number" min="0.01" step="0.01" [(ngModel)]="amount"></label>
+      <label>{{ 'so.frequency' | t }}
+        <select [(ngModel)]="frequency">
+          <option value="WEEKLY">{{ 'so.weekly' | t }}</option>
+          <option value="MONTHLY">{{ 'so.monthly' | t }}</option>
+        </select>
+      </label>
+      <label>{{ 'so.firstDate' | t }}<input type="date" [(ngModel)]="firstDate"></label>
+    </div>
+    <label>{{ 'common.description' | t }}<input [(ngModel)]="description"></label>
+    <button (click)="create()" [disabled]="!valid">{{ 'common.submit' | t }}</button>
+    <div class="success" *ngIf="created">{{ 'so.created' | t }}</div>
+    <div class="error" *ngIf="error">{{ error }}</div>
+  </div>
+
+  <div class="panel" *ngFor="let o of orders">
+    <div class="row-between">
+      <div>
+        <strong>{{ o.amount | number:'1.2-2' }} {{ 'common.egp' | t }}</strong>
+        <span class="muted"> · {{ o.frequency }} · {{ o.description }}</span>
+        <div class="muted small-text">
+          {{ 'so.nextRun' | t }}: {{ o.nextExecutionDate | date:'yyyy-MM-dd' }}
+          <span *ngIf="o.lastExecutedDate"> · {{ 'so.lastRun' | t }}: {{ o.lastExecutedDate | date:'yyyy-MM-dd' }}</span>
+        </div>
+      </div>
+      <div class="row-actions">
+        <span class="badge" [class.off]="!o.active">{{ o.active ? 'Active' : 'Stopped' }}</span>
+        <button class="link" *ngIf="o.active" (click)="cancel(o.id)">{{ 'common.cancel' | t }}</button>
+      </div>
+    </div>
+  </div>
+  <p class="muted" *ngIf="orders.length === 0">{{ 'common.none' | t }}</p>`
+})
+export class StandingOrdersComponent implements OnInit {
+  private auth = inject(AuthService);
+  private banking = inject(BankingService);
+
+  accounts: BankAccount[] = [];
+  orders: StandingOrder[] = [];
+  fromAccountId: number | null = null;
+  toAccountId: number | null = null;
+  amount: number | null = null;
+  frequency = 'MONTHLY';
+  firstDate = '';
+  description = '';
+  created = false;
+  error = '';
+
+  get activeAccounts(): BankAccount[] {
+    return this.accounts.filter(a => a.active);
+  }
+
+  get otherAccounts(): BankAccount[] {
+    return this.activeAccounts.filter(a => a.id !== this.fromAccountId);
+  }
+
+  get valid(): boolean {
+    return !!(this.fromAccountId && this.toAccountId && this.amount && this.amount > 0 && this.firstDate);
+  }
+
+  ngOnInit() {
+    const cid = this.auth.customerId;
+    if (cid) {
+      this.banking.getMyAccounts(cid).subscribe(a => this.accounts = a);
+    }
+    this.load();
+  }
+
+  load() {
+    this.banking.listStandingOrders().subscribe(o => this.orders = o);
+  }
+
+  create() {
+    this.error = '';
+    this.created = false;
+    this.banking.createStandingOrder(this.fromAccountId!, this.toAccountId!, Number(this.amount),
+      this.description, this.frequency, this.firstDate).subscribe({
+      next: () => { this.created = true; this.load(); },
+      error: e => this.error = e?.error?.message || 'Error'
+    });
+  }
+
+  cancel(id: number) {
+    this.banking.cancelStandingOrder(id).subscribe(() => this.load());
+  }
+}

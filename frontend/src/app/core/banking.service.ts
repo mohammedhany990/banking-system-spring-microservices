@@ -1,0 +1,320 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable, map } from 'rxjs';
+import { ApiService, API } from './api.service';
+
+export interface BankAccount {
+  id: number;
+  customerId: number;
+  accountNumber: string;
+  balance: number;
+  accountType: string;
+  active: boolean;
+}
+
+export interface TransactionItem {
+  transactionId: string;
+  accountId: number;
+  relatedAccountId: number | null;
+  amount: number;
+  balanceAfterTransaction: number;
+  transactionType: string;
+  transactionStatus: string;
+  transactionDate: string;
+  referenceNumber: string;
+  customerName: string;
+  accountNumber: string;
+  success: boolean;
+  message: string;
+}
+
+export interface Page<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+}
+
+export interface Beneficiary {
+  id: number;
+  customerId: number;
+  accountNumber: string;
+  nickname: string;
+  accountId: number;
+  createdAt: string;
+}
+
+export interface StandingOrder {
+  id: number;
+  customerId: number;
+  fromAccountId: number;
+  toAccountId: number;
+  amount: number;
+  description: string;
+  frequency: string;
+  nextExecutionDate: string;
+  lastExecutedDate: string | null;
+  active: boolean;
+  failureCount: number;
+}
+
+export interface Biller {
+  code: string;
+  name: string;
+}
+
+export interface BillPayment {
+  id: number;
+  customerId: number;
+  accountId: number;
+  billerCode: string;
+  billerName: string;
+  billReference: string;
+  amount: number;
+  status: string;
+  paidAt: string;
+}
+
+export interface BankCard {
+  id: number;
+  cardNumber: string;
+  cardHolderName: string;
+  expiryDate: string;
+  cardNetwork: string;
+  cardType: string;
+  status: string;
+  accountId: number;
+  spendingLimit: number | null;
+}
+
+export interface Loan {
+  id: number;
+  customerId: number;
+  bankAccountId: number;
+  amount: number;
+  termInMonths: number;
+  interestRate: number;
+  status: string;
+  createdAt: string;
+  dueDate: string;
+}
+
+export interface LoanQuote {
+  monthlyPayment: number;
+  totalPayment: number;
+  totalInterest: number;
+  remainingBalance?: number;
+}
+
+export interface RepaymentScheduleEntry {
+  repaymentId: number;
+  loanId: number;
+  dueDate: string;
+  amountDue: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface AppNotification {
+  id: string;
+  customerId: number;
+  customerEmail: string;
+  title: string;
+  message: string;
+  type: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface AuditEvent {
+  id: number;
+  occurredAt: string;
+  userId: number;
+  username: string;
+  eventType: string;
+  details: string;
+  ipAddress: string;
+}
+
+export interface TotpSetup {
+  secret: string;
+  otpAuthUrl: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class BankingService {
+  private api = inject(ApiService);
+  private http = inject(HttpClient);
+
+  getMyAccounts(customerId: number): Observable<BankAccount[]> {
+    return this.api.get<BankAccount[]>(`/bank-account-service/api/v1/bank-accounts/customer/${customerId}`);
+  }
+
+  getAccount(id: number): Observable<BankAccount> {
+    return this.api.get<BankAccount>(`/bank-account-service/api/v1/bank-accounts/${id}`);
+  }
+
+  createAccount(customerId: number, accountType: string): Observable<BankAccount> {
+    return this.api.post<BankAccount>('/bank-account-service/api/v1/bank-accounts',
+      { customerId, accountType, balance: 0, active: true });
+  }
+
+  setAccountActive(id: number, active: boolean): Observable<BankAccount> {
+    return this.api.patch<BankAccount>(`/bank-account-service/api/v1/bank-accounts/${id}/${active ? 'activate' : 'deactivate'}`);
+  }
+
+  deposit(accountId: number, amount: number, description: string, key: string): Observable<TransactionItem> {
+    return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/deposit',
+      { accountId, amount, description }, key);
+  }
+
+  withdraw(accountId: number, amount: number, description: string, key: string): Observable<TransactionItem> {
+    return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/withdraw',
+      { accountId, amount, description }, key);
+  }
+
+  transfer(fromAccountId: number, toAccountId: number, amount: number, description: string, key: string): Observable<TransactionItem> {
+    return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/transfer',
+      { fromAccountId, toAccountId, amount, description }, key);
+  }
+
+  history(accountId: number, from: string | null, to: string | null, page: number, size: number): Observable<Page<TransactionItem>> {
+    const params: Record<string, string | number> = { page, size };
+    if (from) { params['from'] = from; }
+    if (to) { params['to'] = to; }
+    return this.api.get<Page<TransactionItem>>(`/transaction-service/api/v1/transactions/account/${accountId}`, params);
+  }
+
+  statementCsv(accountId: number, from: string | null, to: string | null): Observable<string> {
+    const params: Record<string, string> = {};
+    if (from) { params['from'] = from; }
+    if (to) { params['to'] = to; }
+    return this.api.getText(`/transaction-service/api/v1/transactions/account/${accountId}/statement`, params);
+  }
+
+  listBeneficiaries(): Observable<Beneficiary[]> {
+    return this.api.get<Beneficiary[]>('/transaction-service/api/v1/beneficiaries');
+  }
+
+  addBeneficiary(accountNumber: string, nickname: string): Observable<Beneficiary> {
+    return this.api.post<Beneficiary>('/transaction-service/api/v1/beneficiaries', { accountNumber, nickname });
+  }
+
+  deleteBeneficiary(id: number): Observable<void> {
+    return this.api.delete<void>(`/transaction-service/api/v1/beneficiaries/${id}`);
+  }
+
+  listStandingOrders(): Observable<StandingOrder[]> {
+    return this.api.get<StandingOrder[]>('/transaction-service/api/v1/standing-orders');
+  }
+
+  createStandingOrder(fromAccountId: number, toAccountId: number, amount: number, description: string,
+      frequency: string, firstExecutionDate: string): Observable<StandingOrder> {
+    return this.api.post<StandingOrder>('/transaction-service/api/v1/standing-orders',
+      { fromAccountId, toAccountId, amount, description, frequency, firstExecutionDate });
+  }
+
+  cancelStandingOrder(id: number): Observable<void> {
+    return this.api.delete<void>(`/transaction-service/api/v1/standing-orders/${id}`);
+  }
+
+  listBillers(): Observable<Biller[]> {
+    return this.api.get<Biller[]>('/transaction-service/api/v1/billers');
+  }
+
+  payBill(accountId: number, billerCode: string, billReference: string, amount: number, key: string): Observable<BillPayment> {
+    return this.api.post<BillPayment>('/transaction-service/api/v1/bill-payments',
+      { accountId, billerCode, billReference, amount }, key);
+  }
+
+  listBillPayments(): Observable<BillPayment[]> {
+    return this.api.get<BillPayment[]>('/transaction-service/api/v1/bill-payments');
+  }
+
+  getCardsByAccount(accountId: number): Observable<BankCard[]> {
+    return this.api.get<BankCard[]>(`/card-service/api/v1/cards/account/${accountId}`);
+  }
+
+  createCard(accountId: number, cardNetwork: string, cardType: string): Observable<BankCard> {
+    return this.api.post<BankCard>('/card-service/api/v1/cards', { accountId, cardNetwork, cardType });
+  }
+
+  freezeCard(id: number): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/freeze`, {});
+  }
+
+  unfreezeCard(id: number): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/unfreeze`, {});
+  }
+
+  blockCard(id: number): Observable<void> {
+    return this.api.put<void>(`/card-service/api/v1/cards/${id}/block`, {});
+  }
+
+  setCardLimit(id: number, spendingLimit: number): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/limit`, { spendingLimit });
+  }
+
+  getMyLoans(customerId: number): Observable<Loan[]> {
+    return this.http.get<Loan[]>(`${API}/loan-service/api/v1/loans/customer/${customerId}`);
+  }
+
+  applyLoan(customerId: number, bankAccountId: number, amount: number, termInMonths: number, interestRate: number): Observable<Loan> {
+    return this.http.post<Loan>(`${API}/loan-service/api/v1/loans/apply`,
+      { customerId, bankAccountId, amount, termInMonths, interestRate });
+  }
+
+  loanQuote(amount: number, termInMonths: number, interestRate: number): Observable<LoanQuote> {
+    return this.api.get<LoanQuote>('/loan-service/api/v1/loans/calculator',
+      { amount, termInMonths, interestRate });
+  }
+
+  getRepaymentSchedule(loanId: number): Observable<RepaymentScheduleEntry[]> {
+    return this.http.get<RepaymentScheduleEntry[]>(`${API}/loan-service/api/v1/loans/${loanId}/repayment-schedule`);
+  }
+
+  adminGetLoansByStatus(status: string): Observable<Loan[]> {
+    return this.http.get<Loan[]>(`${API}/loan-service/api/v1/loans/status/${status}`);
+  }
+
+  adminApproveLoan(loanId: number): Observable<Loan> {
+    return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/approve`, {});
+  }
+
+  adminRejectLoan(loanId: number): Observable<Loan> {
+    return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/reject`, {});
+  }
+
+  getNotifications(customerId: number): Observable<AppNotification[]> {
+    return this.api.get<AppNotification[]>(`/notification-service/api/v1/notifications/customer/${customerId}`);
+  }
+
+  markNotificationRead(id: string): Observable<AppNotification> {
+    return this.api.put<AppNotification>(`/notification-service/api/v1/notifications/${id}/read`, {});
+  }
+
+  myAuditEvents(): Observable<AuditEvent[]> {
+    return this.api.get<AuditEvent[]>('/user-service/api/v1/audit/me');
+  }
+
+  adminAuditEvents(page: number, size: number): Observable<Page<AuditEvent>> {
+    return this.api.get<Page<AuditEvent>>('/user-service/api/v1/audit', { page, size });
+  }
+
+  totpSetup(): Observable<TotpSetup> {
+    return this.api.post<TotpSetup>('/user-service/api/v1/auth/totp/setup', {});
+  }
+
+  totpEnable(code: string): Observable<void> {
+    return this.api.post<void>('/user-service/api/v1/auth/totp/enable', { code });
+  }
+
+  totpDisable(code: string): Observable<void> {
+    return this.api.post<void>('/user-service/api/v1/auth/totp/disable', { code });
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.api.post<void>('/user-service/api/v1/auth/change-password', { currentPassword, newPassword });
+  }
+}
