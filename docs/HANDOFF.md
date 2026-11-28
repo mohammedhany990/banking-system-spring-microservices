@@ -23,8 +23,13 @@
 - Angular 18 standalone app "Nile Bank" in frontend/: login/register with inline TOTP 2FA prompt, JWT interceptor, refresh-aware auth.
 - Sidebar shell with English/Arabic toggle (RTL), dashboard (total balance, quick actions, recent transactions), accounts (open/activate/deactivate, detail with paged history + date filters + CSV statement download), transfers with saved beneficiaries, standing orders, bill pay, cards (issue/freeze/limit/block), loans (calculator, apply, repayment schedule), notifications center, settings (change password, TOTP 2FA setup with QR code, own audit trail), admin area (loan approval, paged audit log).
 - All pages wired to the live gateway endpoints; builds cleanly (ng build).
-- Still to come: frontend Dockerfile + compose entry + CI frontend build job; visual/responsive polish pass.
+- Dockerized: multi-stage node+nginx image, nginx proxies service paths to the gateway; compose serves it on port 4200. API base is environment-driven (dev points at localhost:8888, prod is same-origin).
+
+## Docs
+- README.md: setup, architecture, configuration, testing.
+- docs/Banking-System-Documentation.pdf: English technical documentation (Markdown source: docs/DOCUMENTATION.md).
 
 ## Still open
-- Frontend Docker + CI + e2e compose smoke; README and English PDF documentation.
+- e2e compose smoke job added to CI; first run pending verification.
+- Optional polish pass on frontend visuals.
 - Known limitation: Feign calls between services trust the gateway-injected headers; services are still network-reachable directly in compose (documented; acceptable for a portfolio deployment behind the gateway).
