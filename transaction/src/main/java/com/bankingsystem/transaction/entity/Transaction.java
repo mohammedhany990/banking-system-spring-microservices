@@ -58,4 +58,7 @@ public class Transaction {
     @Size(max = 100)
     private String referenceNumber;
 
+    @Column(unique = true)
+    private String idempotencyKey;
+
 }

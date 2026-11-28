@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 
 import com.bankingsystem.bankaccount.exception.BankAccountAlreadyExistsException;
 import com.bankingsystem.bankaccount.exception.BankAccountNotFoundException;
+import com.bankingsystem.bankaccount.exception.ForbiddenOperationException;
+import com.bankingsystem.bankaccount.exception.InsufficientBalanceException;
 import com.bankingsystem.bankaccount.exception.InvalidBankAccountOperationException;
 import com.bankingsystem.bankaccount.helper.ApiResponse;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
@@ -33,6 +35,18 @@ public class GlobalExceptionHandler {
     private static final ResponseEntity<ApiResponse<?>> INTERNAL_ERROR_RESPONSE = new ResponseEntity<>(
             new ApiResponse<>(false, "An unexpected error occurred.", null),
             HttpStatus.INTERNAL_SERVER_ERROR);
+
+    @ExceptionHandler(InsufficientBalanceException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInsufficientBalance(InsufficientBalanceException ex) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(ApiResponse.<Void>builder().success(false).message(ex.getMessage()).build());
+    }
+
+    @ExceptionHandler(ForbiddenOperationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleForbidden(ForbiddenOperationException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiResponse.<Void>builder().success(false).message(ex.getMessage()).build());
+    }
 
     @ExceptionHandler(BankAccountNotFoundException.class)
     public ResponseEntity<ApiResponse<String>> handleBankAccountNotFound(BankAccountNotFoundException ex) {

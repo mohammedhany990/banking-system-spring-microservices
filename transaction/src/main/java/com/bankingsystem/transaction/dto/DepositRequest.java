@@ -21,4 +21,6 @@ public class DepositRequest {
     @DecimalMin(value = "0.01", message = "Amount must be greater than 0")
     @Digits(integer = 16, fraction = 2, message = "Invalid amount format")
     private BigDecimal amount;
+
+    private String description;
 }

@@ -1,10 +1,21 @@
 package com.bankingsystem.transaction.controller;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
-import com.bankingsystem.transaction.service.TransactionService;
+import org.springframework.data.domain.Page;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.transaction.dto.DepositRequest;
 import com.bankingsystem.transaction.dto.TransactionDateRangeRequest;
@@ -12,70 +23,85 @@ import com.bankingsystem.transaction.dto.TransactionResponse;
 import com.bankingsystem.transaction.dto.TransferRequest;
 import com.bankingsystem.transaction.dto.WithdrawRequest;
 import com.bankingsystem.transaction.helper.ApiResponse;
+import com.bankingsystem.transaction.service.TransactionService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @RequestMapping("/api/v1/transactions")
 @RequiredArgsConstructor
-@Slf4j
 public class TransactionController {
 
     private final TransactionService transactionService;
 
     @PostMapping("/deposit")
-    public ResponseEntity<ApiResponse<TransactionResponse>> deposit(@RequestBody DepositRequest depositRequest) {
-        TransactionResponse response = transactionService.deposit(depositRequest);
-        ApiResponse<TransactionResponse> apiResponse = ApiResponse.<TransactionResponse>builder()
+    public ResponseEntity<ApiResponse<TransactionResponse>> deposit(
+            @Valid @RequestBody DepositRequest depositRequest,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
                 .success(true)
                 .message("Deposit successful")
-                .data(response)
-                .build();
-        return ResponseEntity.ok(apiResponse);
-
+                .data(transactionService.deposit(depositRequest, idempotencyKey))
+                .build());
     }
 
     @PostMapping("/withdraw")
-    public ResponseEntity<ApiResponse<TransactionResponse>> withdraw(@RequestBody WithdrawRequest withdrawRequest) {
-        TransactionResponse response = transactionService.withdraw(withdrawRequest);
-        ApiResponse<TransactionResponse> apiResponse = ApiResponse.<TransactionResponse>builder()
+    public ResponseEntity<ApiResponse<TransactionResponse>> withdraw(
+            @Valid @RequestBody WithdrawRequest withdrawRequest,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
                 .success(true)
-                .message("Deposit successful")
-                .data(response)
-                .build();
-        return ResponseEntity.ok(apiResponse);
-
+                .message("Withdrawal successful")
+                .data(transactionService.withdraw(withdrawRequest, idempotencyKey))
+                .build());
     }
 
     @PostMapping("/transfer")
     public ResponseEntity<ApiResponse<TransactionResponse>> transfer(
-            @Valid @RequestBody TransferRequest transferRequest) {
-
-        TransactionResponse response = transactionService.transfer(transferRequest);
-        ApiResponse<TransactionResponse> apiResponse = ApiResponse.<TransactionResponse>builder()
+            @Valid @RequestBody TransferRequest transferRequest,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
                 .success(true)
                 .message("Transfer successful")
-                .data(response)
-                .build();
-        return ResponseEntity.ok(apiResponse);
+                .data(transactionService.transfer(transferRequest, idempotencyKey))
+                .build());
+    }
+
+    @GetMapping("/account/{accountId}")
+    public ResponseEntity<ApiResponse<Page<TransactionResponse>>> getAccountHistory(
+            @PathVariable Long accountId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.<Page<TransactionResponse>>builder()
+                .success(true)
+                .message("Transactions fetched successfully")
+                .data(transactionService.getAccountHistory(accountId, from, to, page, size))
+                .build());
+    }
+
+    @GetMapping("/account/{accountId}/statement")
+    public ResponseEntity<String> getAccountStatement(
+            @PathVariable Long accountId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to) {
+        String csv = transactionService.getAccountStatementCsv(accountId, from, to);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=statement-" + accountId + ".csv")
+                .contentType(MediaType.parseMediaType("text/csv"))
+                .body(csv);
     }
 
     @PostMapping("/transactions-between")
     public ResponseEntity<ApiResponse<List<TransactionResponse>>> getTransactionsBetweenDates(
             @RequestBody TransactionDateRangeRequest dateRangeRequest) {
-
-        List<TransactionResponse> responseList = transactionService.getTransactionsBetweenDates(dateRangeRequest);
-                
-
-        ApiResponse<List<TransactionResponse>> apiResponse = ApiResponse.<List<TransactionResponse>>builder()
+        return ResponseEntity.ok(ApiResponse.<List<TransactionResponse>>builder()
                 .success(true)
                 .message("Transactions fetched successfully")
-                .data(responseList)
-                .build();
-
-        return ResponseEntity.ok(apiResponse);
+                .data(transactionService.getTransactionsBetweenDates(dateRangeRequest))
+                .build());
     }
-
 }

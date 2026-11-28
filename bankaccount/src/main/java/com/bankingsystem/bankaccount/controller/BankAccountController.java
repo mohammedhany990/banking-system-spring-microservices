@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.bankingsystem.bankaccount.dto.BankAccountDto;
 import com.bankingsystem.bankaccount.dto.CreateBankAccountDto;
-import com.bankingsystem.bankaccount.dto.UpdateBalanceRequest;
+import com.bankingsystem.bankaccount.dto.AmountRequest;
 import com.bankingsystem.bankaccount.helper.ApiResponse;
 
 import jakarta.validation.Valid;
@@ -140,20 +140,28 @@ public class BankAccountController {
     }
 
    
-    @PutMapping("/{id}/balance")
-    public ResponseEntity<ApiResponse<BankAccountDto>> updateBalance(
+    @PostMapping("/{id}/debit")
+    public ResponseEntity<ApiResponse<BankAccountDto>> debit(
             @PathVariable Long id,
-            @Valid @RequestBody UpdateBalanceRequest request) {
-
-        BankAccountDto updatedAccount = bankAccountService.updateAccountBalance(id, request.getNewBalance());
-
-        ApiResponse<BankAccountDto> response = ApiResponse.<BankAccountDto>builder()
+            @Valid @RequestBody AmountRequest request) {
+        BankAccountDto updatedAccount = bankAccountService.debit(id, request.getAmount());
+        return ResponseEntity.ok(ApiResponse.<BankAccountDto>builder()
                 .success(true)
-                .message("Bank account balance updated successfully")
+                .message("Amount debited successfully")
                 .data(updatedAccount)
-                .build();
+                .build());
+    }
 
-        return ResponseEntity.ok(response);
+    @PostMapping("/{id}/credit")
+    public ResponseEntity<ApiResponse<BankAccountDto>> credit(
+            @PathVariable Long id,
+            @Valid @RequestBody AmountRequest request) {
+        BankAccountDto updatedAccount = bankAccountService.credit(id, request.getAmount());
+        return ResponseEntity.ok(ApiResponse.<BankAccountDto>builder()
+                .success(true)
+                .message("Amount credited successfully")
+                .data(updatedAccount)
+                .build());
     }
 
 }

@@ -1,9 +1,13 @@
 package com.bankingsystem.bankaccount.repository;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.bankingsystem.bankaccount.entity.AccountType;
@@ -22,4 +26,11 @@ public interface BankAccountRepo extends JpaRepository<BankAccount, Long> {
 
     List<BankAccount> findByAccountType(AccountType accountType);
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update BankAccount a set a.balance = a.balance + :amount where a.id = :id and a.active = true")
+    int credit(@Param("id") Long id, @Param("amount") BigDecimal amount);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update BankAccount a set a.balance = a.balance - :amount where a.id = :id and a.balance >= :amount and a.active = true")
+    int debit(@Param("id") Long id, @Param("amount") BigDecimal amount);
 }
