@@ -56,21 +56,32 @@ jobs:
       - name: Register and log in through the gateway
         run: |
           ok=0
-          for i in $(seq 1 30); do
+          for i in $(seq 1 40); do
             code=$(curl -s -o reg.json -w "%{http_code}" -X POST http://localhost:8888/user-service/api/v1/auth/register \
               -H "Content-Type: application/json" \
-              -d '{"fullName":"CI Smoke","username":"cismoke","email":"ci@example.com","password":"Passw0rd!123"}')
+              -d '{"fullName":"CI Smoke","username":"cismoke","email":"ci@example.com","password":"Passw0rd!123"}' || echo 000)
             if [ "$code" = "200" ] || [ "$code" = "201" ]; then ok=1; break; fi
             echo "attempt $i: HTTP $code - services still starting"; sleep 10
           done
-          cat reg.json
+          cat reg.json || true
           [ "$ok" = "1" ]
-          token=$(curl -s -X POST http://localhost:8888/user-service/api/v1/auth/login \
-            -H "Content-Type: application/json" \
-            -d '{"username":"cismoke","password":"Passw0rd!123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          token=""
+          for i in $(seq 1 10); do
+            token=$(curl -s -X POST http://localhost:8888/user-service/api/v1/auth/login \
+              -H "Content-Type: application/json" \
+              -d '{"username":"cismoke","password":"Passw0rd!123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])" 2>/dev/null || echo "")
+            [ -n "$token" ] && break
+            sleep 5
+          done
           [ -n "$token" ]
           curl -fsS -H "Authorization: Bearer $token" http://localhost:8888/user-service/api/v1/auth/me | grep -q cismoke
-          curl -s -o /dev/null -w "frontend: %{http_code}\n" http://localhost:4200/ | grep -q 200
+          fe=0
+          for i in $(seq 1 12); do
+            fcode=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:4200/ || echo 000)
+            if [ "$fcode" = "200" ]; then fe=1; break; fi
+            echo "frontend attempt $i: HTTP $fcode"; sleep 5
+          done
+          [ "$fe" = "1" ]
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
