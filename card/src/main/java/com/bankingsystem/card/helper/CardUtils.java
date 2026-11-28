@@ -47,7 +47,7 @@ public class CardUtils {
     private static String getNetworkPrefix(CardNetwork network) {
         switch (network) {
             case VISA: return "4";
-            case MASTERCARD: return "5";
+            case MASTERCARD: return "53";
             case AMEX: return "37";
             case DISCOVER: return "6";
             case MEEZA: return "50"; 
@@ -155,7 +155,8 @@ public class CardUtils {
         if (cardNumber.startsWith("37")) return CardNetwork.AMEX;
         if (cardNumber.startsWith("50")) return CardNetwork.MEEZA;
         if (cardNumber.startsWith("4")) return CardNetwork.VISA;
-        if (cardNumber.startsWith("5")) return CardNetwork.MASTERCARD;
+        if (cardNumber.startsWith("51") || cardNumber.startsWith("52") || cardNumber.startsWith("53")
+                || cardNumber.startsWith("54") || cardNumber.startsWith("55")) return CardNetwork.MASTERCARD;
         if (cardNumber.startsWith("6")) return CardNetwork.DISCOVER;
         
         return null;
