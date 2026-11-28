@@ -12,6 +12,12 @@ import com.bankingsystem.loan.helper.ApiResponse;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(com.bankingsystem.loan.exception.ForbiddenOperationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleForbidden(com.bankingsystem.loan.exception.ForbiddenOperationException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiResponse.<Void>builder().success(false).message(ex.getMessage()).build());
+    }
+
     @ExceptionHandler(LoanValidationException.class)
     public ResponseEntity<ApiResponse<Object>> handleLoanValidationException(
             LoanValidationException ex) {

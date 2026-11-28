@@ -3,6 +3,7 @@ package com.bankingsystem.loan.controller;
 import java.util.List;
 
 import com.bankingsystem.loan.service.LoanService;
+import com.bankingsystem.loan.helper.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -98,4 +99,16 @@ public class LoanController {
         return ResponseEntity.ok(response);
     }
    
+
+    @GetMapping("/calculator")
+    public ResponseEntity<ApiResponse<com.bankingsystem.loan.helper.LoanCalculator.LoanQuote>> calculateLoan(
+            @org.springframework.web.bind.annotation.RequestParam java.math.BigDecimal amount,
+            @org.springframework.web.bind.annotation.RequestParam Integer termInMonths,
+            @org.springframework.web.bind.annotation.RequestParam Double interestRate) {
+        return ResponseEntity.ok(ApiResponse.<com.bankingsystem.loan.helper.LoanCalculator.LoanQuote>builder()
+                .success(true)
+                .message("Loan quote calculated")
+                .data(loanService.calculate(amount, termInMonths, interestRate))
+                .build());
+    }
 }
