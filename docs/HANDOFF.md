@@ -19,11 +19,12 @@
 - docker-compose rebuilt: one network, correct credentials, all services on Eureka, config-server with healthcheck (services wait for it), Mailhog, multi-database Postgres init.
 - Fixed a latent packaging bug: no module declared spring-boot-maven-plugin, so every service jar was non-executable; all jars now repackage correctly. Dockerfiles build from the repo-root context so the parent pom resolves.
 
-## Angular frontend (foundation done, pages in progress)
-- Angular 18 standalone app "Nile Bank" in frontend/, builds cleanly: login/register with inline TOTP 2FA prompt, JWT interceptor, refresh-aware auth, dashboard with account cards.
-- Still to build: accounts detail, transfers with beneficiaries, standing orders, cards management, loans + calculator, notifications center, statements with filters + CSV download, bill pay, profile/security settings (2FA setup with QR, change password), audit view, admin area, English + Arabic, responsive polish.
-- Frontend Dockerfile + compose + CI build job still to come.
+## Angular frontend (pages done, build green)
+- Angular 18 standalone app "Nile Bank" in frontend/: login/register with inline TOTP 2FA prompt, JWT interceptor, refresh-aware auth.
+- Sidebar shell with English/Arabic toggle (RTL), dashboard (total balance, quick actions, recent transactions), accounts (open/activate/deactivate, detail with paged history + date filters + CSV statement download), transfers with saved beneficiaries, standing orders, bill pay, cards (issue/freeze/limit/block), loans (calculator, apply, repayment schedule), notifications center, settings (change password, TOTP 2FA setup with QR code, own audit trail), admin area (loan approval, paged audit log).
+- All pages wired to the live gateway endpoints; builds cleanly (ng build).
+- Still to come: frontend Dockerfile + compose entry + CI frontend build job; visual/responsive polish pass.
 
 ## Still open
-- The remaining Angular pages above; README and English PDF documentation; end-to-end compose smoke test on CI.
+- Frontend Docker + CI + e2e compose smoke; README and English PDF documentation.
 - Known limitation: Feign calls between services trust the gateway-injected headers; services are still network-reachable directly in compose (documented; acceptable for a portfolio deployment behind the gateway).
