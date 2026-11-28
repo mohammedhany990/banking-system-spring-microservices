@@ -1,10 +1,13 @@
+# Nile Bank - full local stack.
+# Copy .env.example to .env and adjust secrets before running: cp .env.example .env
+# docker compose reads .env automatically; every value below has a safe local default.
 services:
   postgres:
     image: postgres:16
     container_name: banking-postgres
     environment:
-      POSTGRES_USER: banking
-      POSTGRES_PASSWORD: banking
+      POSTGRES_USER: ${DB_USERNAME:-banking}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-banking}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -13,7 +16,7 @@ services:
     networks:
       - banking
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U banking"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-banking}"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -23,8 +26,8 @@ services:
     image: rabbitmq:3-management
     container_name: banking-rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: banking
-      RABBITMQ_DEFAULT_PASS: banking
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-banking}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-banking}
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -42,7 +45,9 @@ services:
     restart: unless-stopped
 
   eureka-server:
-    build: ./eureka-server
+    build:
+      context: .
+      dockerfile: eureka-server/Dockerfile
     container_name: banking-eureka
     ports:
       - "8761:8761"
@@ -50,10 +55,38 @@ services:
       - banking
     restart: unless-stopped
 
+  config-server:
+    build:
+      context: .
+      dockerfile: config-server/Dockerfile
+    container_name: banking-config-server
+    environment:
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      CONFIG_REPO_PATH: /config-repo
+    volumes:
+      - ./config-repo:/config-repo:ro
+    ports:
+      - "8889:8889"
+    depends_on:
+      eureka-server:
+        condition: service_started
+    networks:
+      - banking
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8889 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
   api-gateway:
-    build: ./api-gateway
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
     container_name: banking-gateway
     environment:
+      CONFIG_SERVER_URL: http://config-server:8889
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:-}
       BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
@@ -61,24 +94,32 @@ services:
     ports:
       - "8888:8888"
     depends_on:
-      - eureka-server
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
     networks:
       - banking
     restart: unless-stopped
 
   customer:
-    build: ./customer
+    build:
+      context: .
+      dockerfile: customer/Dockerfile
     container_name: banking-customer
     environment: &service-env
+      CONFIG_SERVER_URL: http://config-server:8889
       DB_HOST: postgres
-      DB_USERNAME: banking
-      DB_PASSWORD: banking
+      DB_USERNAME: ${DB_USERNAME:-banking}
+      DB_PASSWORD: ${DB_PASSWORD:-banking}
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-    depends_on:
+    depends_on: &service-deps
       postgres:
         condition: service_healthy
       eureka-server:
         condition: service_started
+      config-server:
+        condition: service_healthy
     ports:
       - "8081:8081"
     networks:
@@ -86,14 +127,12 @@ services:
     restart: unless-stopped
 
   bankaccount:
-    build: ./bankaccount
+    build:
+      context: .
+      dockerfile: bankaccount/Dockerfile
     container_name: banking-bankaccount
     environment: *service-env
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
+    depends_on: *service-deps
     ports:
       - "8082:8082"
     networks:
@@ -101,14 +140,12 @@ services:
     restart: unless-stopped
 
   transaction:
-    build: ./transaction
+    build:
+      context: .
+      dockerfile: transaction/Dockerfile
     container_name: banking-transaction
     environment: *service-env
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
+    depends_on: *service-deps
     ports:
       - "8083:8083"
     networks:
@@ -116,14 +153,12 @@ services:
     restart: unless-stopped
 
   card:
-    build: ./card
+    build:
+      context: .
+      dockerfile: card/Dockerfile
     container_name: banking-card
     environment: *service-env
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
+    depends_on: *service-deps
     ports:
       - "8085:8085"
     networks:
@@ -131,14 +166,12 @@ services:
     restart: unless-stopped
 
   loan:
-    build: ./loan
+    build:
+      context: .
+      dockerfile: loan/Dockerfile
     container_name: banking-loan
     environment: *service-env
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
+    depends_on: *service-deps
     ports:
       - "8084:8084"
     networks:
@@ -146,21 +179,26 @@ services:
     restart: unless-stopped
 
   notification:
-    build: ./notification
+    build:
+      context: .
+      dockerfile: notification/Dockerfile
     container_name: banking-notification
     environment:
+      CONFIG_SERVER_URL: http://config-server:8889
       DB_HOST: postgres
-      DB_USERNAME: banking
-      DB_PASSWORD: banking
+      DB_USERNAME: ${DB_USERNAME:-banking}
+      DB_PASSWORD: ${DB_PASSWORD:-banking}
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
       RABBITMQ_HOST: rabbitmq
-      RABBITMQ_USERNAME: banking
-      RABBITMQ_PASSWORD: banking
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-banking}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-banking}
       NOTIFICATION_EMAIL_ENABLED: ${NOTIFICATION_EMAIL_ENABLED:-false}
       MAIL_HOST: ${MAIL_HOST:-mailhog}
       MAIL_PORT: ${MAIL_PORT:-1025}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_AUTH: ${MAIL_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
     depends_on:
       postgres:
         condition: service_healthy
@@ -168,6 +206,8 @@ services:
         condition: service_started
       eureka-server:
         condition: service_started
+      config-server:
+        condition: service_healthy
     ports:
       - "8086:8086"
     networks:
@@ -175,21 +215,27 @@ services:
     restart: unless-stopped
 
   user:
-    build: ./user
+    build:
+      context: .
+      dockerfile: user/Dockerfile
     container_name: banking-user
     environment:
+      CONFIG_SERVER_URL: http://config-server:8889
       DB_HOST: postgres
-      DB_USERNAME: banking
-      DB_PASSWORD: banking
+      DB_USERNAME: ${DB_USERNAME:-banking}
+      DB_PASSWORD: ${DB_PASSWORD:-banking}
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:-}
       BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      JWT_ACCESS_TOKEN_MS: ${JWT_ACCESS_TOKEN_MS:-900000}
     depends_on:
       postgres:
         condition: service_healthy
       eureka-server:
         condition: service_started
+      config-server:
+        condition: service_healthy
       customer:
         condition: service_started
     ports:

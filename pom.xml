@@ -24,6 +24,7 @@
 		<module>card</module>
 		<module>notification</module>
 		<module>eureka-server</module>
+		<module>config-server</module>
 		<module>api-gateway</module>
 	</modules>
 
