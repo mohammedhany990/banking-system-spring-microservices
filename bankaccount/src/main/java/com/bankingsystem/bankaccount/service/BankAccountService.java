@@ -139,6 +139,21 @@ public class BankAccountService {
     }
 
     @Transactional(readOnly = true)
+    public BankAccountDto resolveAccount(String accountNumber) {
+        if (accountNumber == null || accountNumber.trim().isEmpty()) {
+            throw new InvalidBankAccountOperationException("Account number cannot be null or empty");
+        }
+        BankAccount account = bankAccountRepo.findByAccountNumber(accountNumber.trim()).stream()
+                .findFirst()
+                .orElseThrow(() -> new BankAccountNotFoundException("No account matches that number"));
+        return BankAccountDto.builder()
+                .id(account.getId())
+                .accountNumber(account.getAccountNumber())
+                .active(account.isActive())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
     public List<BankAccountDto> getAccountsByAccountNumber(String accountNumber) {
         if (accountNumber == null || accountNumber.trim().isEmpty()) {
             throw new InvalidBankAccountOperationException("Account number cannot be null or empty");

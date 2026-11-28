@@ -114,6 +114,16 @@ public class BankAccountController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/resolve/{accountNumber}")
+    public ResponseEntity<ApiResponse<BankAccountDto>> resolveAccount(@PathVariable String accountNumber) {
+        BankAccountDto account = bankAccountService.resolveAccount(accountNumber);
+        return ResponseEntity.ok(ApiResponse.<BankAccountDto>builder()
+                .success(true)
+                .message("Account resolved")
+                .data(account)
+                .build());
+    }
+
     @GetMapping("/account-number/{accountNumber}")
     public ResponseEntity<ApiResponse<List<BankAccountDto>>> getAccountsByAccountNumber(
             @PathVariable String accountNumber) {

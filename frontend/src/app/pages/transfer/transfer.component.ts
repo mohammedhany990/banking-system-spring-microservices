@@ -15,9 +15,9 @@ import { TranslatePipe } from '../../core/translate.pipe';
   <div class="panel">
     <h2>{{ 'transfer.new' | t }}</h2>
     <div class="tabs">
-      <button class="tab" [class.on]="mode === 'transfer'" (click)="mode = 'transfer'">{{ 'transfer.send' | t }}</button>
-      <button class="tab" [class.on]="mode === 'deposit'" (click)="mode = 'deposit'">{{ 'transfer.deposit' | t }}</button>
-      <button class="tab" [class.on]="mode === 'withdraw'" (click)="mode = 'withdraw'">{{ 'transfer.withdraw' | t }}</button>
+      <button class="tab" [class.on]="mode === 'transfer'" (click)="setMode('transfer')">{{ 'transfer.send' | t }}</button>
+      <button class="tab" [class.on]="mode === 'deposit'" (click)="setMode('deposit')">{{ 'transfer.deposit' | t }}</button>
+      <button class="tab" [class.on]="mode === 'withdraw'" (click)="setMode('withdraw')">{{ 'transfer.withdraw' | t }}</button>
     </div>
 
     <label>{{ (mode === 'transfer' ? 'common.from' : 'common.account') | t }}
@@ -90,6 +90,12 @@ export class TransferComponent implements OnInit {
 
   ngOnInit() {
     this.reload();
+  }
+
+  setMode(m: 'transfer' | 'deposit' | 'withdraw') {
+    this.mode = m;
+    this.doneMsg = '';
+    this.error = '';
   }
 
   reload() {

@@ -37,6 +37,7 @@ public class PaymentExtrasService {
     private final StandingOrderRepo standingOrderRepo;
     private final BillPaymentRepo billPaymentRepo;
     private final TransactionService transactionService;
+    private final com.bankingsystem.transaction.client.AccountClient accountClient;
 
     @Transactional
     public Beneficiary addBeneficiary(String accountNumber, String nickname) {
@@ -44,8 +45,21 @@ public class PaymentExtrasService {
         if (accountNumber == null || accountNumber.isBlank() || nickname == null || nickname.isBlank()) {
             throw new InvalidTransactionException("Account number and nickname are required");
         }
+        com.bankingsystem.transaction.helper.ApiResponse<com.bankingsystem.transaction.dto.BankAccountDto> resolved;
+        try {
+            resolved = accountClient.resolve(accountNumber.trim());
+        } catch (feign.FeignException.NotFound e) {
+            throw new InvalidTransactionException("No account matches that number");
+        }
+        if (resolved == null || !resolved.isSuccess() || resolved.getData() == null) {
+            throw new InvalidTransactionException("Could not verify that account number right now");
+        }
+        if (!resolved.getData().isActive()) {
+            throw new InvalidTransactionException("That account is not active");
+        }
         return beneficiaryRepo.save(Beneficiary.builder()
                 .customerId(customerId)
+                .accountId(resolved.getData().getId())
                 .accountNumber(accountNumber.trim())
                 .nickname(nickname.trim())
                 .createdAt(LocalDateTime.now())

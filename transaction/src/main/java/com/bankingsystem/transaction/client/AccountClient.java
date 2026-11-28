@@ -17,6 +17,9 @@ public interface AccountClient {
     @GetMapping("/api/v1/bank-accounts/{id}")
     ApiResponse<BankAccountDto> getAccountById(@PathVariable Long id);
 
+    @GetMapping("/api/v1/bank-accounts/resolve/{accountNumber}")
+    ApiResponse<BankAccountDto> resolve(@PathVariable String accountNumber);
+
     @PostMapping("/api/v1/bank-accounts/{id}/debit")
     ApiResponse<BankAccountDto> debit(@PathVariable Long id, @Valid @RequestBody AmountRequest request);
 

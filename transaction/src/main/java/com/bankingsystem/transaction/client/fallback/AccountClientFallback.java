@@ -15,6 +15,11 @@ public class AccountClientFallback implements AccountClient {
     }
 
     @Override
+    public ApiResponse<BankAccountDto> resolve(String accountNumber) {
+        return unavailable();
+    }
+
+    @Override
     public ApiResponse<BankAccountDto> debit(Long id, AmountRequest request) {
         return unavailable();
     }
