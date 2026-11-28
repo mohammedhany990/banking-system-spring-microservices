@@ -50,7 +50,7 @@ public class CardUtils {
             case MASTERCARD: return "5";
             case AMEX: return "37";
             case DISCOVER: return "6";
-            case MEEZA: return "3"; 
+            case MEEZA: return "50"; 
             default: return "4"; 
         }
     }
@@ -152,11 +152,11 @@ public class CardUtils {
             return null;
         }
 
+        if (cardNumber.startsWith("37")) return CardNetwork.AMEX;
+        if (cardNumber.startsWith("50")) return CardNetwork.MEEZA;
         if (cardNumber.startsWith("4")) return CardNetwork.VISA;
         if (cardNumber.startsWith("5")) return CardNetwork.MASTERCARD;
-        if (cardNumber.startsWith("37")) return CardNetwork.AMEX;
         if (cardNumber.startsWith("6")) return CardNetwork.DISCOVER;
-        if (cardNumber.startsWith("3")) return CardNetwork.MEEZA;
         
         return null;
     }
