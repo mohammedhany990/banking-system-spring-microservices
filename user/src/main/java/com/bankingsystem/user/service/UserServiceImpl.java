@@ -37,6 +37,7 @@ public class UserServiceImpl implements UserService {
     private final RefreshTokenService refreshTokenService;
     private final TotpService totpService;
     private final CustomerClient customerClient;
+    private final AuditService auditService;
 
     @Override
     @Transactional
@@ -57,6 +58,7 @@ public class UserServiceImpl implements UserService {
                 .totpEnabled(false)
                 .build();
         User savedUser = userRepository.saveAndFlush(user);
+        auditService.record(savedUser, "REGISTER", "Account registered");
 
         String[] nameParts = request.getFullName().trim().split("\\s+", 2);
         CustomerDto customerRequest = CustomerDto.builder()
@@ -93,10 +95,12 @@ public class UserServiceImpl implements UserService {
                 throw new TotpRequiredException();
             }
             if (!totpService.verifyCode(user.getTotpSecret(), request.getTotpCode())) {
+                auditService.record(user, "LOGIN_FAILED", "Invalid authenticator code");
                 throw new IllegalArgumentException("Invalid authenticator code");
             }
         }
 
+        auditService.record(user, "LOGIN_SUCCESS", "Logged in");
         return issueTokens(user);
     }
 
@@ -156,6 +160,7 @@ public class UserServiceImpl implements UserService {
         }
         managed.setTotpEnabled(true);
         userRepository.save(managed);
+        auditService.record(managed, "TOTP_ENABLED", "Two-factor authentication enabled");
     }
 
     @Override
@@ -172,6 +177,7 @@ public class UserServiceImpl implements UserService {
         managed.setTotpEnabled(false);
         managed.setTotpSecret(null);
         userRepository.save(managed);
+        auditService.record(managed, "TOTP_DISABLED", "Two-factor authentication disabled");
     }
 
     @Override
@@ -185,6 +191,7 @@ public class UserServiceImpl implements UserService {
         managed.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(managed);
         refreshTokenService.revokeAll(managed);
+        auditService.record(managed, "PASSWORD_CHANGED", "Password changed, all sessions revoked");
     }
 
     private LoginResponse issueTokens(User user) {

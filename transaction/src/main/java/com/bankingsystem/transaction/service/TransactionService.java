@@ -125,11 +125,16 @@ public class TransactionService {
 
         BankAccountDto sender = getAccountOrThrow(request.getFromAccountId());
         CallerIdentity.requireOwnership(sender.getCustomerId());
+        return transferInternal(sender, getAccountOrThrow(request.getToAccountId()), request.getAmount(),
+                request.getDescription(), idempotencyKey);
+    }
+
+    public TransactionResponse transferInternal(BankAccountDto sender, BankAccountDto receiver, BigDecimal amount,
+            String description, String idempotencyKey) {
+        TransferRequest shim = null;
         if (!sender.isActive()) {
             throw new TransferException("Sender account is not active");
         }
-
-        BankAccountDto receiver = getAccountOrThrow(request.getToAccountId());
         if (!receiver.isActive()) {
             throw new TransferException("Receiver account is not active");
         }
@@ -137,26 +142,26 @@ public class TransactionService {
         CustomerDto senderCustomer = getCustomerOrThrow(sender.getCustomerId());
         CustomerDto receiverCustomer = getCustomerOrThrow(receiver.getCustomerId());
 
-        BankAccountDto updatedSender = debitAccount(sender.getId(), request.getAmount());
+        BankAccountDto updatedSender = debitAccount(sender.getId(), amount);
 
         try {
-            creditAccount(receiver.getId(), request.getAmount());
+            creditAccount(receiver.getId(), amount);
         } catch (Exception creditFailure) {
             log.error("Transfer credit failed for receiver {}; compensating sender {}", receiver.getId(),
                     sender.getId(), creditFailure);
             try {
-                creditAccount(sender.getId(), request.getAmount());
+                creditAccount(sender.getId(), amount);
             } catch (Exception compensationFailure) {
                 log.error("CRITICAL: compensation credit failed for account {} amount {}", sender.getId(),
-                        request.getAmount(), compensationFailure);
+                        amount, compensationFailure);
             }
             saveTransaction(Transaction.builder()
                     .accountId(sender.getId())
                     .relatedAccountId(receiver.getId())
-                    .amount(request.getAmount())
+                    .amount(amount)
                     .type(TransactionType.TRANSFER)
                     .status(TransactionStatus.FAILED)
-                    .description(request.getDescription())
+                    .description(description)
                     .transactionDate(LocalDateTime.now())
                     .referenceNumber(newReference())
                     .idempotencyKey(idempotencyKey)
@@ -167,10 +172,10 @@ public class TransactionService {
         Transaction senderTransaction = saveTransaction(Transaction.builder()
                 .accountId(sender.getId())
                 .relatedAccountId(receiver.getId())
-                .amount(request.getAmount())
+                .amount(amount)
                 .type(TransactionType.TRANSFER)
                 .status(TransactionStatus.SUCCESS)
-                .description(request.getDescription())
+                .description(description)
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
@@ -179,23 +184,50 @@ public class TransactionService {
         transactionRepo.save(Transaction.builder()
                 .accountId(receiver.getId())
                 .relatedAccountId(sender.getId())
-                .amount(request.getAmount())
+                .amount(amount)
                 .type(TransactionType.TRANSFER)
                 .status(TransactionStatus.SUCCESS)
-                .description(request.getDescription())
+                .description(description)
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(senderTransaction.getReferenceNumber())
                 .build());
 
         notify(senderCustomer, "Transfer Successful",
-                "Dear " + senderCustomer.getFirstName() + ", your transfer of " + request.getAmount()
+                "Dear " + senderCustomer.getFirstName() + ", your transfer of " + amount
                         + " to account " + mask(receiver.getAccountNumber()) + " was successful.");
         notify(receiverCustomer, "Received Transfer",
-                "Dear " + receiverCustomer.getFirstName() + ", you have received " + request.getAmount()
+                "Dear " + receiverCustomer.getFirstName() + ", you have received " + amount
                         + " from account " + mask(sender.getAccountNumber()) + ".");
 
         return buildResponse(senderTransaction, updatedSender.getBalance(), sender.getAccountNumber(),
                 senderCustomer, "Transfer successful");
+    }
+
+    public BankAccountDto getAccountForInternal(Long accountId) {
+        return getAccountOrThrow(accountId);
+    }
+
+    public void executeStandingOrder(com.bankingsystem.transaction.entity.StandingOrder order) {
+        BankAccountDto sender = getAccountOrThrow(order.getFromAccountId());
+        BankAccountDto receiver = getAccountOrThrow(order.getToAccountId());
+        transferInternal(sender, receiver, order.getAmount(),
+                order.getDescription() != null ? order.getDescription() : "Standing order",
+                "standing-order-" + order.getId() + "-" + order.getNextExecutionDate());
+    }
+
+    public void executeBillDebit(Long accountId, BigDecimal amount, String description, String idempotencyKey) {
+        BankAccountDto updated = debitAccount(accountId, amount);
+        saveTransaction(Transaction.builder()
+                .accountId(accountId)
+                .amount(amount)
+                .type(TransactionType.BILL_PAYMENT)
+                .status(TransactionStatus.SUCCESS)
+                .description(description)
+                .transactionDate(LocalDateTime.now())
+                .referenceNumber(newReference())
+                .idempotencyKey(idempotencyKey)
+                .build(), null);
+        log.info("Bill debit of {} on account {} new balance {}", amount, accountId, updated.getBalance());
     }
 
     public Page<TransactionResponse> getAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
