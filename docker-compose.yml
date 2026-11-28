@@ -244,6 +244,19 @@ services:
       - banking
     restart: unless-stopped
 
+  frontend:
+    build:
+      context: ./frontend
+    container_name: banking-frontend
+    depends_on:
+      api-gateway:
+        condition: service_started
+    ports:
+      - "4200:80"
+    networks:
+      - banking
+    restart: unless-stopped
+
 networks:
   banking:
     driver: bridge

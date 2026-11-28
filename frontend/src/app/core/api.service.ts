@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -8,7 +9,7 @@ export interface ApiResponse<T> {
   data: T;
 }
 
-export const API = 'http://localhost:8888';
+export const API = environment.apiUrl;
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
