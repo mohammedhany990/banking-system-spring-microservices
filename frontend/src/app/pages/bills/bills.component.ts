@@ -77,7 +77,7 @@ export class BillsComponent implements OnInit {
   ngOnInit() {
     const cid = this.auth.customerId;
     if (cid) {
-      this.banking.getMyAccounts(cid).subscribe(a => this.accounts = a);
+      this.banking.getMyAccounts(cid).subscribe(a => { this.accounts = a; const first = a.find(x => x.active); if (first && !this.accountId) { this.accountId = first.id; } });
     }
     this.banking.listBillers().subscribe(b => this.billers = b);
     this.load();

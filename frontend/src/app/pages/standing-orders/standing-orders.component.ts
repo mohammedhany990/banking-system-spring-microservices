@@ -90,7 +90,7 @@ export class StandingOrdersComponent implements OnInit {
   ngOnInit() {
     const cid = this.auth.customerId;
     if (cid) {
-      this.banking.getMyAccounts(cid).subscribe(a => this.accounts = a);
+      this.banking.getMyAccounts(cid).subscribe(a => { this.accounts = a; const first = a.find(x => x.active); if (first && !this.fromAccountId) { this.fromAccountId = first.id; } });
     }
     this.load();
   }

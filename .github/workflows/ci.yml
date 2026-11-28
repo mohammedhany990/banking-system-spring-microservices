@@ -102,7 +102,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: journey-screenshots
-          path: frontend/e2e/screenshots/
+          path: |
+            frontend/e2e/screenshots/
+            frontend/test-results/
           retention-days: 14
       - name: Dump logs on failure
         if: failure()

@@ -93,6 +93,8 @@ export class CardsComponent implements OnInit {
     if (!cid) { return; }
     this.banking.getMyAccounts(cid).subscribe(accounts => {
       this.accounts = accounts;
+      const firstActive = accounts.find(x => x.active);
+      if (firstActive && !this.newAccountId) { this.newAccountId = firstActive.id; }
       if (accounts.length === 0) { return; }
       forkJoin(accounts.map(a => this.banking.getCardsByAccount(a.id)))
         .subscribe(lists => this.cards = lists.flat());

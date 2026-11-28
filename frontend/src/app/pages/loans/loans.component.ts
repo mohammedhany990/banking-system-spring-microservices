@@ -99,7 +99,7 @@ export class LoansComponent implements OnInit {
   ngOnInit() {
     const cid = this.auth.customerId;
     if (!cid) { return; }
-    this.banking.getMyAccounts(cid).subscribe(a => this.accounts = a);
+    this.banking.getMyAccounts(cid).subscribe(a => { this.accounts = a; const first = a.find(x => x.active); if (first && !this.applyAccountId) { this.applyAccountId = first.id; } });
     this.load(cid);
   }
 
