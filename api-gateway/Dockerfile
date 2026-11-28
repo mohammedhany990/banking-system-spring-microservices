@@ -1,7 +1,16 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY pom.xml ./pom.xml
+COPY customer/pom.xml ./customer/pom.xml
+COPY bankaccount/pom.xml ./bankaccount/pom.xml
+COPY transaction/pom.xml ./transaction/pom.xml
+COPY user/pom.xml ./user/pom.xml
+COPY loan/pom.xml ./loan/pom.xml
+COPY card/pom.xml ./card/pom.xml
+COPY notification/pom.xml ./notification/pom.xml
 COPY api-gateway/pom.xml ./api-gateway/pom.xml
+COPY eureka-server/pom.xml ./eureka-server/pom.xml
+COPY config-server/pom.xml ./config-server/pom.xml
 COPY api-gateway/src ./api-gateway/src
 RUN mvn -q -B -pl api-gateway -am -DskipTests package
 FROM eclipse-temurin:21-jre
