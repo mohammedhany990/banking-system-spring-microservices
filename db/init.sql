@@ -1,0 +1,7 @@
+CREATE DATABASE customer;
+CREATE DATABASE bankaccount;
+CREATE DATABASE "transaction";
+CREATE DATABASE card;
+CREATE DATABASE loan;
+CREATE DATABASE notification;
+CREATE DATABASE userdb;

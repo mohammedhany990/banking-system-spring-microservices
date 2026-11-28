@@ -6,8 +6,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Builder
 @Data
+@Builder
 @AllArgsConstructor
 @NoArgsConstructor
 public class LoginRequest {
@@ -15,7 +15,8 @@ public class LoginRequest {
     @NotBlank(message = "Username is required")
     private String username;
 
-    
-    @NotBlank(message = "Password must be at least 6 characters")
+    @NotBlank(message = "Password is required")
     private String password;
+
+    private String totpCode;
 }

@@ -1,153 +1,206 @@
-version: '3.8'
-
 services:
   postgres:
-    container_name: postgres
-    image: postgres
+    image: postgres:16
+    container_name: banking-postgres
     environment:
-      POSTGRES_USER: mohamed
-      POSTGRES_PASSWORD: 1234
-      PGDATA: /data/postgres
+      POSTGRES_USER: banking
+      POSTGRES_PASSWORD: banking
     volumes:
-      - postgres:/data/postgres
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
       - "5432:5432"
     networks:
-      - spring
-    restart: unless-stopped
-
-  discovery-service:
-    image: discovery-service
-    container_name: discovery-service
-    build:
-      context: ./eureka-server
-    ports:
-      - "8761:8761"
-    networks:
-      - bank-network
-
-  gateway-service:
-    image: gateway-service
-    container_name: gateway-service
-    build:
-      context: ./api-gateway
-    ports:
-      - "8888:8888"
-    environment:
-      - DISCOVERY_SERVICE=http://discovery-service:8761/eureka/
-      - ALLOWED_ORIGINS=http://localhost:4200
-    depends_on:
-      - discovery-service
-    networks:
-      - bank-network
-
-  pgadmin:
-    container_name: pgadmin
-    image: dpage/pgadmin4
-    environment:
-      PGADMIN_DEFAULT_EMAIL: pgadmin4@pgadmin.org
-      PGADMIN_DEFAULT_PASSWORD: admin
-      PGADMIN_CONFIG_SERVER_MODE: 'False'
-    volumes:
-      - pgadmin:/var/lib/pgadmin
-    ports:
-      - "5050:80"
-    networks:
-      - spring
+      - banking
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U banking"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
 
   rabbitmq:
     image: rabbitmq:3-management
+    container_name: banking-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: banking
+      RABBITMQ_DEFAULT_PASS: banking
     ports:
       - "5672:5672"
       - "15672:15672"
     networks:
-      - spring
+      - banking
+    restart: unless-stopped
 
-  # Customer microservice
+  mailhog:
+    image: mailhog/mailhog
+    container_name: banking-mailhog
+    ports:
+      - "8025:8025"
+    networks:
+      - banking
+    restart: unless-stopped
+
+  eureka-server:
+    build: ./eureka-server
+    container_name: banking-eureka
+    ports:
+      - "8761:8761"
+    networks:
+      - banking
+    restart: unless-stopped
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: banking-gateway
+    environment:
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-}
+      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4200}
+    ports:
+      - "8888:8888"
+    depends_on:
+      - eureka-server
+    networks:
+      - banking
+    restart: unless-stopped
+
   customer:
-    build:
-      context: ./customer
-      dockerfile: Dockerfile
-    container_name: customer-service
-    ports:
-      - "8081:8080"
-    networks:
-      - spring
+    build: ./customer
+    container_name: banking-customer
+    environment: &service-env
+      DB_HOST: postgres
+      DB_USERNAME: banking
+      DB_PASSWORD: banking
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    ports:
+      - "8081:8081"
+    networks:
+      - banking
+    restart: unless-stopped
 
-  # Bank Account microservice
   bankaccount:
-    build:
-      context: ./bankaccount
-      dockerfile: Dockerfile
-    container_name: bank-account-service
-    ports:
-      - "8082:8080"
-    networks:
-      - spring
+    build: ./bankaccount
+    container_name: banking-bankaccount
+    environment: *service-env
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    ports:
+      - "8082:8082"
+    networks:
+      - banking
+    restart: unless-stopped
 
-  # Transaction microservice
   transaction:
-    build:
-      context: ./transaction
-      dockerfile: Dockerfile
-    container_name: transaction-service
-    ports:
-      - "8083:8080"
-    networks:
-      - spring
+    build: ./transaction
+    container_name: banking-transaction
+    environment: *service-env
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    ports:
+      - "8083:8083"
+    networks:
+      - banking
+    restart: unless-stopped
 
-  # Card microservice
   card:
-    build:
-      context: ./card
-      dockerfile: Dockerfile
-    container_name: card-service
-    ports:
-      - "8085:8080"
-    networks:
-      - spring
+    build: ./card
+    container_name: banking-card
+    environment: *service-env
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    ports:
+      - "8085:8085"
+    networks:
+      - banking
+    restart: unless-stopped
 
-  # Loan microservice
   loan:
-    build:
-      context: ./loan
-      dockerfile: Dockerfile
-    container_name: loan-service
-    ports:
-      - "8084:8080"
-    networks:
-      - spring
+    build: ./loan
+    container_name: banking-loan
+    environment: *service-env
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    ports:
+      - "8084:8084"
+    networks:
+      - banking
+    restart: unless-stopped
 
-  # Notification microservice
   notification:
-    build:
-      context: ./notification
-      dockerfile: Dockerfile
-    container_name: notification-service
-    ports:
-      - "8086:8080"
-    networks:
-      - spring
+    build: ./notification
+    container_name: banking-notification
+    environment:
+      DB_HOST: postgres
+      DB_USERNAME: banking
+      DB_PASSWORD: banking
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: banking
+      RABBITMQ_PASSWORD: banking
+      NOTIFICATION_EMAIL_ENABLED: ${NOTIFICATION_EMAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-mailhog}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+    ports:
+      - "8086:8086"
+    networks:
+      - banking
+    restart: unless-stopped
+
+  user:
+    build: ./user
+    container_name: banking-user
+    environment:
+      DB_HOST: postgres
+      DB_USERNAME: banking
+      DB_PASSWORD: banking
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-}
+      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      customer:
+        condition: service_started
+    ports:
+      - "8087:8087"
+    networks:
+      - banking
+    restart: unless-stopped
 
 networks:
-  bank-network:
-    external: true
-  spring:
+  banking:
     driver: bridge
 
 volumes:
-  postgres:
-  pgadmin:
+  postgres-data:

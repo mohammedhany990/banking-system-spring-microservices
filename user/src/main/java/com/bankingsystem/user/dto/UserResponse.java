@@ -7,14 +7,18 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Builder
 @Data
+@Builder
 @AllArgsConstructor
 @NoArgsConstructor
 public class UserResponse {
+
     private Long id;
     private String fullName;
     private String username;
+    private String email;
     private Role role;
+    private Long customerId;
     private boolean active;
+    private boolean totpEnabled;
 }

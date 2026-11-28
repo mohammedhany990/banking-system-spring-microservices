@@ -1,30 +1,32 @@
 server:
   port: 8087
+
 spring:
   application:
-    name: user
+    name: user-service
   datasource:
-    password: 1234
-    url: jdbc:postgresql://localhost:5432/user
-    username: mohamed
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/userdb
+    username: ${DB_USERNAME:banking}
+    password: ${DB_PASSWORD:banking}
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: update
+    show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
-        format_sql: true
-    show-sql: true
-  zipkin:
-    base-url: http://localhost:9411
-  rabbitmq:
-    addresses: localhost:5672
-  profiles:
-    active: default
+
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
     fetch-registry: true
     register-with-eureka: true
     enabled: true
+
+jwt:
+  secret: ${JWT_SECRET:}
+  access-token-ms: ${JWT_ACCESS_TOKEN_MS:900000}
+
+banking:
+  dev-mode: ${BANKING_DEV_MODE:false}

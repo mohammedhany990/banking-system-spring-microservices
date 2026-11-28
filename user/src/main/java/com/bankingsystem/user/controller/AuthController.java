@@ -1,0 +1,117 @@
+package com.bankingsystem.user.controller;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.bankingsystem.user.dto.ChangePasswordRequest;
+import com.bankingsystem.user.dto.LoginRequest;
+import com.bankingsystem.user.dto.LoginResponse;
+import com.bankingsystem.user.dto.RefreshRequest;
+import com.bankingsystem.user.dto.RegisterRequest;
+import com.bankingsystem.user.dto.TotpCodeRequest;
+import com.bankingsystem.user.dto.TotpSetupResponse;
+import com.bankingsystem.user.dto.UserResponse;
+import com.bankingsystem.user.entity.User;
+import com.bankingsystem.user.helper.ApiResponse;
+import com.bankingsystem.user.service.UserService;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/api/v1/auth")
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final UserService userService;
+
+    @PostMapping("/register")
+    public ResponseEntity<ApiResponse<UserResponse>> register(@Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.<UserResponse>builder()
+                .success(true)
+                .message("User registered successfully")
+                .data(userService.register(request))
+                .build());
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
+        return ResponseEntity.ok(ApiResponse.<LoginResponse>builder()
+                .success(true)
+                .message("Login successful")
+                .data(userService.login(request))
+                .build());
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponse<LoginResponse>> refresh(@Valid @RequestBody RefreshRequest request) {
+        return ResponseEntity.ok(ApiResponse.<LoginResponse>builder()
+                .success(true)
+                .message("Token refreshed")
+                .data(userService.refresh(request.getRefreshToken()))
+                .build());
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<Void>> logout(@Valid @RequestBody RefreshRequest request) {
+        userService.logout(request.getRefreshToken());
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message("Logged out")
+                .build());
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<UserResponse>> me(@AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(ApiResponse.<UserResponse>builder()
+                .success(true)
+                .message("Profile retrieved")
+                .data(userService.getProfile(user))
+                .build());
+    }
+
+    @PostMapping("/totp/setup")
+    public ResponseEntity<ApiResponse<TotpSetupResponse>> setupTotp(@AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(ApiResponse.<TotpSetupResponse>builder()
+                .success(true)
+                .message("Authenticator setup created")
+                .data(userService.setupTotp(user))
+                .build());
+    }
+
+    @PostMapping("/totp/enable")
+    public ResponseEntity<ApiResponse<Void>> enableTotp(@AuthenticationPrincipal User user,
+            @Valid @RequestBody TotpCodeRequest request) {
+        userService.enableTotp(user, request.getCode());
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message("Two-factor authentication enabled")
+                .build());
+    }
+
+    @PostMapping("/totp/disable")
+    public ResponseEntity<ApiResponse<Void>> disableTotp(@AuthenticationPrincipal User user,
+            @Valid @RequestBody TotpCodeRequest request) {
+        userService.disableTotp(user, request.getCode());
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message("Two-factor authentication disabled")
+                .build());
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(@AuthenticationPrincipal User user,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        userService.changePassword(user, request);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message("Password changed; other sessions were signed out")
+                .build());
+    }
+}
