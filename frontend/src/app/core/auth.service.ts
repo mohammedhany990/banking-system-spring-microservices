@@ -1,0 +1,106 @@
+import { Injectable, inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { BehaviorSubject, Observable, map, tap } from "rxjs";
+import { ApiService, API } from './api.service';
+import { HttpClient } from '@angular/common/http';
+
+export interface LoginResponse {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: string;
+  expiresInMs: number;
+  username: string;
+  role: string;
+  customerId: number;
+  totpEnabled: boolean;
+}
+
+export interface UserProfile {
+  id: number;
+  fullName: string;
+  username: string;
+  email: string;
+  role: string;
+  customerId: number;
+  active: boolean;
+  totpEnabled: boolean;
+}
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private api = inject(ApiService);
+  private http = inject(HttpClient);
+  private router = inject(Router);
+
+  private profileSubject = new BehaviorSubject<UserProfile | null>(null);
+  profile$ = this.profileSubject.asObservable();
+
+  get accessToken(): string | null {
+    return localStorage.getItem('accessToken');
+  }
+
+  get refreshToken(): string | null {
+    return localStorage.getItem('refreshToken');
+  }
+
+  get isLoggedIn(): boolean {
+    return !!this.accessToken;
+  }
+
+  get role(): string | null {
+    return localStorage.getItem('role');
+  }
+
+  register(fullName: string, username: string, email: string, password: string) {
+    return this.api.post<UserProfile>('/user-service/api/v1/auth/register', { fullName, username, email, password });
+  }
+
+  login(username: string, password: string, totpCode?: string) {
+    return this.http.post<{ success: boolean; message: string; data: LoginResponse }>(
+      `${API}/user-service/api/v1/auth/login`, { username, password, totpCode }).pipe(
+      tap(r => {
+        if (r.success && r.data) {
+          this.store(r.data);
+        }
+      })
+    );
+  }
+
+  refresh(): Observable<LoginResponse> {
+    return this.http.post<{ success: boolean; message: string; data: LoginResponse }>(
+      `${API}/user-service/api/v1/auth/refresh`, { refreshToken: this.refreshToken }).pipe(
+      tap(r => {
+        if (r.success && r.data) {
+          this.store(r.data);
+        }
+      }),
+      map(r => r.data)
+    );
+  }
+
+  loadProfile() {
+    return this.api.get<UserProfile>('/user-service/api/v1/auth/me').pipe(
+      tap(p => this.profileSubject.next(p))
+    );
+  }
+
+  logout() {
+    const rt = this.refreshToken;
+    if (rt) {
+      this.api.post<unknown>('/user-service/api/v1/auth/logout', { refreshToken: rt }).subscribe({ error: () => {} });
+    }
+    localStorage.clear();
+    this.profileSubject.next(null);
+    this.router.navigate(['/login']);
+  }
+
+  private store(data: LoginResponse) {
+    localStorage.setItem('accessToken', data.accessToken);
+    localStorage.setItem('refreshToken', data.refreshToken);
+    localStorage.setItem('username', data.username);
+    localStorage.setItem('role', data.role);
+    if (data.customerId != null) {
+      localStorage.setItem('customerId', String(data.customerId));
+    }
+  }
+}
