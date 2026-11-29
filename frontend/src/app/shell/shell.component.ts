@@ -13,6 +13,7 @@ import { ThemeService } from '../core/theme.service';
   template: `
   <div class="layout" [class.menu-open]="menuOpen">
     <aside class="sidebar">
+      <div class="sidebar-inner">
       <div class="sidebar-brand">
         <span class="logo-mark" aria-hidden="true">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round">
@@ -76,6 +77,7 @@ import { ThemeService } from '../core/theme.service';
           <svg *ngIf="theme.theme === 'light'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg>
           <svg *ngIf="theme.theme === 'dark'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
         </button>
+      </div>
       </div>
     </aside>
     <div class="nav-backdrop" (click)="menuOpen = false"></div>

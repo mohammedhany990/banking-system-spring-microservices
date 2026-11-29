@@ -312,4 +312,37 @@ test('complete banking journey', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
   await shot(page, '24-mobile-dashboard');
+
+  // 20. Sidebar spans the full viewport height on long, scrolled pages
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const mode of ['ltr-light', 'ltr-dark', 'rtl-dark']) {
+    await page.goto('/statements');
+    await expect(page.locator('.sidebar')).toBeVisible();
+    const dark = mode.endsWith('dark');
+    const rtl = mode.startsWith('rtl');
+    const isDark = await page.evaluate(() =>
+      document.documentElement.getAttribute('data-theme') === 'dark');
+    if (isDark !== dark) { await page.locator('.sidebar-footer .icon-btn').click(); }
+    const isRtl = (await page.locator('html').getAttribute('dir')) === 'rtl';
+    if (isRtl !== rtl) { await page.locator('.lang-btn').click(); }
+    await page.evaluate(() => {
+      const spacer = document.createElement('div');
+      spacer.style.height = '3000px';
+      document.querySelector('.content')!.appendChild(spacer);
+    });
+    for (const y of [0, 1200, 99999]) {
+      await page.evaluate(v => window.scrollTo(0, v), y);
+      await page.waitForTimeout(150);
+      const m = await page.evaluate(() => {
+        const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+        return { vh: window.innerHeight, inner: r('.sidebar-inner'),
+          side: r('.sidebar'), layout: r('.layout') };
+      });
+      expect(Math.round(m.inner.top)).toBe(0);
+      expect(Math.round(m.inner.height)).toBe(m.vh);
+      expect(Math.round(m.side.height)).toBe(Math.round(m.layout.height));
+      await page.screenshot({ path: `e2e/screenshots/25-sidebar-${mode}-y${y}.png` });
+    }
+    await page.screenshot({ path: `e2e/screenshots/25-sidebar-${mode}-fullpage.png`, fullPage: true });
+  }
 });

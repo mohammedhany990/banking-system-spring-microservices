@@ -256,15 +256,22 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 
 .sidebar {
   width: 250px;
+  flex: none;
   background: var(--ink);
   color: #fff;
+  position: relative;
+  align-self: stretch;
+}
+.sidebar-inner {
   display: flex;
   flex-direction: column;
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   padding: 18px 14px 14px;
   gap: 6px;
+  box-sizing: border-box;
 }
 .sidebar-brand {
   display: flex; align-items: center; gap: 11px;
@@ -597,11 +604,15 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 
   .sidebar {
     position: fixed; inset-inline-start: 0; top: 0; z-index: 60;
-    width: min(280px, 84vw); height: 100dvh;
-    flex-direction: column; align-items: stretch; flex-wrap: nowrap;
-    padding: 18px 14px 14px; gap: 6px;
+    width: min(280px, 84vw); height: 100vh; height: 100dvh;
+    align-self: auto;
     transform: translateX(-110%); visibility: hidden;
     transition: transform .28s ease, visibility 0s linear .28s;
+  }
+  .sidebar-inner {
+    position: static; height: 100%;
+    align-items: stretch; flex-wrap: nowrap;
+    padding: 18px 14px 14px; gap: 6px;
   }
   [dir='rtl'] .sidebar { transform: translateX(110%); }
   .layout.menu-open .sidebar {
