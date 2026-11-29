@@ -260,6 +260,7 @@ test('complete banking journey', async ({ page }) => {
   // 16. Dark theme across the inner pages
   await page.getByLabel('Switch theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.waitForTimeout(400); // let the theme fade finish before the shots
   await shot(page, '17-dark-loans');
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
@@ -272,6 +273,7 @@ test('complete banking journey', async ({ page }) => {
   await shot(page, '20-dark-cards');
   await page.getByLabel('Switch theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.waitForTimeout(400); // let the theme fade finish
 
   // 17. Arabic / RTL
   await page.getByRole('button', { name: 'العربية' }).click();
@@ -299,6 +301,7 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.layout')).toHaveClass(/menu-open/);
   await expect(page.locator('.sidebar nav a', { hasText: 'Loans' })).toBeVisible();
   await expect(page.locator('.sidebar nav a', { hasText: 'Settings' })).toBeVisible();
+  await page.waitForTimeout(400); // let the drawer slide-in transition finish before the shot
   await shot(page, '22-mobile-nav-open');
   await expectNoHorizontalScroll(page);
   await page.locator('.sidebar nav a', { hasText: 'Accounts' }).click();
