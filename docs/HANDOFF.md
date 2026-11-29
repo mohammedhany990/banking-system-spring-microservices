@@ -29,7 +29,15 @@
 - README.md: setup, architecture, configuration, testing.
 - docs/Banking-System-Documentation.pdf: English technical documentation (Markdown source: docs/DOCUMENTATION.md).
 
-## Still open
-- e2e compose smoke job added to CI; first run pending verification.
-- Optional polish pass on frontend visuals.
-- Known limitation: Feign calls between services trust the gateway-injected headers; services are still network-reachable directly in compose (documented; acceptable for a portfolio deployment behind the gateway).
+## Real-browser journey (CI, green on cb443bc)
+Playwright (Chromium) runs against the full docker compose stack through the nginx frontend: register, open two accounts, deposit, save beneficiary, transfer, statement and CSV download, issue and freeze a card, loan calculator and application, notifications (waits for real async delivery), 2FA setup with a computed TOTP code, logout, login through the TOTP challenge, Arabic RTL with no horizontal scroll, and 768px and 375px viewports with no horizontal scroll. 13 screenshots are uploaded as the journey-screenshots artifact and were reviewed by hand.
+
+Bugs the journey found and fixed: forms had no default account so Submit stayed disabled, beneficiaries never stored an account id (now resolved by a new /bank-accounts/resolve endpoint, which returns only id, number and active flag), loan, account, customer and user Feign calls dropped the caller identity and got 403, stale success messages after switching transfer mode, RTL amounts rendering as "100.00-", low-contrast card text, an empty Balance after column, an alarming-looking 2FA prompt.
+
+## Not covered
+- Only Chromium; no Firefox or Safari.
+- Viewports checked: 1280, 768, 375 (no horizontal scroll); other sizes unchecked.
+- No browser journey for standing orders, bill pay, statements page, loan repayment schedule, or the admin area (admin approval is covered by backend tests only).
+- Email delivery is not exercised in CI; notifications are verified in-app only.
+- No load or security penetration testing. Services remain reachable directly inside the compose network.
+- Notification timestamps are shown as stored (UTC).
