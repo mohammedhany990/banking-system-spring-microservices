@@ -29,15 +29,18 @@
 - README.md: setup, architecture, configuration, testing.
 - docs/Banking-System-Documentation.pdf: English technical documentation (Markdown source: docs/DOCUMENTATION.md).
 
-## Real-browser journey (CI, green on cb443bc)
-Playwright (Chromium) runs against the full docker compose stack through the nginx frontend: register, open two accounts, deposit, save beneficiary, transfer, statement and CSV download, issue and freeze a card, loan calculator and application, notifications (waits for real async delivery), 2FA setup with a computed TOTP code, logout, login through the TOTP challenge, Arabic RTL with no horizontal scroll, and 768px and 375px viewports with no horizontal scroll. 13 screenshots are uploaded as the journey-screenshots artifact and were reviewed by hand.
+## Real-browser journey (CI)
+Playwright (Chromium) runs against the full docker compose stack through the nginx frontend: register, open two accounts, deposit, save beneficiary, transfer, statement and CSV download (account page and Statements page), issue and freeze a card, loan calculator and application, notifications (waits for real async delivery), standing order create + cancel, bill payment with history, 2FA setup with a computed TOTP code, logout, login through the TOTP challenge, admin login (CI-seeded ADMIN_PASSWORD) approving the pending loan, the user viewing the approved loan's 12-row repayment schedule, dark theme across dashboard/accounts/cards/loans, Arabic RTL with no horizontal scroll, 768px and 375px viewports with no horizontal scroll, and the mobile navigation drawer (opens, lists every page, navigates, closes). Screenshots are uploaded as the journey-screenshots artifact and were reviewed by hand.
+
+## Mobile navigation
+On screens <= 860px the sidebar becomes an off-canvas drawer: a hamburger button in the sticky topbar opens it, a backdrop click, the close button, or any nav link closes it, and the closed drawer is visibility:hidden so it cannot cause horizontal scroll. The topbar shows the brand on mobile; the user name hides under 481px so the topbar never overflows.
 
 Bugs the journey found and fixed: forms had no default account so Submit stayed disabled, beneficiaries never stored an account id (now resolved by a new /bank-accounts/resolve endpoint, which returns only id, number and active flag), loan, account, customer and user Feign calls dropped the caller identity and got 403, stale success messages after switching transfer mode, RTL amounts rendering as "100.00-", low-contrast card text, an empty Balance after column, an alarming-looking 2FA prompt.
 
 ## Not covered
 - Only Chromium; no Firefox or Safari.
 - Viewports checked: 1280, 768, 375 (no horizontal scroll); other sizes unchecked.
-- No browser journey for standing orders, bill pay, statements page, loan repayment schedule, or the admin area (admin approval is covered by backend tests only).
+- Dark theme is screenshot-checked on dashboard, accounts, cards and loans; other pages share the same tokens but are not individually captured in dark.
 - Email delivery is not exercised in CI; notifications are verified in-app only.
 - No load or security penetration testing. Services remain reachable directly inside the compose network.
 - Notification timestamps are shown as stored (UTC).

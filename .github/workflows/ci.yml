@@ -42,7 +42,7 @@ jobs:
         run: docker compose build --parallel
       - name: Start the full stack
         run: |
-          JWT_SECRET=ci-e2e-secret-key-0123456789abcdef0123456789 BANKING_DEV_MODE=true docker compose up -d
+          JWT_SECRET=ci-e2e-secret-key-0123456789abcdef0123456789 BANKING_DEV_MODE=true ADMIN_PASSWORD=ci-admin-secret-0123456789 docker compose up -d
       - name: Wait for infrastructure
         run: |
           for i in $(seq 1 30); do

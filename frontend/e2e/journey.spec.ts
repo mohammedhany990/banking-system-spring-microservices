@@ -8,6 +8,7 @@ const USER = {
   email: `journey${RUN}@example.com`,
   password: 'Journey!234',
 };
+const ADMIN = { username: 'admin', password: process.env.ADMIN_PASSWORD || 'ci-admin-secret-0123456789' };
 
 function base32ToBuffer(input: string): Buffer {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -45,6 +46,23 @@ async function expectNoHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+}
+
+async function signOut(page: Page) {
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+}
+
+async function signIn(page: Page, username: string, password: string, totpSecret?: string) {
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  if (totpSecret) {
+    await expect(page.getByLabel('Authenticator code')).toBeVisible();
+    await page.getByLabel('Authenticator code').fill(totpCode(totpSecret));
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  }
+  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
 }
 
 test.beforeAll(async () => {
@@ -109,7 +127,7 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('Transfer completed.')).toBeVisible();
   await shot(page, '05-transfer');
 
-  // 5. Statement: history visible and CSV downloads
+  // 5. Account history and CSV download from the account page
   await page.goto('/accounts');
   await page.locator('.acct-link').first().click();
   await expect(page.getByRole('heading', { name: /SAVINGS/ })).toBeVisible();
@@ -152,38 +170,115 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.panel.notif').first()).toBeVisible();
   await shot(page, '09-notifications');
 
-  // 9. Two-factor setup with a real TOTP code
+  // 9. Standing orders: create, verify, stop
+  await page.goto('/standing-orders');
+  await expect(page.getByRole('heading', { name: 'Standing orders' })).toBeVisible();
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  await page.getByLabel('Amount').fill('25');
+  await page.getByLabel('Frequency').selectOption('WEEKLY');
+  await page.getByLabel('First execution date').fill(tomorrow);
+  await page.getByLabel('Description').fill('Weekly savings');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Standing order created.')).toBeVisible();
+  await expect(page.getByText('Weekly savings')).toBeVisible();
+  await shot(page, '10-standing-orders');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.badge.off', { hasText: 'Stopped' }).first()).toBeVisible();
+
+  // 10. Bill payment: pay a bill and see it in history
+  await page.goto('/bills');
+  await expect(page.getByRole('heading', { name: 'Bill payment' })).toBeVisible();
+  const billerSelect = page.getByLabel('Biller');
+  await expect(billerSelect.locator('option').first()).toBeAttached();
+  await billerSelect.selectOption({ index: 0 });
+  await page.getByLabel('Bill reference').fill('INV-1001');
+  await page.getByLabel('Amount').fill('75');
+  await page.getByRole('button', { name: 'Pay bill' }).click();
+  await expect(page.getByText('Bill paid.')).toBeVisible();
+  await expect(page.locator('.table tbody tr').first()).toContainText('INV-1001');
+  await expect(page.locator('.table tbody tr').first()).toContainText('SUCCESS');
+  await shot(page, '11-bills');
+
+  // 11. Statements page: pick an account and download the CSV
+  await page.goto('/statements');
+  await expect(page.getByRole('heading', { name: 'Statements' })).toBeVisible();
+  const [csvDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download CSV' }).click(),
+  ]);
+  expect(csvDownload.suggestedFilename()).toContain('statement-');
+  await shot(page, '12-statements');
+
+  // 12. Two-factor setup with a real TOTP code
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Set up 2FA' }).click();
   await expect(page.locator('img.qr')).toBeVisible();
   const secret = (await page.locator('.small-text').first().innerText()).trim();
   expect(secret.length).toBeGreaterThan(10);
-  await shot(page, '10-2fa-setup');
+  await shot(page, '13-2fa-setup');
   await page.getByLabel('6-digit code').fill(totpCode(secret));
   await page.getByRole('button', { name: 'Enable' }).click();
   await expect(page.getByText('Two-factor authentication enabled.')).toBeVisible();
 
-  // 10. Logout and log back in through the TOTP challenge
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  // 13. Logout and log back in through the TOTP challenge
+  await signOut(page);
   await page.getByLabel('Username').fill(USER.username);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByLabel('Authenticator code')).toBeVisible();
-  await shot(page, '11-login-totp');
+  await shot(page, '14-login-totp');
   await page.getByLabel('Authenticator code').fill(totpCode(secret));
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
 
-  // 11. Arabic / RTL
+  // 14. Admin: approve the pending loan, audit log renders
+  await signOut(page);
+  await signIn(page, ADMIN.username, ADMIN.password);
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible();
+  const pendingRow = page.locator('.panel', { hasText: 'Pending loan applications' })
+    .locator('.row-between', { hasText: '5,000.00' });
+  await expect(pendingRow).toBeVisible();
+  await pendingRow.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByText('No pending applications.')).toBeVisible();
+  await expect(page.locator('.table tbody tr').first()).toBeVisible();
+  await shot(page, '15-admin');
+
+  // 15. Back as the user: the approved loan shows its repayment schedule
+  await signOut(page);
+  await signIn(page, USER.username, USER.password, secret);
+  await page.goto('/loans');
+  const approvedLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'APPROVED' });
+  await expect(approvedLoan).toBeVisible();
+  await approvedLoan.getByRole('button', { name: 'Repayment schedule' }).click();
+  await expect(approvedLoan.locator('.table tbody tr')).toHaveCount(12);
+  await shot(page, '16-loan-schedule');
+
+  // 16. Dark theme across the inner pages
+  await page.getByLabel('Switch theme').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await shot(page, '17-dark-loans');
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
+  await shot(page, '18-dark-dashboard');
+  await page.goto('/accounts');
+  await expect(page.locator('.acct-link').first()).toBeVisible();
+  await shot(page, '19-dark-accounts');
+  await page.goto('/cards');
+  await expect(page.locator('.bank-card').first()).toBeVisible();
+  await shot(page, '20-dark-cards');
+  await page.getByLabel('Switch theme').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  // 17. Arabic / RTL
   await page.getByRole('button', { name: 'العربية' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await shot(page, '12-arabic-rtl');
+  await shot(page, '21-arabic-rtl');
   await expectNoHorizontalScroll(page);
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 
-  // 12. Viewport sweep: tablet and phone must not scroll horizontally
+  // 18. Viewport sweep: tablet and phone must not scroll horizontally
   for (const vp of [{ width: 768, height: 1024 }, { width: 375, height: 667 }]) {
     await page.setViewportSize(vp);
     await page.goto('/');
@@ -192,7 +287,23 @@ test('complete banking journey', async ({ page }) => {
     await page.goto('/transfer');
     await expectNoHorizontalScroll(page);
   }
+
+  // 19. Phone: the drawer opens, lists every page, navigates and closes
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/');
-  await shot(page, '13-mobile-dashboard');
+  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
+  await page.getByLabel('Menu', { exact: true }).click();
+  await expect(page.locator('.layout')).toHaveClass(/menu-open/);
+  await expect(page.locator('.sidebar nav a', { hasText: 'Loans' })).toBeVisible();
+  await expect(page.locator('.sidebar nav a', { hasText: 'Settings' })).toBeVisible();
+  await shot(page, '22-mobile-nav-open');
+  await expectNoHorizontalScroll(page);
+  await page.locator('.sidebar nav a', { hasText: 'Accounts' }).click();
+  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(page.locator('.layout')).not.toHaveClass(/menu-open/);
+  await expect(page.locator('.sidebar')).toBeHidden();
+  await shot(page, '23-mobile-accounts');
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
+  await shot(page, '24-mobile-dashboard');
 });

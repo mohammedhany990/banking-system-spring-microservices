@@ -11,7 +11,7 @@ import { ThemeService } from '../core/theme.service';
   standalone: true,
   imports: [CommonModule, RouterModule, TranslatePipe],
   template: `
-  <div class="layout">
+  <div class="layout" [class.menu-open]="menuOpen">
     <aside class="sidebar">
       <div class="sidebar-brand">
         <span class="logo-mark" aria-hidden="true">
@@ -20,49 +20,52 @@ import { ThemeService } from '../core/theme.service';
           </svg>
         </span>
         Hany Bank
+        <button class="icon-btn sidebar-close" (click)="menuOpen = false" [attr.aria-label]="'nav.closeMenu' | t">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
       </div>
       <nav>
-        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">
+        <a routerLink="/" routerLinkActive="active" (click)="menuOpen = false" [routerLinkActiveOptions]="{exact: true}">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
           <span>{{ 'nav.dashboard' | t }}</span>
         </a>
-        <a routerLink="/accounts" routerLinkActive="active">
+        <a routerLink="/accounts" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 12 4l9 4.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/></svg>
           <span>{{ 'nav.accounts' | t }}</span>
         </a>
-        <a routerLink="/transfer" routerLinkActive="active">
+        <a routerLink="/transfer" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10h11l-3.5-3.5"/><path d="M17 14H6l3.5 3.5"/></svg>
           <span>{{ 'nav.transfer' | t }}</span>
         </a>
-        <a routerLink="/standing-orders" routerLinkActive="active">
+        <a routerLink="/standing-orders" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8 8 0 0 0 5.6 7.2L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.4 3.8L20 15"/><path d="M20 20v-5h-5"/></svg>
           <span>{{ 'nav.standingOrders' | t }}</span>
         </a>
-        <a routerLink="/cards" routerLinkActive="active">
+        <a routerLink="/cards" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6 15h4"/></svg>
           <span>{{ 'nav.cards' | t }}</span>
         </a>
-        <a routerLink="/loans" routerLinkActive="active">
+        <a routerLink="/loans" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
           <span>{{ 'nav.loans' | t }}</span>
         </a>
-        <a routerLink="/bills" routerLinkActive="active">
+        <a routerLink="/bills" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg>
           <span>{{ 'nav.bills' | t }}</span>
         </a>
-        <a routerLink="/statements" routerLinkActive="active">
+        <a routerLink="/statements" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h9L19.5 7v14.5h-13.5z"/><path d="M15 2.5V7h4.5"/><path d="M9 12h6M9 16h6"/></svg>
           <span>{{ 'nav.statements' | t }}</span>
         </a>
-        <a routerLink="/notifications" routerLinkActive="active">
+        <a routerLink="/notifications" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/></svg>
           <span>{{ 'nav.notifications' | t }}</span>
         </a>
-        <a routerLink="/settings" routerLinkActive="active">
+        <a routerLink="/settings" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>
           <span>{{ 'nav.settings' | t }}</span>
         </a>
-        <a *ngIf="isAdmin" routerLink="/admin" routerLinkActive="active">
+        <a *ngIf="isAdmin" routerLink="/admin" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10v-6z"/><path d="m9 12 2 2 4-4.5"/></svg>
           <span>{{ 'nav.admin' | t }}</span>
         </a>
@@ -75,8 +78,12 @@ import { ThemeService } from '../core/theme.service';
         </button>
       </div>
     </aside>
+    <div class="nav-backdrop" (click)="menuOpen = false"></div>
     <div class="main">
       <header class="topbar">
+        <button class="menu-btn" (click)="menuOpen = !menuOpen" [attr.aria-label]="'nav.menu' | t" [attr.aria-expanded]="menuOpen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
         <span class="topbar-brand">
           <span class="logo-mark" aria-hidden="true">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M5 4v16M19 4v16M5 12h14"/></svg>
@@ -103,6 +110,7 @@ export class ShellComponent implements OnInit {
   private router = inject(Router);
 
   profile: UserProfile | null = null;
+  menuOpen = false;
 
   get isAdmin(): boolean {
     return this.auth.role === 'ADMIN';
