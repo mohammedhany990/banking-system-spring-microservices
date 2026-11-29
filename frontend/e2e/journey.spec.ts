@@ -253,6 +253,8 @@ test('complete banking journey', async ({ page }) => {
   await expect(approvedLoan).toBeVisible();
   await approvedLoan.getByRole('button', { name: 'Repayment schedule' }).click();
   await expect(approvedLoan.locator('.table tbody tr')).toHaveCount(12);
+  await expect(approvedLoan.locator('.table tbody tr').first()).toContainText(/\d+\.\d{2}/);
+  await expect(approvedLoan.locator('.table tbody tr').first()).toContainText('PENDING');
   await shot(page, '16-loan-schedule');
 
   // 16. Dark theme across the inner pages
