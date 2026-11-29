@@ -61,8 +61,8 @@ import { TranslatePipe } from '../../core/translate.pipe';
         <tr *ngFor="let s of schedule; let i = index">
           <td>{{ i + 1 }}</td>
           <td>{{ s.dueDate | date:'yyyy-MM-dd' }}</td>
-          <td>{{ s.amount | number:'1.2-2' }}</td>
-          <td><span class="badge" [class.off]="!s.isPaid">{{ s.isPaid ? 'PAID' : 'PENDING' }}</span></td>
+          <td>{{ s.amountDue | number:'1.2-2' }}</td>
+          <td><span class="badge" [class.off]="s.status !== 'PAID'">{{ s.status }}</span></td>
         </tr>
       </tbody>
     </table>

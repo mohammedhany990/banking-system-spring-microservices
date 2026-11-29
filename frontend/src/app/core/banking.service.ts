@@ -108,11 +108,12 @@ export interface LoanQuote {
 }
 
 export interface RepaymentScheduleEntry {
-  id: number;
+  repaymentId: number;
   loanId: number;
   dueDate: string;
-  amount: number;
-  isPaid: boolean;
+  amountDue: number;
+  status: string;
+  createdAt: string;
 }
 
 export interface AppNotification {
