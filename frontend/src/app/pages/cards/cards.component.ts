@@ -44,9 +44,11 @@ import { TranslatePipe } from '../../core/translate.pipe';
   <div class="card-grid">
     <div class="bank-card" *ngFor="let c of cards" [class.frozen]="c.status !== 'ACTIVE'">
       <div class="bc-top">
+        <span class="bc-brand">Hany Bank</span>
         <span class="bc-network">{{ c.cardNetwork }}</span>
         <span class="badge" [class.off]="c.status !== 'ACTIVE'">{{ c.status }}</span>
       </div>
+      <div class="bc-chip" aria-hidden="true"></div>
       <div class="bc-number">{{ c.cardNumber }}</div>
       <div class="bc-meta">
         <span>{{ c.cardHolderName }}</span>

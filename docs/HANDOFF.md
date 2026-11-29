@@ -20,7 +20,7 @@
 - Fixed a latent packaging bug: no module declared spring-boot-maven-plugin, so every service jar was non-executable; all jars now repackage correctly. Dockerfiles build from the repo-root context so the parent pom resolves.
 
 ## Angular frontend (pages done, build green)
-- Angular 18 standalone app "Nile Bank" in frontend/: login/register with inline TOTP 2FA prompt, JWT interceptor, refresh-aware auth.
+- Angular 18 standalone app "Hany Bank" in frontend/: login/register with inline TOTP 2FA prompt, JWT interceptor, refresh-aware auth.
 - Sidebar shell with English/Arabic toggle (RTL), dashboard (total balance, quick actions, recent transactions), accounts (open/activate/deactivate, detail with paged history + date filters + CSV statement download), transfers with saved beneficiaries, standing orders, bill pay, cards (issue/freeze/limit/block), loans (calculator, apply, repayment schedule), notifications center, settings (change password, TOTP 2FA setup with QR code, own audit trail), admin area (loan approval, paged audit log).
 - All pages wired to the live gateway endpoints; builds cleanly (ng build).
 - Dockerized: multi-stage node+nginx image, nginx proxies service paths to the gateway; compose serves it on port 4200. API base is environment-driven (dev points at localhost:8888, prod is same-origin).

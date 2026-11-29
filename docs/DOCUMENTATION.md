@@ -1,10 +1,10 @@
-# Nile Bank — Technical Documentation
+# Hany Bank — Technical Documentation
 
 **Version 1.0 — Spring Boot 3.5 / Spring Cloud 2025.0 / Java 21 / Angular 18**
 
 ## 1. Overview
 
-Nile Bank is an online banking platform built as a set of Spring Boot microservices fronted by an API gateway, with centralized configuration, service discovery, asynchronous notifications and a bilingual (English/Arabic) Angular frontend. It supports the everyday workflows of a retail bank: accounts, deposits, withdrawals, transfers, standing orders, bill payment, cards, loans, notifications, and an administration back office.
+Hany Bank is an online banking platform built as a set of Spring Boot microservices fronted by an API gateway, with centralized configuration, service discovery, asynchronous notifications and a bilingual (English/Arabic) Angular frontend. It supports the everyday workflows of a retail bank: accounts, deposits, withdrawals, transfers, standing orders, bill payment, cards, loans, notifications, and an administration back office.
 
 Design goals, in priority order: correctness of money operations, security by default, honest verifiability (everything claimed is tested or explicitly listed as a limitation), and operability with a single command.
 

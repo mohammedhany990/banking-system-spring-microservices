@@ -1,4 +1,4 @@
-# Nile Bank — Spring Microservices Banking System
+# Hany Bank — Spring Microservices Banking System
 
 A full-stack online banking platform: Spring Boot microservices behind a Spring Cloud Gateway, centralized configuration with Spring Cloud Config, service discovery with Eureka, RabbitMQ-backed notifications, and an Angular 18 frontend in English and Arabic.
 
@@ -35,6 +35,7 @@ A full-stack online banking platform: Spring Boot microservices behind a Spring 
 
 **Frontend**
 - Angular 18, fully responsive, English + Arabic with RTL
+- Modern fintech design system (Inter type, CSS design tokens) with light and dark themes
 - Dashboard, accounts, transfers, standing orders, cards, loans, bill pay, statements, notifications, settings, and an admin back office
 
 ## Architecture

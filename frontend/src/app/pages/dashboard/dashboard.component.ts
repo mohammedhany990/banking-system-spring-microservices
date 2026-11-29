@@ -29,9 +29,18 @@ import { TranslatePipe } from '../../core/translate.pipe';
 
     <h2>{{ 'dashboard.quickActions' | t }}</h2>
     <div class="quick-actions">
-      <a class="qa" routerLink="/transfer">⇄ {{ 'dashboard.newTransfer' | t }}</a>
-      <a class="qa" routerLink="/bills">⚡ {{ 'dashboard.payBill' | t }}</a>
-      <a class="qa" routerLink="/accounts">▤ {{ 'dashboard.openAccount' | t }}</a>
+      <a class="qa" routerLink="/transfer">
+        <span class="qa-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10h11l-3.5-3.5"/><path d="M17 14H6l3.5 3.5"/></svg></span>
+        {{ 'dashboard.newTransfer' | t }}
+      </a>
+      <a class="qa" routerLink="/bills">
+        <span class="qa-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></span>
+        {{ 'dashboard.payBill' | t }}
+      </a>
+      <a class="qa" routerLink="/accounts">
+        <span class="qa-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 12 4l9 4.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/></svg></span>
+        {{ 'dashboard.openAccount' | t }}
+      </a>
     </div>
 
     <h2>{{ 'dashboard.recentTransactions' | t }}</h2>
