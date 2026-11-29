@@ -145,6 +145,11 @@ test('complete banking journey', async ({ page }) => {
   // 8. Notifications
   await page.goto('/notifications');
   await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  for (let i = 0; i < 12 && (await page.locator('.panel.notif').count()) === 0; i++) {
+    await page.waitForTimeout(5000);
+    await page.reload();
+  }
+  await expect(page.locator('.panel.notif').first()).toBeVisible();
   await shot(page, '09-notifications');
 
   // 9. Two-factor setup with a real TOTP code

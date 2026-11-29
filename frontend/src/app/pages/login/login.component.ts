@@ -24,6 +24,7 @@ import { AuthService } from '../../core/auth.service';
         <label *ngIf="needsTotp">Authenticator code
           <input [(ngModel)]="totpCode" name="totpCode" inputmode="numeric" maxlength="6" placeholder="6-digit code">
         </label>
+        <div class="info" *ngIf="needsTotp && !error">Enter the 6-digit code from your authenticator app.</div>
         <div class="error" *ngIf="error">{{ error }}</div>
         <button type="submit" [disabled]="loading">{{ loading ? 'Signing in…' : 'Sign in' }}</button>
       </form>
@@ -52,7 +53,7 @@ export class LoginComponent {
         const msg = err?.error?.message || '';
         if (msg === 'TOTP_REQUIRED') {
           this.needsTotp = true;
-          this.error = 'Enter the 6-digit code from your authenticator app.';
+          this.error = '';
         } else {
           this.error = msg || 'Login failed. Check your credentials.';
         }

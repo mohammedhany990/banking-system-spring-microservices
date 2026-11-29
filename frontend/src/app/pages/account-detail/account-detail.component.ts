@@ -28,16 +28,13 @@ import { TranslatePipe } from '../../core/translate.pipe';
       <table class="table" *ngIf="page && page.content.length > 0">
         <thead><tr>
           <th>{{ 'common.date' | t }}</th><th>{{ 'common.description' | t }}</th>
-          <th>{{ 'common.amount' | t }}</th><th>{{ 'accountDetail.balanceAfter' | t }}</th><th>{{ 'common.status' | t }}</th>
+          <th>{{ 'common.amount' | t }}</th><th>{{ 'common.status' | t }}</th>
         </tr></thead>
         <tbody>
           <tr *ngFor="let tx of page.content">
             <td>{{ tx.transactionDate | date:'yyyy-MM-dd HH:mm' }}</td>
             <td>{{ tx.transactionType }} · {{ tx.referenceNumber }}</td>
-            <td [class.neg]="tx.transactionType !== 'DEPOSIT'">
-              {{ tx.transactionType === 'DEPOSIT' ? '+' : '-' }}{{ tx.amount | number:'1.2-2' }}
-            </td>
-            <td>{{ tx.balanceAfterTransaction | number:'1.2-2' }}</td>
+            <td [class.neg]="tx.transactionType !== 'DEPOSIT'"><span class="amount-cell">{{ tx.transactionType === 'DEPOSIT' ? '+' : '-' }}{{ tx.amount | number:'1.2-2' }}</span></td>
             <td><span class="badge" [class.off]="tx.transactionStatus !== 'SUCCESS'">{{ tx.transactionStatus }}</span></td>
           </tr>
         </tbody>

@@ -172,3 +172,9 @@ button.tab.on { background: #0f3d5c; color: #fff; }
 
 /* RTL polish */
 [dir="rtl"] .table th { text-align: right; }
+
+.bc-meta.muted { color: #dbe7f3; opacity: 1; margin-top: 4px; }
+.bc-actions { flex-wrap: wrap; }
+.bc-actions button.link { white-space: nowrap; }
+.tx-amount, .amount-cell { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.info { color: #0c4a6e; background: #e0f2fe; border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: .9rem; }
