@@ -90,9 +90,6 @@ public class LoanService  {
     public List<LoanResponseDto> getLoansByCustomerId(Long customerId) {
         CallerIdentity.requireOwnership(customerId);
         List<Loan> loans = loanRepo.findByCustomerId(customerId);
-        if (loans.isEmpty()) {
-            throw new LoanValidationException("No loans found for customer with id: " + customerId);
-        }
         return loanMapper.loansToLoanResponseDtos(loans);
     }
 
@@ -202,9 +199,6 @@ public class LoanService  {
     public List<LoanResponseDto> getAllLoans() {
         CallerIdentity.requireAdmin();
         List<Loan> loans = loanRepo.findAll();
-        if (loans.isEmpty()) {
-            throw new LoanValidationException("No loans found");
-        }
         return loanMapper.loansToLoanResponseDtos(loans);
     }
 
@@ -272,10 +266,6 @@ public class LoanService  {
             throw new LoanValidationException("Invalid loan status: " + status);
         }
         List<Loan> loans = loanRepo.findByStatus(loanStatus);
-
-        if (loans.isEmpty()) {
-            throw new LoanValidationException("No loans found with status: " + status);
-        }
         return loanMapper.loansToLoanResponseDtos(loans);
     }
 
