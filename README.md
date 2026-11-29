@@ -1,6 +1,40 @@
-# Hany Bank — Spring Microservices Banking System
+# Hany Bank: Spring Microservices Banking System
 
-A full-stack online banking platform: Spring Boot microservices behind a Spring Cloud Gateway, centralized configuration with Spring Cloud Config, service discovery with Eureka, RabbitMQ-backed notifications, and an Angular 18 frontend in English and Arabic.
+![Java 21](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-microservices-6db33f) ![Angular 18](https://img.shields.io/badge/Angular-18-dd0031) ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ed) ![CI](https://github.com/mohammedhany990/banking-system-spring-microservices/actions/workflows/ci.yml/badge.svg)
+
+A full-stack online banking platform: Spring Boot microservices behind a Spring Cloud Gateway, centralized configuration with Spring Cloud Config, service discovery with Eureka, RabbitMQ-backed notifications, and an Angular 18 frontend in English and Arabic (with RTL), in light and dark themes.
+
+<p align="center">
+  <img src="docs/screenshots/dashboard-dark.png" alt="Hany Bank dashboard in the dark theme" width="860">
+</p>
+
+## Screenshots
+
+Every image below was captured by the Playwright journey that runs in CI against the real docker compose stack (Chromium, 1280x800 desktop and 375px phone), so they show the app as it actually runs. The data is a throwaway test user.
+
+| Accounts | Transfers |
+|---|---|
+| ![Accounts](docs/screenshots/accounts.png) | ![Transfers](docs/screenshots/transfers.png) |
+| **Cards (freeze, limit, block)** | **Cards, dark theme** |
+| ![Cards](docs/screenshots/cards.png) | ![Cards in dark theme](docs/screenshots/cards-dark.png) |
+| **Loans and repayment schedule (dark)** | **Statements and CSV export** |
+| ![Loans](docs/screenshots/loans-dark.png) | ![Statements](docs/screenshots/statements.png) |
+| **Standing orders** | **Bill pay** |
+| ![Standing orders](docs/screenshots/standing-orders.png) | ![Bill pay](docs/screenshots/bill-pay.png) |
+| **Two-factor authentication (TOTP)** | **Admin back office** |
+| ![Two-factor setup](docs/screenshots/two-factor.png) | ![Admin](docs/screenshots/admin.png) |
+
+**Arabic with right-to-left layout**
+
+![Arabic RTL](docs/screenshots/arabic-rtl.png)
+
+**Phone**
+
+<p>
+  <img src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard" width="260">
+  &nbsp;
+  <img src="docs/screenshots/mobile-drawer.png" alt="Mobile navigation drawer" width="260">
+</p>
 
 ## Features
 
@@ -120,9 +154,9 @@ cd frontend && npx ng build  # frontend production build
 ```
 
 GitHub Actions runs three jobs on every push:
-1. **build** — full Maven build and test suite
-2. **frontend** — `npm ci` + production build
-3. **e2e-smoke** — builds every Docker image, starts the whole stack with compose, then registers a user and logs in through the gateway
+1. **build**: full Maven build and test suite
+2. **frontend**: `npm ci` + production build
+3. **e2e-smoke**: builds every Docker image, starts the whole stack with compose, registers a user and logs in through the gateway, then runs the Playwright journey in real Chromium. The journey covers accounts, deposits, transfers, statements, cards, loans (including admin approval and the repayment schedule), bill pay, standing orders, 2FA, dark theme, Arabic RTL, phone viewports and the mobile drawer. It also checks that the sidebar spans the full viewport height at several scroll positions in light, dark and RTL. Screenshots are uploaded as the `journey-screenshots` artifact.
 
 ## Project layout
 
