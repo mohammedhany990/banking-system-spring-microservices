@@ -174,6 +174,7 @@ test('complete banking journey', async ({ page }) => {
   await page.goto('/standing-orders');
   await expect(page.getByRole('heading', { name: 'Standing orders' })).toBeVisible();
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  await page.getByLabel('To account').selectOption({ index: 0 });
   await page.getByLabel('Amount').fill('25');
   await page.getByLabel('Frequency').selectOption('WEEKLY');
   await page.getByLabel('First execution date').fill(tomorrow);
