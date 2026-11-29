@@ -338,7 +338,7 @@ test('complete banking journey', async ({ page }) => {
         return { vh: window.innerHeight, inner: r('.sidebar-inner'),
           side: r('.sidebar'), layout: r('.layout') };
       });
-      expect(Math.round(m.inner.top)).toBe(0);
+      expect(Math.abs(Math.round(m.inner.top))).toBe(0);
       expect(Math.round(m.inner.height)).toBe(m.vh);
       expect(Math.round(m.side.height)).toBe(Math.round(m.layout.height));
       await page.screenshot({ path: `e2e/screenshots/25-sidebar-${mode}-y${y}.png` });
