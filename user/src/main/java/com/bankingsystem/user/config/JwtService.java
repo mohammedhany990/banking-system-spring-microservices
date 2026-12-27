@@ -30,13 +30,14 @@ public class JwtService {
         this.accessTokenMs = accessTokenMs;
     }
 
-    public String generateAccessToken(User user) {
+    public String generateAccessToken(User user, Long sessionId) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(user.getUsername())
                 .claim("uid", user.getId())
                 .claim("cid", user.getCustomerId())
                 .claim("role", user.getRole().name())
+                .claim("sid", sessionId)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(accessTokenMs)))
                 .signWith(key)

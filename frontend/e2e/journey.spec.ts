@@ -5,11 +5,24 @@ import fs from 'fs';
 const RUN = Date.now().toString(36);
 const USER = {
   fullName: 'Journey Tester',
-  username: `journey${RUN}`,
   email: `journey${RUN}@example.com`,
   password: 'Journey!234',
 };
-const ADMIN = { username: 'admin', password: process.env.ADMIN_PASSWORD || 'ci-admin-secret-0123456789' };
+const ADMIN = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
+
+// The bank judges "today" on its own calendar (banking.bank-zone, Africa/Cairo unless the stack
+// says otherwise), not on the runner's UTC clock. A date this journey sends has to be worked out
+// the same way, or a first execution date picked as today is already yesterday at the bank.
+const BANK_ZONE = process.env.BANK_ZONE || 'Africa/Cairo';
+
+function bankDate(offsetDays = 0): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: BANK_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: string) => Number(parts.find(p => p.type === type)?.value);
+  return new Date(Date.UTC(part('year'), part('month') - 1, part('day') + offsetDays))
+    .toISOString().slice(0, 10);
+}
 
 function base32ToBuffer(input: string): Buffer {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -37,6 +50,20 @@ function totpCode(secret: string): string {
   const offset = hmac[hmac.length - 1] & 0x0f;
   const code = ((hmac[offset] & 0x7f) << 24 | hmac[offset + 1] << 16 | hmac[offset + 2] << 8 | hmac[offset + 3]) % 1000000;
   return code.toString().padStart(6, '0');
+}
+
+// A code is single use: signing in twice inside one 30-second window has to wait for the next
+// code, exactly as a person does.
+let lastUsedLoginStep = -1;
+
+async function totpLoginCode(secret: string): Promise<string> {
+  let step = Math.floor(Date.now() / 1000 / 30);
+  while (step <= lastUsedLoginStep) {
+    await new Promise(r => setTimeout(r, 1000));
+    step = Math.floor(Date.now() / 1000 / 30);
+  }
+  lastUsedLoginStep = step;
+  return totpCode(secret);
 }
 
 // A code is single use: signing in twice inside one 30-second window has to wait for the next
@@ -151,8 +178,8 @@ async function signOut(page: Page) {
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 }
 
-async function signIn(page: Page, username: string, password: string, totpSecret?: string) {
-  await page.getByLabel('Username').fill(username);
+async function signIn(page: Page, email: string, password: string, totpSecret?: string) {
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   if (totpSecret) {
@@ -170,7 +197,7 @@ test.beforeAll(async () => {
   for (let i = 0; i < 60; i++) {
     try {
       const res = await ctx.post(`${base}/user-service/api/v1/auth/register`, {
-        data: { fullName: 'Probe', username: `probe${RUN}`, email: `probe${RUN}@example.com`, password: 'Probe!2345' },
+        data: { fullName: 'Probe', email: `probe${RUN}@example.com`, password: 'Probe!2345' },
         timeout: 10000,
       });
       if ([200, 201, 400, 409].includes(res.status())) { up = true; break; }
@@ -189,7 +216,6 @@ test('complete banking journey', async ({ page }) => {
   // 1. Register and land on the dashboard
   await page.goto('/register');
   await page.getByLabel('Full name').fill(USER.fullName);
-  await page.getByLabel('Username').fill(USER.username);
   await page.getByLabel('Email').fill(USER.email);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await shot(page, '01-register');
@@ -544,7 +570,7 @@ test('complete banking journey', async ({ page }) => {
     extraHTTPHeaders: { Authorization: 'Bearer ' + requestsToken },
   });
   const adminLogin = await requestsApi.post('/user-service/api/v1/auth/login',
-    { data: { username: ADMIN.username, password: ADMIN.password } });
+    { data: { email: ADMIN.email, password: ADMIN.password } });
   const adminToken = (await adminLogin.json()).data.accessToken;
   const adminApi = await request.newContext({
     baseURL: requestsBaseUrl,
@@ -695,7 +721,7 @@ test('complete banking journey', async ({ page }) => {
   // 8c. With nothing unread left, the badge goes away on the next move
   await expect(unreadBadge).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Standing orders' })).toBeVisible();
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const tomorrow = bankDate(1);
   await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
   await page.getByLabel('Amount').fill('25');
   await page.getByLabel('Frequency').selectOption('WEEKLY');
@@ -723,7 +749,7 @@ test('complete banking journey', async ({ page }) => {
   expect((await badDestination.json()).code).toBe('TRANSACTION_INVALID');
 
   // A run that cannot pay keeps the order and says why on the card, and the customer is told.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = bankDate(0);
   await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
   await page.getByLabel('Amount').fill('1000');
   await page.getByLabel('Frequency').selectOption('MONTHLY');
@@ -817,7 +843,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 13. Logout and log back in through the TOTP challenge
   await signOut(page);
-  await page.getByLabel('Username').fill(USER.username);
+  await page.getByLabel('Email').fill(USER.email);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByLabel('Authenticator code')).toBeVisible();
@@ -828,7 +854,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 14. Admin: approve the pending loan, audit log renders
   await signOut(page);
-  await signIn(page, ADMIN.username, ADMIN.password);
+  await signIn(page, ADMIN.email, ADMIN.password);
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible();
   const pendingRow = page.locator('.panel', { hasText: 'Pending loan applications' })
@@ -841,7 +867,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 15. Back as the user: the approved loan shows its repayment schedule
   await signOut(page);
-  await signIn(page, USER.username, USER.password, secret);
+  await signIn(page, USER.email, USER.password, secret);
   await page.goto('/loans');
   const approvedLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Approved' });
   await expect(approvedLoan).toBeVisible();

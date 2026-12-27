@@ -10,6 +10,7 @@ import java.util.HexFormat;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bankingsystem.user.entity.DeviceSession;
 import com.bankingsystem.user.entity.RefreshToken;
 import com.bankingsystem.user.exception.InvalidRefreshTokenException;
 import com.bankingsystem.user.exception.RefreshTokenReuseException;
@@ -26,18 +27,20 @@ public class RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final RefreshTokenRevoker refreshTokenRevoker;
+    private final SessionService sessionService;
     private final SecureRandom random = new SecureRandom();
 
     public record IssuedToken(String rawToken, RefreshToken entity) {
     }
 
     @Transactional
-    public IssuedToken issue(User user) {
+    public IssuedToken issue(User user, DeviceSession session) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String raw = HexFormat.of().formatHex(bytes);
         RefreshToken entity = RefreshToken.builder()
                 .user(user)
+                .session(session)
                 .tokenHash(hash(raw))
                 .expiresAt(Instant.now().plus(REFRESH_TOKEN_DAYS, ChronoUnit.DAYS))
                 .revoked(false)
@@ -59,19 +62,40 @@ public class RefreshTokenService {
         if (existing.getExpiresAt().isBefore(Instant.now())) {
             throw new InvalidRefreshTokenException();
         }
+        DeviceSession session = existing.getSession();
+        if (session != null && session.isEnded()) {
+            // The device was signed out, so its tokens are dead even if this one still looks valid.
+            throw new InvalidRefreshTokenException();
+        }
 
-        IssuedToken next = issue(existing.getUser());
+        IssuedToken next = issue(existing.getUser(), session);
         existing.setRevoked(true);
         existing.setReplacedById(next.entity().getId());
         refreshTokenRepository.save(existing);
+        if (session != null) {
+            sessionService.touch(session.getId());
+        }
         return next;
+    }
+
+    /** Signing out ends the session the token belongs to, which kills the whole family. */
+    @Transactional
+    public DeviceSession endSessionOf(String rawToken) {
+        RefreshToken token = refreshTokenRepository.findByTokenHash(hash(rawToken))
+                .orElseThrow(InvalidRefreshTokenException::new);
+        if (token.getSession() == null) {
+            token.setRevoked(true);
+            refreshTokenRepository.save(token);
+            return null;
+        }
+        return sessionService.end(token.getUser().getId(), token.getSession().getId());
     }
 
     @Transactional
     public void revoke(String rawToken) {
-        refreshTokenRepository.findByTokenHash(hash(rawToken)).ifPresent(t -> {
-            t.setRevoked(true);
-            refreshTokenRepository.save(t);
+        refreshTokenRepository.findByTokenHash(hash(rawToken)).ifPresent(token -> {
+            token.setRevoked(true);
+            refreshTokenRepository.save(token);
         });
     }
 

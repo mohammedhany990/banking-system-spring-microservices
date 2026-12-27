@@ -54,7 +54,7 @@ public class CustomerService {
                             .customerEmail(customer.getEmail())
                             .title("Welcome to Our Platform!\n\n")
                             .type("GENERAL")
-                            .message("Hello " + customer.getUsername()
+                            .message("Hello " + customer.getFirstName()
                                     + ", your account has been successfully created. Enjoy our services!")
                             .build()
             );

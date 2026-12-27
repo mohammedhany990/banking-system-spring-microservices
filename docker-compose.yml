@@ -345,18 +345,14 @@ services:
       dockerfile: user/Dockerfile
     container_name: banking-user
     environment:
-      CONFIG_SERVER_URL: http://config-server:8889
-      DB_HOST: postgres
-      DB_USERNAME: ${DB_USERNAME:-banking}
-      DB_PASSWORD: ${DB_PASSWORD:-banking}
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-      JWT_SECRET: ${JWT_SECRET:-}
-      BANKING_SECRETS_DIR: /run/banking-secrets
-      # The demo administrator, created on the first start unless the role already exists.
-      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      # Everything the shared block carries, plus what only this service needs. The shared block
+      # is where a variable every service reads belongs, so this list stays short.
+      <<: *service-env
+      # The administrator the demo ships with. Change it in .env if you want another one;
+      # the service repairs the existing administrator to whatever is configured here.
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin@admin.com}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@admin.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-12345678}
-      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
       JWT_ACCESS_TOKEN_MS: ${JWT_ACCESS_TOKEN_MS:-900000}
       PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
       REDIS_HOST: redis
@@ -385,6 +381,33 @@ services:
         condition: service_healthy
     expose:
       - "8087"
+    networks:
+      - banking
+    restart: unless-stopped
+
+  # The admin area's backend. It owns no database: it reads and writes through the services that
+  # own the data, forwarding the administrator's token so each of them checks the role itself.
+  admin:
+    build:
+      context: .
+      dockerfile: admin/Dockerfile
+    container_name: banking-admin
+    # Inherits the shared block rather than listing variables by hand: a variable added there
+    # reaches this service without anyone remembering to edit this file.
+    environment: *service-env
+    depends_on:
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      user:
+        condition: service_started
+      customer:
+        condition: service_started
+      account:
+        condition: service_started
+    ports:
+      - "8088:8088"
     networks:
       - banking
     restart: unless-stopped

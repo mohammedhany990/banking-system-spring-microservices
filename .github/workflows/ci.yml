@@ -59,7 +59,7 @@ jobs:
           # No JWT_SECRET, no INTERNAL_SERVICE_TOKEN and no notification token: the stack
           # generates all three, exactly as it does on a clean checkout. Only the admin password
           # is supplied, because the journey signs in as the administrator the first boot creates.
-          ADMIN_PASSWORD=ci-admin-secret-0123456789 NOTIFICATION_EMAIL_ENABLED=true \
+          ADMIN_PASSWORD=12345678 NOTIFICATION_EMAIL_ENABLED=true \
             LOGIN_PASSWORD_WINDOW=PT20S \
             docker compose up -d
       - name: Prove the stack generated its own secrets
@@ -106,7 +106,7 @@ jobs:
           for i in $(seq 1 40); do
             code=$(curl -s -o reg.json -w "%{http_code}" -X POST http://localhost:8888/user-service/api/v1/auth/register \
               -H "Content-Type: application/json" \
-              -d '{"fullName":"CI Smoke","username":"cismoke","email":"ci@example.com","password":"Passw0rd!123"}' || echo 000)
+              -d '{"fullName":"CI Smoke","email":"ci@example.com","password":"Passw0rd!123"}' || echo 000)
             if [ "$code" = "200" ] || [ "$code" = "201" ]; then ok=1; break; fi
             echo "attempt $i: HTTP $code - services still starting"; sleep 10
           done
@@ -116,12 +116,12 @@ jobs:
           for i in $(seq 1 10); do
             token=$(curl -s -X POST http://localhost:8888/user-service/api/v1/auth/login \
               -H "Content-Type: application/json" \
-              -d '{"username":"cismoke","password":"Passw0rd!123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])" 2>/dev/null || echo "")
+              -d '{"email":"ci@example.com","password":"Passw0rd!123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])" 2>/dev/null || echo "")
             [ -n "$token" ] && break
             sleep 5
           done
           [ -n "$token" ]
-          curl -fsS -H "Authorization: Bearer $token" http://localhost:8888/user-service/api/v1/auth/me | grep -q cismoke
+          curl -fsS -H "Authorization: Bearer $token" http://localhost:8888/user-service/api/v1/auth/me | grep -q ci@example.com
           fe=0
           for i in $(seq 1 12); do
             fcode=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:4200/ || echo 000)
@@ -190,7 +190,7 @@ jobs:
         run: |
           token=$(curl -s -X POST http://localhost:8888/user-service/api/v1/auth/login \
             -H "Content-Type: application/json" \
-            -d '{"username":"cismoke","password":"Passw0rd!123"}' \
+            -d '{"email":"ci@example.com","password":"Passw0rd!123"}' \
             | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
           # A call that must fail, so there is a failure to count.
           curl -s -o /dev/null -H "Authorization: Bearer $token" \
@@ -257,4 +257,4 @@ jobs:
         run: |
           docker compose logs --tail=250
           echo "--- card, account and customer services, errors only ---"
-          docker compose logs --tail=2000 card account customer transaction notification | grep -iE "error|exception|caused by|transfer code" | tail -60 || true
+          docker compose logs --tail=2000 card account customer user loan transaction admin notification | grep -iE "error|exception|caused by|transfer code" | tail -80 || true

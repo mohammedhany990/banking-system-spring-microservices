@@ -23,4 +23,13 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying
     @Query("update RefreshToken t set t.revoked = true where t.user.id = :userId and t.revoked = false")
     int revokeAllForUserId(@Param("userId") Long userId);
+
+    /** The whole family of tokens issued during one sign-in. */
+    @Modifying
+    @Query("update RefreshToken t set t.revoked = true where t.session.id = :sessionId and t.revoked = false")
+    int revokeAllInSession(@Param("sessionId") Long sessionId);
+
+    @Modifying
+    @Query("update RefreshToken t set t.revoked = true where t.user.id = :userId and t.revoked = false and (t.session.id is null or t.session.id <> :keepSessionId)")
+    int revokeAllForUserIdExceptSession(@Param("userId") Long userId, @Param("keepSessionId") Long keepSessionId);
 }

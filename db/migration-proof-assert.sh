@@ -113,6 +113,13 @@ then
     failures=$((failures + 1))
 fi
 
+expect "the old administrator row was repaired to the documented login" userdb \
+    "select count(*) from users where role = 'ADMIN' and username = 'admin@admin.com' and email = 'admin@admin.com'" "1"
+expect "no second administrator appeared" userdb \
+    "select count(*) from users where role = 'ADMIN'" "1"
+expect "no administrator still logs in with the old username" userdb \
+    "select count(*) from users where username = 'admin' or email = 'admin@banking.local'" "0"
+
 if [ "$failures" -ne 0 ]; then
     echo "Migration proof failed with $failures problem(s)"
     exit 1
