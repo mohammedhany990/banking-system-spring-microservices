@@ -391,6 +391,10 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .acct-link:hover { text-decoration: underline; }
 .form-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
 .form-row > .inline-btn { flex: 1 0 100%; }
+
+/* Latin digits inside a right-to-left page: keep the number intact without putting
+   invisible direction marks in the text, which would be copied along with it. */
+.num, .amount-cell, .stat-value, .bc-number, .bc-meta span { unicode-bidi: isolate; }
 .form-row label { flex: 1; min-width: 160px; margin-top: 6px; }
 .table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .9rem; }
 .table th {

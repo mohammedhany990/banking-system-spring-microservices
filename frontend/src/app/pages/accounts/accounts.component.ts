@@ -33,9 +33,9 @@ import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
   <div class="panel" *ngFor="let a of accounts">
     <div class="row-between">
       <div>
-        <a [routerLink]="['/accounts', a.id]" class="acct-link">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber | acctNo }}</a>
+        <a [routerLink]="['/accounts', a.id]" class="acct-link">{{ a.accountType | label:'accountType' }} · <span class="num">{{ a.accountNumber | acctNo }}</span></a>
         <div class="muted">{{ 'accounts.balance' | t }}: {{ a.balance | money }}</div>
-        <div class="muted small-text" *ngIf="a.iban">{{ 'accounts.iban' | t }}: {{ a.iban | acctNo:true }}</div>
+        <div class="muted small-text" *ngIf="a.iban">{{ 'accounts.iban' | t }}: <span class="num">{{ a.iban | acctNo:true }}</span></div>
       </div>
       <div class="row-actions">
         <span class="badge" [class.off]="!a.active">{{ (a.active ? 'accounts.active' : 'accounts.inactive') | t }}</span>

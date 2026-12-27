@@ -24,7 +24,7 @@ import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 
     <label>{{ (mode === 'transfer' ? 'common.from' : 'common.account') | t }}
       <select [(ngModel)]="fromAccountId">
-        <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber | acctNo }} ({{ a.balance | money }})</option>
+        <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · <span class="num">{{ a.accountNumber | acctNo }}</span> ({{ a.balance | money }})</option>
       </select>
     </label>
 

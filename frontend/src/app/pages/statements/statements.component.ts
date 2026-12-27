@@ -18,7 +18,7 @@ import { AccountNumberPipe } from '../../core/local-format.pipe';
     <div class="form-row">
       <label>{{ 'statements.pick' | t }}
         <select [(ngModel)]="accountId">
-          <option *ngFor="let a of accounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber | acctNo }}</option>
+          <option *ngFor="let a of accounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · <span class="num">{{ a.accountNumber | acctNo }}</span></option>
         </select>
       </label>
       <label>{{ 'statements.start' | t }}<input type="date" [(ngModel)]="from"></label>

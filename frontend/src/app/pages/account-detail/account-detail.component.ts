@@ -14,8 +14,8 @@ import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-fo
   template: `
   <a routerLink="/accounts" class="muted">← {{ 'common.back' | t }}</a>
   <div *ngIf="account">
-    <h1>{{ account.accountType | label:'accountType' }} · {{ account.accountNumber | acctNo }}</h1>
-    <p class="muted" *ngIf="account.iban">{{ 'accounts.iban' | t }}: {{ account.iban | acctNo:true }}</p>
+    <h1>{{ account.accountType | label:'accountType' }} · <span class="num">{{ account.accountNumber | acctNo }}</span></h1>
+    <p class="muted" *ngIf="account.iban">{{ 'accounts.iban' | t }}: <span class="num">{{ account.iban | acctNo:true }}</span></p>
     <div class="stat-card total">
       <div class="stat-label">{{ 'accounts.balance' | t }}</div>
       <div class="stat-value"><span>{{ account.balance | money }}</span></div>

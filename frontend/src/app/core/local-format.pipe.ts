@@ -28,9 +28,9 @@ export class LocalDatePipe implements PipeTransform {
 }
 
 /**
- * An amount always carries its currency and its thousands separators, and it is
- * isolated from the surrounding direction so that a negative sign or a currency
- * word in Arabic cannot jump to the wrong side of the number.
+ * An amount always carries its currency and its thousands separators. Direction is
+ * handled by CSS isolation on the element, never by characters in the text: an
+ * invisible isolate copied out of a page poisons whatever field it is pasted into.
  */
 @Pipe({ name: 'money', standalone: true, pure: false })
 export class MoneyPipe implements PipeTransform {
@@ -44,14 +44,14 @@ export class MoneyPipe implements PipeTransform {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     });
-    return `\u2066${sign}${body}\u00a0${this.translate.t('common.egp')}\u2069`;
+    return `${sign}${body}\u00a0${this.translate.t('common.egp')}`;
   }
 }
 
 /**
- * Account numbers and IBANs are Latin digits. Without isolation the right-to-left
- * layout reverses their groups, so the same account reads differently on each screen.
- * An IBAN is grouped in fours, which is how it is written everywhere.
+ * Account numbers and IBANs are Latin digits, and the right-to-left layout reverses
+ * them unless the element that holds them is isolated (see .num in styles.css). An
+ * IBAN is grouped in fours, which is how it is written everywhere.
  */
 @Pipe({ name: 'acctNo', standalone: true })
 export class AccountNumberPipe implements PipeTransform {
@@ -60,7 +60,6 @@ export class AccountNumberPipe implements PipeTransform {
       return '';
     }
     const digits = value.replace(/\s+/g, '');
-    const text = grouped ? (digits.match(/.{1,4}/g) ?? []).join(' ') : digits;
-    return `\u2066${text}\u2069`;
+    return grouped ? (digits.match(/.{1,4}/g) ?? []).join(' ') : digits;
   }
 }

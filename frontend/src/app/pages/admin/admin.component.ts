@@ -17,7 +17,7 @@ import { LabelPipe } from '../../core/label.pipe';
     <div class="row-between" *ngFor="let l of pendingLoans">
       <div>
         <strong>{{ l.amount | money }}</strong>
-        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ 'admin.customerId' | t }} {{ l.customerId | acctNo }} · {{ l.createdAt | localDate }}</span>
+        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ 'admin.customerId' | t }} <span class="num">{{ l.customerId | acctNo }}</span> · {{ l.createdAt | localDate }}</span>
       </div>
       <div class="row-actions">
         <button class="link" (click)="approve(l.id)">{{ 'admin.approve' | t }}</button>
