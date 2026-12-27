@@ -28,7 +28,7 @@ public class Loan {
     private Long id;
 
     private Long customerId;
-    private Long bankAccountId;
+    private Long accountId;
 
     private BigDecimal amount;
     private Integer termInMonths;

@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 public class LoanRequestDto {
     private Long customerId;
-    private Long bankAccountId;
+    private Long accountId;
     private BigDecimal amount;
     private Integer termInMonths;
     private Double interestRate;

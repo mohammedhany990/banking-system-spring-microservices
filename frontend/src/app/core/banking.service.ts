@@ -91,7 +91,7 @@ export interface BankCard {
 export interface Loan {
   id: number;
   customerId: number;
-  bankAccountId: number;
+  accountId: number;
   amount: number;
   termInMonths: number;
   interestRate: number;
@@ -260,9 +260,9 @@ export class BankingService {
     return this.http.get<Loan[]>(`${API}/loan-service/api/v1/loans/customer/${customerId}`);
   }
 
-  applyLoan(customerId: number, bankAccountId: number, amount: number, termInMonths: number, interestRate: number): Observable<Loan> {
+  applyLoan(customerId: number, accountId: number, amount: number, termInMonths: number, interestRate: number): Observable<Loan> {
     return this.http.post<Loan>(`${API}/loan-service/api/v1/loans/apply`,
-      { customerId, bankAccountId, amount, termInMonths, interestRate });
+      { customerId, accountId, amount, termInMonths, interestRate });
   }
 
   loanQuote(amount: number, termInMonths: number, interestRate: number): Observable<LoanQuote> {

@@ -16,7 +16,7 @@ import java.time.LocalDate;
 public class LoanResponseDto {
     private Long id;
     private Long customerId;
-    private Long bankAccountId;
+    private Long accountId;
     private BigDecimal amount;
     private Integer termInMonths;
     private Double interestRate;
