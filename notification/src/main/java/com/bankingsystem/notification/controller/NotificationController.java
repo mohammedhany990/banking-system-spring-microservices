@@ -87,6 +87,33 @@ public class NotificationController {
         return ResponseEntity.accepted().build();
     }
 
+    @GetMapping("/inbox")
+    public ResponseEntity<ApiResponse<List<NotificationDto>>> inbox() {
+        return ResponseEntity.ok(ApiResponse.<List<NotificationDto>>builder()
+                .success(true)
+                .message("Notifications fetched successfully")
+                .data(notificationService.inbox())
+                .build());
+    }
+
+    @GetMapping("/inbox/unread-count")
+    public ResponseEntity<ApiResponse<Long>> unreadCount() {
+        return ResponseEntity.ok(ApiResponse.<Long>builder()
+                .success(true)
+                .message("Unread notifications counted")
+                .data(notificationService.unreadCount())
+                .build());
+    }
+
+    @PutMapping("/inbox/read-all")
+    public ResponseEntity<ApiResponse<Integer>> markAllRead() {
+        return ResponseEntity.ok(ApiResponse.<Integer>builder()
+                .success(true)
+                .message("Notifications marked as read")
+                .data(notificationService.markAllRead())
+                .build());
+    }
+
     @GetMapping("/customer/{customerId}")
     public ResponseEntity<ApiResponse<List<NotificationDto>>> getNotificationsByCustomerId(
             @PathVariable Long customerId) {

@@ -480,8 +480,16 @@ export class BankingService {
     return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/reject`, {});
   }
 
-  getNotifications(customerId: number): Observable<AppNotification[]> {
-    return this.api.get<AppNotification[]>(`/notification-service/api/v1/notifications/customer/${customerId}`);
+  notifications(): Observable<AppNotification[]> {
+    return this.api.get<AppNotification[]>('/notification-service/api/v1/notifications/inbox');
+  }
+
+  unreadNotificationCount(): Observable<number> {
+    return this.api.get<number>('/notification-service/api/v1/notifications/inbox/unread-count');
+  }
+
+  markAllNotificationsRead(): Observable<number> {
+    return this.api.put<number>('/notification-service/api/v1/notifications/inbox/read-all', {});
   }
 
   markNotificationRead(id: string): Observable<AppNotification> {

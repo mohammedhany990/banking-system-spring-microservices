@@ -457,6 +457,9 @@ test('complete banking journey', async ({ page }) => {
   }
   await expect(page.locator('.panel.notif').first()).toBeVisible();
   await shot(page, '09-notifications');
+  // 8b. The inbox is the caller's own, and marking it read is a server call, not a screen trick
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(page.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
 
   // 9. Standing orders: create, verify, stop
   await page.goto('/standing-orders');
