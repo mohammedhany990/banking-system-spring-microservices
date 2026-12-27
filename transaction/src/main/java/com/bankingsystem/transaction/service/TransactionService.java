@@ -5,6 +5,7 @@ import com.bankingsystem.transaction.client.CustomerClient;
 import com.bankingsystem.transaction.client.NotificationClient;
 import com.bankingsystem.transaction.dto.*;
 import com.bankingsystem.transaction.entity.Transaction;
+import com.bankingsystem.transaction.entity.TransactionDirection;
 import com.bankingsystem.transaction.entity.TransactionStatus;
 import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.exception.ForbiddenOperationException;
@@ -42,6 +43,7 @@ public class TransactionService {
     private final AccountClient accountClient;
     private final CustomerClient customerClient;
     private final NotificationClient notificationClient;
+    private final TransferLimitService transferLimitService;
 
     public TransactionResponse deposit(DepositRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
@@ -64,6 +66,7 @@ public class TransactionService {
                 .accountId(account.getId())
                 .amount(request.getAmount())
                 .type(TransactionType.DEPOSIT)
+                .direction(TransactionDirection.IN)
                 .status(TransactionStatus.COMPLETED)
                 .description(request.getDescription())
                 .transactionDate(LocalDateTime.now())
@@ -99,6 +102,7 @@ public class TransactionService {
                 .accountId(account.getId())
                 .amount(request.getAmount())
                 .type(TransactionType.WITHDRAWAL)
+                .direction(TransactionDirection.OUT)
                 .status(TransactionStatus.COMPLETED)
                 .description(request.getDescription())
                 .transactionDate(LocalDateTime.now())
@@ -185,6 +189,8 @@ public class TransactionService {
         CustomerDto senderCustomer = getCustomerOrThrow(sender.getCustomerId());
         CustomerDto receiverCustomer = getCustomerOrThrow(receiver.getCustomerId());
 
+        transferLimitService.check(sender.getCustomerId(), amount);
+
         AccountDto updatedSender = debitAccount(sender.getId(), amount);
 
         try {
@@ -203,6 +209,7 @@ public class TransactionService {
                     .relatedAccountId(receiver.getId())
                     .amount(amount)
                     .type(TransactionType.TRANSFER)
+                    .direction(TransactionDirection.OUT)
                     .status(TransactionStatus.REJECTED)
                     .description(description)
                     .transactionDate(LocalDateTime.now())
@@ -217,6 +224,7 @@ public class TransactionService {
                 .relatedAccountId(receiver.getId())
                 .amount(amount)
                 .type(TransactionType.TRANSFER)
+                .direction(TransactionDirection.OUT)
                 .status(TransactionStatus.COMPLETED)
                 .description(description)
                 .transactionDate(LocalDateTime.now())
@@ -229,6 +237,7 @@ public class TransactionService {
                 .relatedAccountId(sender.getId())
                 .amount(amount)
                 .type(TransactionType.TRANSFER)
+                .direction(TransactionDirection.IN)
                 .status(TransactionStatus.COMPLETED)
                 .description(description)
                 .transactionDate(LocalDateTime.now())
@@ -264,6 +273,7 @@ public class TransactionService {
                 .accountId(accountId)
                 .amount(amount)
                 .type(TransactionType.BILL_PAYMENT)
+                .direction(TransactionDirection.OUT)
                 .status(TransactionStatus.COMPLETED)
                 .description(description)
                 .transactionDate(LocalDateTime.now())
@@ -459,6 +469,7 @@ public class TransactionService {
                 .amount(transaction.getAmount())
                 .balanceAfterTransaction(balanceAfter)
                 .transactionType(transaction.getType().name())
+                .direction(transaction.getDirection() == null ? null : transaction.getDirection().name())
                 .transactionStatus(transaction.getStatus().name())
                 .transactionDate(transaction.getTransactionDate())
                 .referenceNumber(transaction.getReferenceNumber())

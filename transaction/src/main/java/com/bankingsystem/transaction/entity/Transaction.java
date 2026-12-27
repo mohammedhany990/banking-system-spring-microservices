@@ -53,6 +53,11 @@ public class Transaction {
 
     @NotNull
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private TransactionDirection direction;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
     private TransactionStatus status;
 
     @Size(max = 100)
