@@ -158,12 +158,12 @@ test('complete banking journey', async ({ page }) => {
   await shot(page, '04-deposit');
 
   // 4. Save a beneficiary and transfer to it
-  await page.getByLabel('Nickname').fill('My current account');
+  await page.getByLabel('Nickname').fill('Ahmed');
   await page.getByLabel('Account number').fill(secondAcctNumber);
   await page.getByRole('button', { name: 'Save beneficiary' }).click();
   await expect(page.getByText('Beneficiary saved.')).toBeVisible();
   await page.getByRole('button', { name: 'Send money' }).click();
-  await page.getByLabel('To').selectOption({ label: `My current account · ${secondAcctNumber}` });
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
   await page.getByLabel('Amount').fill('100');
   await page.getByLabel('Description').fill('Move to current');
   await page.getByRole('button', { name: 'Submit' }).click();
