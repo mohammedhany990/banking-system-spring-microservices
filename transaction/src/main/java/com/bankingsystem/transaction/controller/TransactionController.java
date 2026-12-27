@@ -190,6 +190,7 @@ public class TransactionController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=statement-" + accountId + ".pdf")
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .contentType(MediaType.APPLICATION_PDF)
                 .body(pdf);
     }
