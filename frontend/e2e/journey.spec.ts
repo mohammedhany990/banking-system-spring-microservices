@@ -340,9 +340,9 @@ test('complete banking journey', async ({ page }) => {
     expect(limits.status()).toBe(200);
     const accounts = (await (await pagingApi.get('/account-service/api/v1/accounts/customer/' + customerId)).json()).data;
     for (let i = 0; i < 12; i++) {
-      const sent = await pagingApi.post('/transaction-service/api/v1/transactions/transfer-to-account', {
+      const sent = await pagingApi.post('/transaction-service/api/v1/transactions/transfer', {
         headers: { 'Idempotency-Key': 'journey-page-' + RUN + '-' + i },
-        data: { fromAccountId: accounts[0].id, toAccountNumber: secondAcctNumber, amount: 1, description: 'Paging row ' + i },
+        data: { fromAccountId: accounts[0].id, toAccountId: accounts[1].id, amount: 1, description: 'Paging row ' + i },
       });
       expect(sent.status()).toBe(200);
     }
