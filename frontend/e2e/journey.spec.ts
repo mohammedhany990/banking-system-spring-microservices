@@ -667,6 +667,10 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('التحويل المجدول لم يُرسل').first()).toBeVisible();
   await expect(page.getByText('السبب: الرصيد في الحساب لا يكفي.').first()).toBeVisible();
   await setLanguage(page, 'English');
+  // The notice this step caused is read before the step ends: the journey asserts further on that
+  // nothing is left unread, and that assertion is about the inbox this step found, not this one.
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(page.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
 
   // 9. Standing orders: create, verify, stop
   await page.goto('/standing-orders');
