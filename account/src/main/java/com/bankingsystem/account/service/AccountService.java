@@ -74,6 +74,12 @@ public class AccountService {
         CustomerDto customer = getCustomerOrThrow(dto.getCustomerId());
 
         Account bankAccount = bankAccountMapper.toEntity(dto);
+        // The opening balance is the bank's decision, not the caller's. A customer opens an empty
+        // account and the money arrives through the bank's own deposit flow; only the bank itself,
+        // or an administrator, may open an account with money already in it.
+        if (!CallerIdentity.isAdmin() && !CallerIdentity.isService()) {
+            bankAccount.setBalance(BigDecimal.ZERO);
+        }
         bankAccount.setActive(true);
         bankAccount.setOpeningStatus(requiresReview
                 ? AccountOpeningStatus.PENDING_REVIEW
@@ -211,9 +217,12 @@ public class AccountService {
     public AccountDto credit(Long id, BigDecimal amount) {
         validateAmount(amount);
         Account account = findOrThrow(id);
-        // Adding money to an account is a decision about whose account it is. A customer may
-        // credit their own, and only their own.
-        CallerIdentity.requireOwnership(account.getCustomerId());
+        // A customer does not create money, not even in their own account: money comes into an
+        // account from the bank's own flows, which arrive through creditAsBank. Only the bank, or
+        // an administrator acting as the bank, credits an account directly.
+        if (!CallerIdentity.isAdmin() && !CallerIdentity.isService()) {
+            throw new ForbiddenOperationException("Only the bank credits an account");
+        }
         return applyCredit(account, amount);
     }
 
