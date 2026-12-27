@@ -23,6 +23,7 @@ import com.bankingsystem.transaction.dto.TransferCodeEmailDto;
 import com.bankingsystem.transaction.dto.TransferConfirmationResponse;
 import com.bankingsystem.transaction.entity.TransferConfirmation;
 import com.bankingsystem.transaction.exception.InvalidTransactionException;
+import com.bankingsystem.transaction.exception.TransferCodeNotSentException;
 import com.bankingsystem.transaction.exception.TransferCodeRejectedException;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.TransferConfirmationRepository;
@@ -146,7 +147,7 @@ public class TransferConfirmationService {
                     customer.getEmail(), code, amount + " EGP"));
         } catch (RuntimeException failure) {
             log.error("The transfer code email could not be queued for customer {}", customer.getId(), failure);
-            throw new InvalidTransactionException("The code could not be sent, so nothing was charged");
+            throw new TransferCodeNotSentException();
         }
     }
 

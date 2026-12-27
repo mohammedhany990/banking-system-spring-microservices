@@ -34,6 +34,9 @@ public class NotificationController {
     @Value("${PASSWORD_RESET_NOTIFICATION_TOKEN:}")
     private String passwordResetNotificationToken;
 
+    @Value("${INTERNAL_NOTIFICATION_TOKEN:${PASSWORD_RESET_NOTIFICATION_TOKEN:}}")
+    private String internalNotificationToken;
+
     @PostMapping
     public ResponseEntity<ApiResponse<Void>> createNotification(
             @RequestBody CreateNotificationDto dto) {
@@ -69,11 +72,11 @@ public class NotificationController {
     public ResponseEntity<Void> sendTransferCode(
             @RequestHeader(value = "X-Internal-Notification-Token", required = false) String suppliedToken,
             @Valid @RequestBody TransferCodeEmailRequest request) {
-        if (!StringUtils.hasText(passwordResetNotificationToken)) {
+        if (!StringUtils.hasText(internalNotificationToken)) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
         if (!StringUtils.hasText(suppliedToken)
-                || !MessageDigest.isEqual(passwordResetNotificationToken.getBytes(StandardCharsets.UTF_8),
+                || !MessageDigest.isEqual(internalNotificationToken.getBytes(StandardCharsets.UTF_8),
                         suppliedToken.getBytes(StandardCharsets.UTF_8))) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
