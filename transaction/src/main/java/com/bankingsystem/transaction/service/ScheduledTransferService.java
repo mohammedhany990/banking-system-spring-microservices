@@ -13,6 +13,7 @@ import com.bankingsystem.transaction.dto.AccountDto;
 import com.bankingsystem.transaction.dto.TransactionResponse;
 import com.bankingsystem.transaction.entity.ScheduledTransfer;
 import com.bankingsystem.transaction.exception.InvalidTransactionException;
+import com.bankingsystem.transaction.helper.BankClock;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.ScheduledTransferRepository;
 
@@ -32,6 +33,7 @@ public class ScheduledTransferService {
 
     private final ScheduledTransferRepository scheduledTransferRepository;
     private final TransactionService transactionService;
+    private final BankClock bankClock;
 
     @Transactional
     public ScheduledTransfer create(Long fromAccountId, String toAccountNumber, BigDecimal amount,
@@ -42,7 +44,7 @@ public class ScheduledTransferService {
             throw new InvalidTransactionException(
                     "A source account, a destination account number, a positive amount and a date are required");
         }
-        if (executeOn.isBefore(LocalDate.now())) {
+        if (executeOn.isBefore(bankClock.today())) {
             throw new InvalidTransactionException("A scheduled transfer cannot be dated in the past");
         }
         AccountDto from = transactionService.getAccountForInternal(fromAccountId);
@@ -88,7 +90,7 @@ public class ScheduledTransferService {
     @Transactional
     public int executeDue() {
         List<ScheduledTransfer> due = scheduledTransferRepository
-                .findByStatusAndExecuteOnLessThanEqual(ScheduledTransfer.Status.SCHEDULED, LocalDate.now());
+                .findByStatusAndExecuteOnLessThanEqual(ScheduledTransfer.Status.SCHEDULED, bankClock.today());
         int executed = 0;
         for (ScheduledTransfer scheduled : due) {
             try {

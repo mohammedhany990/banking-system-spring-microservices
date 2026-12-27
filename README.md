@@ -1,124 +1,118 @@
-# Hany Bank: Spring Microservices Banking System
+# Hany Bank
 
-![Java 21](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-microservices-6db33f) ![Angular 18](https://img.shields.io/badge/Angular-18-dd0031) ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ed) ![CI](https://github.com/mohammedhany990/banking-system-spring-microservices/actions/workflows/ci.yml/badge.svg)
-
-A full-stack online banking platform: Spring Boot microservices behind a Spring Cloud Gateway, centralized configuration with Spring Cloud Config, service discovery with Eureka, RabbitMQ-backed notifications, and an Angular 18 frontend in English and Arabic (with RTL), in light and dark themes.
+Hany Bank is a full-stack online banking demo: seven Spring Boot services behind a Spring Cloud Gateway, an Angular 18 front end that runs in English and Arabic, and PostgreSQL, Redis and RabbitMQ underneath. It is built as a reference for the parts a banking back end has to get right: an identity verified at every hop, money that cannot be double-spent, a card payment authorised by rules the server owns, and schema changes that adopt a database which already holds data.
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-dark.png" alt="Hany Bank dashboard in the dark theme" width="860">
+  <img src="docs/screenshots/18-dark-dashboard.png" alt="Hany Bank dashboard in the dark theme" width="880">
 </p>
 
-## Screenshots
+## What runs
 
-Every image below was captured by the Playwright journey that runs in CI against the real docker compose stack (Chromium, 1280x800 desktop and 375px phone), so they show the app as it actually runs. The data is a throwaway test user.
+| Process | Port | What it owns |
+|---|---|---|
+| `frontend` | 4200 | Angular 18 app served by nginx, which forwards `/<service>-service/**` to the gateway |
+| `api-gateway` | 8888 | Token verification, header stripping, routing by service name |
+| `user-service` | 8087 | Users, login, tokens, 2FA, password reset, audit trail |
+| `customer-service` | 8081 | Customer profiles, cheque book requests, personal detail changes, support tickets |
+| `account-service` | 8082 | Accounts, account numbers, IBANs, balances |
+| `transaction-service` | 8083 | Deposits, withdrawals, transfers with their confirmation codes, transfer ceilings, scheduled transfers, history, statements, beneficiaries, standing orders, bills |
+| `card-service` | 8085 | Card issuing, PIN, controls, authorisation, limits, activity |
+| `loan-service` | 8084 | Loan applications, calculator, repayment schedules |
+| `notification-service` | 8086 | In-app inbox and email, consumed from RabbitMQ |
+| `eureka-server` | 8761 | Service registry |
+| `config-server` | 8889 | Serves `config-repo/` to every service |
 
-| Accounts | Transfers |
-|---|---|
-| ![Accounts](docs/screenshots/accounts.png) | ![Transfers](docs/screenshots/transfers.png) |
-| **Cards (freeze, limit, block)** | **Cards, dark theme** |
-| ![Cards](docs/screenshots/cards.png) | ![Cards in dark theme](docs/screenshots/cards-dark.png) |
-| **Loans and repayment schedule (dark)** | **Statements and CSV export** |
-| ![Loans](docs/screenshots/loans-dark.png) | ![Statements](docs/screenshots/statements.png) |
-| **Standing orders** | **Bill pay** |
-| ![Standing orders](docs/screenshots/standing-orders.png) | ![Bill pay](docs/screenshots/bill-pay.png) |
-| **Two-factor authentication (TOTP)** | **Admin back office** |
-| ![Two-factor setup](docs/screenshots/two-factor.png) | ![Admin](docs/screenshots/admin.png) |
-
-**Arabic with right-to-left layout**
-
-![Arabic RTL](docs/screenshots/arabic-rtl.png)
-
-**Phone**
-
-<p>
-  <img src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard" width="260">
-  &nbsp;
-  <img src="docs/screenshots/mobile-drawer.png" alt="Mobile navigation drawer" width="260">
-</p>
-
-## Features
-
-**Accounts & money**
-- Savings and current accounts with activation/deactivation
-- Atomic, race-safe balance changes (single-statement debit/credit, proven by a 32-thread concurrency test)
-- Deposits, withdrawals, and transfers with compensation on failure
-- Idempotency-Key support on money operations (safe retries)
-- Paged transaction history with date filters and CSV statement export
-- Customer-set daily and monthly transfer ceilings, enforced in the transaction service before the sender is debited
-
-**Payments**
-- Saved beneficiaries with server-side account validation
-- Standing orders (weekly/monthly) with an hourly scheduler
-- Bill payment with a biller catalog (electricity, water, internet, mobile)
-
-**Cards**
-- Issue Visa / Mastercard / Meeza debit, credit or payroll cards (Luhn-valid numbers, reserved demo prefix)
-- One authorisation point for every card payment: status, expiry, international use, then the per-payment and per-day/week/month limits, all decided on the server
-- International use is a stored switch, off by default: a foreign-currency payment is refused in code, not hidden on a screen
-- Freeze, unfreeze, replace, report lost and cancel, each writing an audit entry
-- PIN stored as a salted PBKDF2 hash, never returned by any endpoint, changed only with the current PIN and locked after three wrong tries
-- Activity list of every payment attempt, declines included
-- Card numbers masked in API responses, CVV never stored
-
-**Loans**
-- Loan calculator (annuity math, exact to the piaster)
-- Applications with admin approval/rejection
-- Repayment schedule generated on approval
-
-**Security**
-- JWT auth: 15-minute access tokens, 30-day refresh tokens with rotation and reuse detection
-- TOTP two-factor authentication (scan a QR code with any authenticator app)
-- BCrypt password hashing, role-based access (CUSTOMER / ADMIN)
-- Gateway validates every token and injects trusted identity headers
-- Full audit trail of security events (logins, failures, 2FA and password changes)
-
-**Frontend**
-- Angular 18, fully responsive, English + Arabic with RTL
-- Modern fintech design system (Inter type, CSS design tokens) with light and dark themes
-- Dashboard, accounts, transfers, standing orders, cards, loans, bill pay, statements, notifications, settings, and an admin back office
+Two modules are shared libraries rather than processes: `contract` (the response envelope, `ApiFailure`, `PageResponse`) and `security` (token verification, the caller context, the internal-call filter, request correlation).
 
 ## Architecture
 
+<p align="center">
+  <img src="docs/architecture.svg" alt="Service map: browser, gateway, seven services, and the infrastructure they run on" width="1000">
+</p>
+
+### How a request travels
+
+1. The Angular app calls its own origin. nginx matches the first path segment against the service names and proxies to the gateway: `/account-service/api/v1/accounts` reaches `api-gateway:8888`.
+2. The gateway verifies the access token's signature and expiry. It removes any `X-User-Name`, `X-User-Id`, `X-Customer-Id` or `X-User-Role` the caller sent, and it removes `X-Internal-Service-Token` as well, so a client cannot pass off an identity of its own choosing or borrow the bank's own identity. The open paths are exact matches: registration, login, refresh, the two password-reset calls, and the generated API docs and actuator endpoints a health check needs.
+3. The gateway resolves the service name through Eureka and forwards the request with the prefix removed, so `account-service` receives `/api/v1/accounts`.
+4. The service verifies the same token again with the shared secret (`TokenVerifier`) and builds the caller from the claims. The gateway's headers are not what the decision rests on. Every ownership check compares that caller with the row being read or written; `ADMIN` bypasses the ownership check and nothing else.
+5. Calls the bank makes to itself, with no customer behind them, carry `X-Internal-Service-Token` and are recognised by `InternalCallFilter` as the `SERVICE` role. That covers registration creating a customer before the customer can sign in, and the scheduled run of a transfer. A service refuses to start without `INTERNAL_SERVICE_TOKEN`, because a missing secret would surface later as a 403 that looks like somebody else's bug.
+6. A failure comes back in one shape with a stable code. The Angular client maps the code to a sentence in the reader's language.
+
+### The response contract
+
+Every endpoint in every service answers with the same envelope:
+
+```json
+{
+  "success": true,
+  "code": "OK",
+  "message": "Account retrieved successfully.",
+  "data": {
+    "id": 12,
+    "customerId": 4,
+    "accountNumber": "01100000000000016",
+    "iban": "EG3800100000000000000016",
+    "balance": 2500.00,
+    "accountType": "SAVINGS",
+    "active": true,
+    "openingStatus": "OPEN",
+    "decisionReason": null
+  },
+  "errors": null
+}
 ```
-                        ┌────────────┐
-   Browser ──────────►  │  Frontend  │  Angular 18 + nginx (port 4200)
-                        └─────┬──────┘
-                              ▼
-                        ┌────────────┐      ┌───────────────┐
-                        │ API Gateway│ ───► │ Eureka Server │ (service discovery)
-                        │  (port 8888)│     └───────────────┘
-                        └─────┬──────┘      ┌───────────────┐
-                              │ ◄────────── │ Config Server │ (centralized config, port 8889)
-            ┌────────┬────────┼────────┬───┴────┬──────────┐
-            ▼        ▼        ▼        ▼        ▼          ▼
-         user    customer  bank-   transaction  card     loan
-        service  service  account   service   service  service
-         8087      8081    8082      8083      8085      8084
-            │                                  │
-            ▼                                  ▼
-        PostgreSQL (one database per service)  RabbitMQ ──► notification service (8086)
-                                                              └── retries + dead-letter queue + email (Mailhog locally)
+
+The field names above are the fields `AccountDto` returns; the values are an example. A failure uses the same envelope:
+
+```json
+{
+  "success": false,
+  "code": "INSUFFICIENT_FUNDS",
+  "message": "There is not enough money in the account.",
+  "data": null,
+  "errors": null
+}
 ```
 
-- **Config server** serves `config-repo/` to every service. Precedence: environment variables > local `application.yml` > config server > packaged `defaults.yml`, so services also start standalone.
-- **Gateway** strips client-supplied identity headers and injects `X-User-Id`, `X-Customer-Id`, `X-User-Role` from the validated JWT.
+and a rejected body adds one entry per field, so the client can put a message under the right input without reading English:
 
-## Quick start (Docker)
+```json
+{
+  "success": false,
+  "code": "VALIDATION_FAILED",
+  "message": "Some fields are invalid",
+  "data": null,
+  "errors": [{ "field": "amount", "code": "FIELD_INVALID", "message": "must be greater than 0" }]
+}
+```
 
-Prerequisites: Docker with the compose plugin.
+`code` is the contract. The English `message` is for logs and for clients with no mapping; a screen never shows it. The front end turns the code into a key (`error.insufficient_funds`) and looks the sentence up in its own English or Arabic table. Fifty-five codes, each with a sentence in both the English table and the Arabic one.
+
+## Run it from a clean checkout
+
+Requirements: Docker with the compose plugin, and enough memory for ten JVMs plus PostgreSQL, Redis and RabbitMQ. That is several gigabytes free; a laptop that is already running other containers will struggle.
 
 ```bash
+git clone https://github.com/mohammedhany990/banking-system-spring-microservices.git
+cd banking-system-spring-microservices
 cp .env.example .env        # then edit .env: set JWT_SECRET (the admin login has a default)
 docker compose up --build
 ```
 
-Then open:
-- **Banking app:** http://localhost:4200
-- **API gateway:** http://localhost:8888
-- **Eureka dashboard:** http://localhost:8761
-- **Config server:** http://localhost:8889 (`/user-service/default` shows served config)
-- **Mailhog (local email):** http://localhost:8025
-- **RabbitMQ console:** http://localhost:15672
+Set these in `.env` before the first start:
+
+| Variable | Why it matters |
+|---|---|
+| `JWT_SECRET` | Signs and verifies every access token. At least 32 characters; a shorter one stops the services at startup unless dev mode is on. It has no default, so this is the one value you must supply. |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` | The administrator's login. The user service repairs the existing administrator to this on every boot. |
+| `ADMIN_PASSWORD` | Password of the administrator the user service seeds. The default is what the README documents and what the browser test signs in with. |
+| `INTERNAL_SERVICE_TOKEN` | What one service presents when it calls another on the bank's own business, with no customer behind it (registration, a scheduled standing order). The gateway strips it from anything arriving from outside. A service refuses to start without it. |
+| `BANKING_DEV_MODE` | Relaxes the JWT secret startup guard for local dev. |
+| `NOTIFICATION_EMAIL_ENABLED` | Send notification emails, into MailHog locally. |
+| `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailhog locally). |
+| `ALLOWED_ORIGINS` | CORS origins on the gateway. |
+| `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL credentials. |
 
 ### Accounts you can sign in with
 
@@ -135,122 +129,199 @@ already exists, that account is moved to the login above rather than a second ad
 appearing beside it. Change `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` to seed a
 different one; the values above are the defaults, and they are what the browser test signs in with.
 
-Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves your computer. A real deployment sets `NOTIFICATION_EMAIL_ENABLED=false` and the `MAIL_*` variables for its own SMTP account.
+The rest of `.env.example` has a working default for a local run, and compose supplies it when the variable is missing: `INTERNAL_SERVICE_TOKEN` (`banking-internal-dev-token`), `REDIS_PASSWORD`, `DB_USERNAME`/`DB_PASSWORD`, `RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD`, `MAIL_*` (pointed at Mailhog), `NOTIFICATION_EMAIL_ENABLED` (true, into Mailhog), `ALLOWED_ORIGINS`, `JWT_ACCESS_TOKEN_MS`, `BANKING_DEV_MODE` (leave `false`). A real deployment sets its own values for all of them, the internal token included. `.env` is gitignored; the repository carries no credentials.
 
-## Configuration
+Redis and RabbitMQ are part of the stack, not optional extras. Redis holds the six-digit password-reset code: ten-minute life, sixty-second resend cooldown, and five wrong attempts destroy it, all inside Lua scripts so two requests cannot race. The code itself is stored as a hash, not as the digits. RabbitMQ carries notification messages: the consumer retries three times with backoff and republishes to `notification.dlq` when it gives up, so a mail server that is down does not lose the in-app notification.
 
-Every setting is an environment variable documented in `.env.example`. The compose file reads `.env` automatically. Highlights:
+Once it is up:
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `JWT_SECRET` | JWT signing secret (required in production) | none |
-| `ADMIN_USERNAME` / `ADMIN_EMAIL` | Seeded administrator login | `admin@admin.com` |
-| `ADMIN_PASSWORD` | Seeded administrator password | `12345678` |
-| `INTERNAL_SERVICE_TOKEN` | What one service presents when it calls another on the bank's own business, with no customer behind it (registration, a scheduled standing order). The gateway strips it from anything arriving from outside. A service refuses to start without it. | `banking-internal-dev-token` in docker compose |
-| `BANKING_DEV_MODE` | Relaxes the JWT secret startup guard for local dev | `false` |
-| `NOTIFICATION_EMAIL_ENABLED` | Send notification emails, into MailHog locally | `true` |
-| `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailhog locally) | `mailhog:1025` |
-| `ALLOWED_ORIGINS` | CORS origins on the gateway | `http://localhost:4200` |
-| `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL credentials | `banking` / `banking` |
+| | |
+|---|---|
+| Banking app | http://localhost:4200 |
+| API gateway | http://localhost:8888 |
+| Eureka | http://localhost:8761 |
+| Config server | http://localhost:8889 (for example `/user-service/default`) |
+| Mailhog | http://localhost:8025 |
+| RabbitMQ console | http://localhost:15672 |
 
-Secrets live only in your local `.env` (gitignored). The repo never carries real credentials.
+Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves the computer.
+
+There is one seeded account: the administrator, username `admin` and email `admin@banking.local` unless `ADMIN_USERNAME` or `ADMIN_EMAIL` says otherwise, with the password from `ADMIN_PASSWORD`. No customer is seeded; register one from the app and open an account.
+
+## Features
+
+**Accounts**
+
+- Open a savings or current account, one per type per customer.
+- A 17-digit account number (two-digit type prefix, sequence, Luhn check digit) with an Egyptian IBAN in the ISO 13616 form.
+- Activate and deactivate an account.
+
+**Money**
+
+- Deposit, withdraw and transfer. A balance only ever changes through a single statement that also carries the condition: `update bank_accounts set balance = balance - :amount where id = :id and balance >= :amount and active = true`. A debit that would overdraw updates no row and is rejected, so two concurrent withdrawals cannot both succeed on the same money.
+- Transfers between own accounts and to any account number, resolved by the account service. If the credit side fails, the sender is credited back and the transfer is recorded as rejected.
+- `Idempotency-Key` on deposit, withdraw and transfer: a retried request returns the original transaction instead of moving money twice.
+
+**Transfer controls**
+
+- Customer-set daily and monthly ceilings, enforced in the transaction service before the sender is debited, with what is left of each ceiling shown next to the form.
+- An optional confirmation code: with it switched on, every transfer needs a six-digit code emailed to the customer, ten-minute life, five attempts, one use, and only a salted hash stored.
+- Scheduled transfers, sent by a scheduler that runs once a minute, separate from standing orders.
+- A transfers list and an upcoming-payments view for the dashboard.
+
+**History and statements**
+
+- Paged transaction history with date filters.
+- CSV export for a chosen period.
+- A statement page with a running balance, printed or saved as PDF by the browser.
+
+**Payments**
+
+- Saved beneficiaries, validated against the account service before they are stored.
+- Standing orders, weekly or monthly, run by an hourly scheduler that records one execution per date.
+- Bill payment against a fixed biller catalogue (electricity, water, internet, mobile), with payment history.
+
+**Cards**
+
+- Issue a debit, credit, payroll or prepaid card on an account, on Visa, Mastercard, Amex, Discover or Meeza.
+- A PIN stored as a salted PBKDF2 hash (120,000 iterations, SHA-256), never returned by any endpoint, changed only with the current PIN, and locked for fifteen minutes after three wrong attempts.
+- Freeze, unfreeze, replace, block, cancel, and set per-payment and per-period limits.
+- International use is a stored switch, off by default.
+- One authorisation point for every card payment: status, expiry, international use, then the per-payment and period limits, decided on the server from the stored card, with the decision recorded in an activity list that includes the declines.
+- Numbers are Luhn-valid and start with a reserved demo prefix, so the demo cannot mint a number that looks like a real card; the number is masked in every response and the CVV is never stored.
+
+**Loans**
+
+- Annuity calculator, exact to the piaster.
+- Apply, then approve or reject as an administrator.
+- A repayment schedule is generated on approval.
+
+**Service requests**
+
+- Cheque book requests with a reference and a status: submitted, approved, issued, rejected, cancelled.
+- Personal detail changes the customer proposes and the bank decides.
+- Support tickets with replies from both sides and a status that moves open, in review, resolved, closed.
+
+**Security**
+
+- Registration and login, with 15-minute access tokens and 30-day refresh tokens.
+- Refresh rotation with reuse detection: a rotated token that comes back revokes every session on the account.
+- TOTP two-factor authentication (RFC 6238) with QR enrolment.
+- Password reset by email code, single-use and attempt-limited in Redis.
+- BCrypt password hashes, `CUSTOMER` and `ADMIN` roles, and an audit trail of registrations, logins, failures, 2FA changes and password changes with the client IP.
+
+**Notifications**
+
+- In-app inbox with an unread count, read one and read all.
+- Email over SMTP, on by default into MailHog locally.
+- Every message goes through RabbitMQ, so the service that caused it does not wait for the mail server.
+
+**Front end**
+
+- Eighteen routes, English and Arabic with a real RTL layout, light and dark themes, working from 375 px to a desktop.
+- An admin area for loan decisions and the audit log, behind both a route guard and the server-side role check. The server carries admin endpoints the screen does not use yet, such as the full account list.
+
+## Security
+
+- **Every service verifies the token itself.** `TokenVerifier` in the shared `security` module checks the signature and expiry with the same secret the user service signs with, and builds the caller from the claims. The gateway also verifies, but a service does not take the gateway's word for who is calling.
+- **The caller is never read from a header.** The gateway strips `X-User-Name`, `X-User-Id`, `X-Customer-Id`, `X-User-Role` and `X-Internal-Service-Token` from the incoming request. The only header a service trusts is the internal token, and only when nothing else has identified the caller, which is how a scheduled job acts as the bank rather than as a person.
+- **Refresh tokens are stored hashed.** Thirty-two random bytes, SHA-256 hashed at rest, rotated on every use, with the replacement id recorded. Reusing a rotated token revokes every session on that account in its own transaction, so the revocation survives the rejection.
+- **Card PINs are hashed, never stored or returned.** A salted PBKDF2 hash with 120,000 iterations, compared in constant time. Three wrong attempts lock the PIN for fifteen minutes, and the counter commits in its own transaction so a refused request still counts.
+- **Transfer codes are hashed per challenge.** A random salt per challenge and a SHA-256 of the code, so reading the table hands nobody a working code. One use, ten minutes, five attempts.
+- **Card payments are decided by the server.** `AuthorisationPolicy` reads the stored card and answers status, expiry, international use, per-payment limit, period limit, in that order, before any money moves. Hiding a control on the screen stops nothing.
+- **Roles are checked where the data is.** Admin-only operations (listing all accounts, cross-account transaction search, loan approval, cheque book and detail-change decisions, the full audit log) check `ADMIN` inside the service that owns the row.
+- **No secrets in responses.** Card numbers are masked, the CVV is not stored, the PIN is never returned, refresh tokens are never returned in a list, and passwords are BCrypt hashes.
+- **The JWT secret is guarded.** A secret shorter than 32 characters stops the service at startup unless `BANKING_DEV_MODE=true`, which exists for local runs only.
+- **Every failure is one class.** Each failure a person can cause is an `ApiFailure` subclass carrying its status and code; one advice per service turns those, validation errors and unexpected exceptions into the envelope. An unexpected exception answers `INTERNAL_ERROR` with nothing internal in the body.
+
+## Known limitations
+
+- **The statement PDF comes from the browser's print engine, not a server-side generator.** A server-side library was tried: Arabic came out with letters unjoined and in the wrong order. The browser shapes both languages correctly. A one-click server PDF would need a headless browser in the stack, because shaping is what fails, not the PDF writing.
+- **Transfer ceilings are the customer's own and nothing else.** A customer who has set none has none, and the screen says so instead of showing a figure. A real bank would also have a policy ceiling that applies before the customer sets one, and an operator console to lower it; inventing that number here would look like a policy decision nobody made.
+- **Card numbers use a reserved demo prefix (`09`).** They are Luhn-valid but cannot belong to a real card, and the app labels them as demo cards.
+- **Card payments are simulated through a labelled demo panel.** No card network is contacted. A customer never authorises their own payment in real life; the panel exists so the international-use and limit rules can be seen refusing and approving real server responses. Currency rates for it are fixed demo values in configuration, not a market feed.
+- **Bill payment is a fixed catalogue, not a payment network.** Money moves between rows in this database; no biller is contacted.
+- **The account-opening review is off by default.** `banking.account-opening.requires-review` is `false`, so an account is created `OPEN`; the `PENDING_REVIEW` path and the column exist, and the admin queue that would decide them does not yet.
+- **Standing orders run hourly and scheduled transfers run once a minute**, so neither executes at a chosen second.
+- **Services are reachable directly inside the compose network.** In any real deployment the gateway is the only door; here every service also listens on its own port for debugging.
+- **The browser journey runs in Chromium only**, at 1280, 768 and 375 pixels wide.
 
 ## Metrics and tracing
 
-Every service answers `/actuator/prometheus`. Read one service directly, or through the gateway:
+Every service answers `/actuator/prometheus`, directly or through the gateway:
 
 ```bash
 curl -s http://localhost:8888/account-service/actuator/prometheus | grep '^http_server_requests'
 ```
 
-What is there: request rate and latency per endpoint, error rate (by status, and by our own
-`bank_api_failures_total` counter keyed by the failure code), HikariCP connection pool
-saturation, and the JVM basics. Logback event counters, HTTP sessions, JVM class counts and
-process file descriptors are switched off: they are noise for this project.
+What is there: request rate and latency per endpoint, errors by status, `bank_api_failures_total` keyed by the failure code, HikariCP pool saturation, and the JVM basics. Logback event counters, HTTP sessions, class counts and file descriptor counts are switched off as noise.
 
-Every log line carries the service name, trace id and span id, and the browser starts the
-trace, so a failing call in the UI shows the trace id of that call under the error message.
-One id, then:
+Every log line carries the service name, trace id and span id. The browser starts the trace, so a failed call shows the trace id under the error message in the UI, and `docker compose logs | grep <trace-id>` follows it across every service the request touched.
 
-```bash
-docker compose logs | grep <trace-id>
-```
-
-### Statements and PDF
-
-The statement page prints through the browser: Print / Save as PDF opens the browser's dialog
-and the file comes from its own engine. That is deliberate, not a shortcut. A server-side PDF
-library renders Arabic letters unjoined and in the wrong order, and I checked that by building
-one and looking at the page: the Arabic was missing and only the numbers came through. The
-browser shapes both languages correctly.
-
-If a one-click server-generated PDF is wanted later, the honest route is a headless browser in
-the stack, because the shaping is the part that fails, not the PDF writing.
-
-### Seeing the waterfall (optional)
-
-The Zipkin container is behind a compose profile and does not start by default. It is one
-container with no storage backend to run, and on a laptop that already carries Postgres,
-Redis, RabbitMQ and seven services it should not be memory nobody asked for.
+Zipkin is behind an opt-in compose profile and does not start by default:
 
 ```bash
 TRACING_EXPORT=true docker compose --profile tracing up -d
 # then open http://localhost:9411
 ```
 
-Stop exporting with `docker compose stop zipkin` and unset `TRACING_EXPORT`, or just start
-the stack without the profile. With export off, the services still trace and still write
-trace ids to their logs; only the export to Zipkin is off.
+With export off, services still trace and still write trace ids to their logs; only the export is off.
 
-## Local development (without Docker)
-
-You need Java 21, Maven (wrapper included), Node 20, PostgreSQL 16 and RabbitMQ.
+## Tests
 
 ```bash
-createdb customer bankaccount "transaction" card loan notification userdb   # or run db/init.sql
-./mvnw clean verify          # builds all services and runs the tests
-# start each service: eureka-server, config-server, then the rest in any order
-cd frontend && npm ci && npm start   # Angular dev server on http://localhost:4200
+./mvnw clean verify        # 66 tests in 13 classes
+cd frontend && npm ci && npx ng build
+cd frontend && npx playwright test    # against a running stack
 ```
 
-Each service also runs standalone: if the config server is unreachable it falls back to its packaged `defaults.yml`.
+The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the internal-call filter, TOTP against the RFC 6238 vector, JWT claim round-tripping, customer access rules, request references and the support ticket service.
 
-## Testing & CI
-
-```bash
-./mvnw clean verify          # unit + repository tests; concurrency IT runs when Docker is available
-cd frontend && npx ng build  # frontend production build
-```
-
-GitHub Actions runs three jobs on every push:
-1. **build**: full Maven build and test suite
-2. **frontend**: `npm ci` + production build
-3. **e2e-smoke**: builds every Docker image, starts the whole stack with compose, registers a user and logs in through the gateway, then runs the Playwright journey in real Chromium. The journey covers accounts, deposits, transfers, statements, cards, loans (including admin approval and the repayment schedule), bill pay, standing orders, 2FA, dark theme, Arabic RTL, phone viewports and the mobile drawer. It also checks that the sidebar spans the full viewport height at several scroll positions in light, dark and RTL. Screenshots are uploaded as the `journey-screenshots` artifact.
+The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application and admin approval with the repayment schedule, standing order, bill payment, cheque book and support ticket requests, notifications, 2FA enrolment and login, dark theme, Arabic RTL, and phone viewports.
 
 ## Project layout
 
 ```
-api-gateway/      Spring Cloud Gateway (JWT validation, CORS, routing)
-config-server/    Spring Cloud Config Server (serves config-repo/)
-config-repo/      Centralized per-service configuration
-eureka-server/    Service discovery
-user/             Auth, users, 2FA, refresh tokens, audit trail
-customer/         Customer profiles
-account/          Accounts and atomic balance operations
-transaction/      Transfers, history, statements, beneficiaries, standing orders, bill pay
-card/             Card issuing and management
-loan/             Loans, calculator, repayment schedules
-notification/     RabbitMQ consumer, in-app + email notifications
-frontend/         Angular 18 app (EN/AR)
-db/init.sql       Database bootstrap
-docs/             Work log and documentation
+api-gateway/        Spring Cloud Gateway: token verification, header stripping, routing
+config-server/      Spring Cloud Config Server, serves config-repo/
+config-repo/        Per-service configuration
+eureka-server/      Service registry
+contract/           ApiResponse, ApiFailure, FieldFailure, PageResponse
+security/           TokenVerifier, caller context, internal-call filter, request correlation
+user/               Users, login, tokens, 2FA, password reset, audit
+customer/           Customer profiles, cheque books, detail changes, support tickets
+account/            Accounts, account numbers, IBANs, atomic balance changes
+transaction/        Transfers, ceilings, confirmation codes, history, statements, beneficiaries, standing orders, bills
+card/               Card issuing, PIN, controls, authorisation, limits, activity
+loan/               Loans, calculator, repayment schedules
+notification/       RabbitMQ consumer, in-app inbox, email
+frontend/           Angular 18 app (English and Arabic)
+db/                 Database bootstrap and the migration proof scripts
+docs/               Architecture, the engineering report, screenshots
 ```
 
-## Honest limitations
+## Screenshots
 
-- Internal service-to-service calls trust the gateway-injected identity headers; individual services remain network-reachable inside the compose network. Front everything with the gateway in any real deployment.
-- Standing orders run on an hourly schedule (not real-time).
-- Billers are a static demo catalog; no real payment network is integrated.
-- Email delivery requires a real SMTP account via the `MAIL_*` variables; locally, Mailhog captures everything.
-- Transfer limits are the customer's own daily and monthly ceiling, and nothing else. A real bank would also ship a policy ceiling that applies before the customer sets one, and an operator console to lower it; this project deliberately has no bank-wide default, because a number invented here would look like a policy decision nobody made. A customer who has set no ceiling has none, and the screen says so instead of showing a figure.
-- The card screen carries a demo "try a payment" panel. A customer never authorises their own card payment, and no real payment network is integrated; the panel exists so the international-use and limit rules can be seen refusing and approving real server responses instead of being taken on trust.
+Every image below was taken by the Playwright journey in CI against the docker compose stack, in Chromium at 1280×800 (375 px for the phone shots). The data belongs to a throwaway test user. Each screen is captured in English and then again after switching the app to Arabic.
+
+| English | العربية |
+|---|---|
+| <img src="docs/screenshots/02-dashboard.png" width="430"> | <img src="docs/screenshots/02-dashboard-ar.png" width="430"> |
+| <img src="docs/screenshots/03-accounts.png" width="430"> | <img src="docs/screenshots/03-accounts-ar.png" width="430"> |
+| <img src="docs/screenshots/05-transfer.png" width="430"> | <img src="docs/screenshots/05-transfer-ar.png" width="430"> |
+| <img src="docs/screenshots/06c-transfer-limits.png" width="430"> | <img src="docs/screenshots/06c-transfer-limits-ar.png" width="430"> |
+| <img src="docs/screenshots/07-cards-frozen.png" width="430"> | <img src="docs/screenshots/07-cards-frozen-ar.png" width="430"> |
+| <img src="docs/screenshots/07b-card-refused.png" width="430"> | <img src="docs/screenshots/07b-card-refused-ar.png" width="430"> |
+| <img src="docs/screenshots/06b-statement.png" width="430"> | <img src="docs/screenshots/06b-statement-ar.png" width="430"> |
+| <img src="docs/screenshots/08-loans.png" width="430"> | <img src="docs/screenshots/08-loans-ar.png" width="430"> |
+| <img src="docs/screenshots/07d-requests.png" width="430"> | <img src="docs/screenshots/07d-requests-ar.png" width="430"> |
+| <img src="docs/screenshots/09-notifications.png" width="430"> | <img src="docs/screenshots/09-notifications-ar.png" width="430"> |
+| <img src="docs/screenshots/13-2fa-setup.png" width="430"> | <img src="docs/screenshots/13-2fa-setup-ar.png" width="430"> |
+| <img src="docs/screenshots/15-admin.png" width="430"> | <img src="docs/screenshots/15-admin-ar.png" width="430"> |
+
+Rows, in order: dashboard, accounts, transfer, transfer ceilings, cards, a refused card payment, statement, loans, service requests, notifications, settings with two-factor enrolment, admin. The phone layout at 375 px:
+
+<p>
+  <img src="docs/screenshots/24-mobile-dashboard.png" alt="Dashboard on a 375px phone" width="210">
+  <img src="docs/screenshots/22-mobile-nav-open.png" alt="Navigation drawer on a phone" width="210">
+</p>

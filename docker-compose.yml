@@ -154,6 +154,10 @@ services:
       # The token a service presents when it asks the notification service to email a code.
       # A real deployment sets its own; the default is what makes a local run work.
       INTERNAL_NOTIFICATION_TOKEN: ${INTERNAL_NOTIFICATION_TOKEN:-${PASSWORD_RESET_NOTIFICATION_TOKEN:-local-internal-notification-token}}
+      # The bank's own clock. A day turns over at midnight in Cairo, not where the container
+      # happens to run: the daily transfer ceiling, the transfers dated today and the card limits
+      # are all counted in it, and a timestamp written without a zone is written in it.
+      TZ: ${TZ:-Africa/Cairo}
     depends_on: &service-deps
       postgres:
         condition: service_healthy
