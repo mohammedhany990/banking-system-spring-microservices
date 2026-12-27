@@ -20,6 +20,7 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.web.server.ServerWebExchange;
 
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.contract.ServiceSecret;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -69,18 +70,9 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
 
     private final SecretKey key;
 
-    public JwtAuthFilter(
-            @Value("${jwt.secret:}") String secret,
-            @Value("${banking.dev-mode:false}") boolean devMode) {
-        String effective = secret == null ? "" : secret;
-        if (effective.length() < 32) {
-            if (!devMode) {
-                throw new IllegalStateException(
-                        "JWT_SECRET must be set and at least 32 characters. Set BANKING_DEV_MODE=true only for local development.");
-            }
-            effective = "banking-dev-mode-insecure-secret-key-0123456789abcdef";
-        }
-        this.key = Keys.hmacShaKeyFor(effective.getBytes(StandardCharsets.UTF_8));
+    public JwtAuthFilter(@Value("${jwt.secret:}") String secret) {
+        this.key = Keys.hmacShaKeyFor(
+                ServiceSecret.require("JWT_SECRET", secret, 32).getBytes(StandardCharsets.UTF_8));
     }
 
     @Override
@@ -89,7 +81,11 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
         // claim to be the bank itself.
         ServerWebExchange inbound = exchange.mutate()
                 .request(exchange.getRequest().mutate()
-                        .headers(headers -> headers.remove("X-Internal-Service-Token"))
+                        .headers(headers -> {
+                            headers.remove("X-Internal-Service-Token");
+                            headers.remove("X-Internal-Notification-Token");
+                            headers.remove("X-Password-Reset-Notification-Token");
+                        })
                         .build())
                 .build();
 
