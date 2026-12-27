@@ -20,6 +20,7 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.web.server.ServerWebExchange;
 
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.contract.ServiceSecret;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -34,9 +35,10 @@ import reactor.core.publisher.Mono;
  *
  * A public path is matched exactly. Matching a public path by prefix would mean that
  * /api/v1/auth/login also opens /api/v1/auth/login-history, so a route added next to a
- * public one would be public without anyone deciding that. Where a whole family of paths
- * really is public (the generated API documentation and the two actuator endpoints a
- * health check needs), the pattern says so in one place.
+ * public one would be public without anyone deciding that. The only family of paths that is
+ * open is the two actuator endpoints a health check needs; the API documentation and the
+ * metrics scrape are the gateway's own decision, taken in EdgeExposureFilter, which marks the
+ * exchange when a local run has switched them on.
  */
 @Component
 public class JwtAuthFilter implements GlobalFilter, Ordered {
@@ -58,10 +60,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
 
     private static final List<String> OPEN_PATTERNS = List.of(
             "/**/actuator/health",
-            "/**/actuator/info",
-            "/**/actuator/prometheus",
-            "/**/v3/api-docs/**",
-            "/**/swagger-ui/**");
+            "/**/actuator/info");
 
     private static final AntPathMatcher MATCHER = new AntPathMatcher();
 
@@ -69,30 +68,33 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
 
     private final SecretKey key;
 
-    public JwtAuthFilter(
-            @Value("${jwt.secret:}") String secret,
-            @Value("${banking.dev-mode:false}") boolean devMode) {
-        String effective = secret == null ? "" : secret;
-        if (effective.length() < 32) {
-            if (!devMode) {
-                throw new IllegalStateException(
-                        "JWT_SECRET must be set and at least 32 characters. Set BANKING_DEV_MODE=true only for local development.");
-            }
-            effective = "banking-dev-mode-insecure-secret-key-0123456789abcdef";
-        }
-        this.key = Keys.hmacShaKeyFor(effective.getBytes(StandardCharsets.UTF_8));
+    public JwtAuthFilter(@Value("${jwt.secret:}") String secret) {
+        this.key = Keys.hmacShaKeyFor(
+                ServiceSecret.require("JWT_SECRET", secret, 32).getBytes(StandardCharsets.UTF_8));
     }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String path = exchange.getRequest().getPath().value();
-        if (isOpen(path) || exchange.getRequest().getMethod() == HttpMethod.OPTIONS) {
-            return chain.filter(exchange);
+        // First thing, on every call including the open ones: nothing arriving from outside may
+        // claim to be the bank itself.
+        ServerWebExchange inbound = exchange.mutate()
+                .request(exchange.getRequest().mutate()
+                        .headers(headers -> {
+                            headers.remove("X-Internal-Service-Token");
+                            headers.remove("X-Internal-Notification-Token");
+                            headers.remove("X-Password-Reset-Notification-Token");
+                        })
+                        .build())
+                .build();
+
+        String path = inbound.getRequest().getPath().value();
+        if (isOpen(path) || isDeveloperEndpoint(exchange) || inbound.getRequest().getMethod() == HttpMethod.OPTIONS) {
+            return chain.filter(inbound);
         }
 
-        String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        String authHeader = inbound.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return reject(exchange, CODE_MISSING_TOKEN, "Missing bearer token");
+            return reject(inbound, CODE_MISSING_TOKEN, "Missing bearer token");
         }
 
         Claims claims;
@@ -100,10 +102,10 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             claims = Jwts.parser().verifyWith(key).build()
                     .parseSignedClaims(authHeader.substring(7)).getPayload();
         } catch (Exception e) {
-            return reject(exchange, CODE_INVALID_TOKEN, "Invalid or expired token");
+            return reject(inbound, CODE_INVALID_TOKEN, "Invalid or expired token");
         }
 
-        ServerHttpRequest mutated = exchange.getRequest().mutate()
+        ServerHttpRequest mutated = inbound.getRequest().mutate()
                 .headers(headers -> {
                     headers.remove("X-User-Name");
                     headers.remove("X-User-Id");
@@ -112,7 +114,11 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
                 })
                 .build();
 
-        return chain.filter(exchange.mutate().request(mutated).build());
+        return chain.filter(inbound.mutate().request(mutated).build());
+    }
+
+    private static boolean isDeveloperEndpoint(ServerWebExchange exchange) {
+        return Boolean.TRUE.equals(exchange.getAttribute(EdgeExposureFilter.DEVELOPER_ENDPOINT));
     }
 
     static boolean isOpen(String path) {

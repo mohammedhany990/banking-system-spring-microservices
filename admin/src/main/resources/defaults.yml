@@ -1,0 +1,24 @@
+# The admin service holds no database. It reads and writes through the services that own the
+# data, forwarding the administrator's token so each of them verifies the role itself.
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+    fetch-registry: true
+    register-with-eureka: true
+    enabled: true
+
+jwt:
+  secret: ${JWT_SECRET:}
+
+banking:
+  dev-mode: ${BANKING_DEV_MODE:false}
+
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 3000
+            read-timeout: 8000

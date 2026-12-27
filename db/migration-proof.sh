@@ -37,7 +37,14 @@ insert into transactions (id, account_id, transaction_date, amount, type, descri
     (900002, 900001, now(),  25.00, 'WITHDRAWAL','Seeded failed',    'FAILED',  'SEED-2', 'seed-key-2'),
     (900003, 900001, now(),  10.00, 'DEPOSIT',  'Seeded pending',   'PENDING', 'SEED-3', 'seed-key-3'),
     (900004, 900001, now(),   5.00, 'TRANSFER', 'Seeded reversed',  'REVERSED','SEED-4', 'seed-key-4');
-select setval(pg_get_serial_sequence('transactions', 'id'), 900004);
+
+-- A transfer writes two rows that share a reference number: the sender's first, the receiver's
+-- second. The V4 backfill has to work out which side each row is on from that alone.
+insert into transactions (id, account_id, transaction_date, amount, type, description, status,
+                          reference_number, related_account_id, idempotency_key) values
+    (900005, 900001, now(), 40.00, 'TRANSFER', 'Seeded transfer out', 'SUCCESS', 'SEED-5', 900002, 'seed-key-5'),
+    (900006, 900002, now(), 40.00, 'TRANSFER', 'Seeded transfer in',  'SUCCESS', 'SEED-5', 900001, null);
+select setval(pg_get_serial_sequence('transactions', 'id'), 900006);
 SQL
 
 psql_db transaction <<'SQL'
@@ -54,6 +61,15 @@ insert into loans (id, customer_id, bank_account_id, amount, term_in_months, int
     (900002, null, null, 102.88, null, null, null, current_date, current_date + 30,
      900001, false, null, null, null);
 select setval(pg_get_serial_sequence('loans', 'id'), 900002);
+SQL
+
+psql_db userdb <<'SQL'
+-- The administrator an old install already has: a username login and a local-domain email.
+-- The seeder must repair this row to the documented login rather than add a second administrator.
+insert into users (id, full_name, username, email, password, role, customer_id, active, totp_enabled) values
+    (900001, 'Old Administrator', 'admin', 'admin@banking.local',
+     '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5B0U0i5xqgB5eZbXe0mYqZ9nGm3Hy', 'ADMIN', null, true, false);
+select setval(pg_get_serial_sequence('users', 'id'), 900001);
 SQL
 
 echo "Pre-Flyway database seeded"

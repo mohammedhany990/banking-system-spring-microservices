@@ -1,6 +1,7 @@
 package com.bankingsystem.transaction.entity;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 
 import jakarta.persistence.Column;
@@ -42,6 +43,10 @@ public class StandingOrder {
     @Column(nullable = false)
     private Long toAccountId;
 
+    private String toAccountNumber;
+
+    private String toAccountName;
+
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal amount;
 
@@ -54,10 +59,20 @@ public class StandingOrder {
     @Column(nullable = false)
     private LocalDate nextExecutionDate;
 
+    private Integer scheduledDay;
+
     private LocalDate lastExecutedDate;
 
     @Column(nullable = false)
     private boolean active;
 
     private int failureCount;
+
+    private String lastFailureReason;
+
+    private Instant lastFailureAt;
+
+    private Instant claimedAt;
+
+    private String claimedBy;
 }

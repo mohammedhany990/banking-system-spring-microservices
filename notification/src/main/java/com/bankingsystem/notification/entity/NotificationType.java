@@ -8,5 +8,6 @@ public enum NotificationType
     CARD,
     ACCOUNT,
     SECURITY,
-    PASSWORD_RESET
+    PASSWORD_RESET,
+    TRANSFER_CODE
 }

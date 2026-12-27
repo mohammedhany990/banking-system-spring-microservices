@@ -5,14 +5,18 @@ import com.bankingsystem.customer.dto.CreateNotificationDto;
 import com.bankingsystem.customer.dto.CustomerDto;
 import com.bankingsystem.customer.entity.Customer;
 import com.bankingsystem.customer.exception.CustomerAlreadyExistsException;
+import com.bankingsystem.customer.exception.DetailsChangeRequiresReviewException;
 import com.bankingsystem.customer.exception.CustomerNotFoundException;
+import com.bankingsystem.customer.helper.CallerIdentity;
 import com.bankingsystem.customer.helper.CustomerMapper;
 import com.bankingsystem.customer.repository.CustomerRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -23,7 +27,12 @@ public class CustomerService {
     private final CustomerMapper customerMapper;
     private final NotificationClient notificationClient;
 
+    /**
+     * Registration creates the customer before that customer can sign in, so this one is the
+     * bank's own work. A customer cannot create customers.
+     */
     public CustomerDto createCustomer(CustomerDto customerDto) {
+        CallerIdentity.requireBankWork();
 
         if (customerRepository.existsByEmail(customerDto.getEmail())) {
             throw new CustomerAlreadyExistsException("Customer with this email already exists");
@@ -45,7 +54,7 @@ public class CustomerService {
                             .customerEmail(customer.getEmail())
                             .title("Welcome to Our Platform!\n\n")
                             .type("GENERAL")
-                            .message("Hello " + customer.getUsername()
+                            .message("Hello " + customer.getFirstName()
                                     + ", your account has been successfully created. Enjoy our services!")
                             .build()
             );
@@ -59,6 +68,8 @@ public class CustomerService {
     }
 
     public List<CustomerDto> getAllCustomers() {
+        CallerIdentity.requireBankWork();
+
         List<Customer> customers = customerRepository.findAll();
 
         return customers
@@ -68,6 +79,7 @@ public class CustomerService {
     }
 
     public CustomerDto getCustomerById(Long id) {
+        CallerIdentity.requireSelfOrBankWork(id);
 
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new CustomerNotFoundException("Customer not found with id: " + id));
@@ -75,34 +87,64 @@ public class CustomerService {
     }
 
     public void deleteCustomer(Long id) {
+        CallerIdentity.requireBankWork();
+
         if (!customerRepository.existsById(id)) {
             throw new CustomerNotFoundException("Customer not found with id: " + id);
         }
         customerRepository.deleteById(id);
     }
 
+    /**
+     * Changes the customer that is already there. Building a new one from the old one left the id
+     * behind, so the save inserted a second row and the unique email or username stopped it.
+     */
+    @Transactional
     public CustomerDto updateCustomer(Long id, CustomerDto customerDto) {
-        Customer existingCustomer = customerRepository.findById(id)
+        CallerIdentity.requireSelfOrBankWork(id);
+
+        Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new CustomerNotFoundException("Customer not found with id: " + id));
 
-        Customer updatedCustomer = existingCustomer
-                .builder()
-                .firstName(customerDto.getFirstName())
-                .lastName(customerDto.getLastName())
-                .username(customerDto.getUsername())
-                .email(customerDto.getEmail())
-                .phone(customerDto.getPhone())
-                .address(customerDto.getAddress())
-                .active(customerDto.isActive())
-                .build();
+        if (!CallerIdentity.isService() && !CallerIdentity.isAdmin()) {
+            boolean identityChanged = !Objects.equals(customer.getEmail(), customerDto.getEmail())
+                    || !Objects.equals(customer.getPhone(), customerDto.getPhone())
+                    || !Objects.equals(customer.getAddress(), customerDto.getAddress())
+                    || !Objects.equals(customer.getUsername(), customerDto.getUsername());
+            if (identityChanged) {
+                throw new DetailsChangeRequiresReviewException();
+            }
+        }
 
-        Customer savedCustomer = customerRepository.save(updatedCustomer);
+        if (!customer.getEmail().equals(customerDto.getEmail())
+                && customerRepository.existsByEmail(customerDto.getEmail())) {
+            throw new CustomerAlreadyExistsException("Customer with this email already exists");
+        }
+        if (!customer.getUsername().equals(customerDto.getUsername())
+                && customerRepository.existsByUsername(customerDto.getUsername())) {
+            throw new CustomerAlreadyExistsException("Customer with this username already exists");
+        }
+
+        customer.setFirstName(customerDto.getFirstName());
+        customer.setLastName(customerDto.getLastName());
+        customer.setUsername(customerDto.getUsername());
+        customer.setEmail(customerDto.getEmail());
+        customer.setPhone(customerDto.getPhone());
+        customer.setAddress(customerDto.getAddress());
+        // Whether the customer may use the bank is the bank's decision, not a field a customer
+        // sends back about themselves.
+        if (CallerIdentity.isService() || CallerIdentity.isAdmin()) {
+            customer.setActive(customerDto.isActive());
+        }
+
+        Customer savedCustomer = customerRepository.save(customer);
 
         return customerMapper.toDto(savedCustomer);
     }
 
-
     public CustomerDto getCustomerByUsername(String username) {
+        CallerIdentity.requireBankWork();
+
         Customer customer = customerRepository.findByUsername(username)
                 .orElseThrow(() -> new CustomerNotFoundException("Customer not found with username: " + username));
         return customerMapper.toDto(customer);

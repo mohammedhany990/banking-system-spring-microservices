@@ -22,6 +22,8 @@ export interface TransactionItem {
   amount: number;
   balanceAfterTransaction: number;
   transactionType: string;
+  /** IN for money that arrived, OUT for money that left: the sign of the row, whatever its type. */
+  direction: string | null;
   transactionStatus: string;
   transactionDate: string;
   referenceNumber: string;
@@ -31,12 +33,91 @@ export interface TransactionItem {
   message: string;
 }
 
+export interface StatementLine {
+  date: string;
+  reference: string;
+  type: string;
+  status: string;
+  direction: string;
+  description: string | null;
+  relatedAccountId: number | null;
+  amount: number;
+  signedAmount: number;
+  balance: number;
+}
+
+export interface AccountStatement {
+  accountId: number;
+  accountNumber: string;
+  from: string;
+  to: string;
+  openingBalance: number;
+  closingBalance: number;
+  currentBalance: number;
+  totalRows: number;
+  returnedRows: number;
+  truncated: boolean;
+  rowLimit: number;
+  rows: StatementLine[];
+}
+
 export interface Page<T> {
   content: T[];
   totalElements: number;
   totalPages: number;
   number: number;
   size: number;
+}
+
+export interface TransferLimits {
+  confirmTransfers: boolean;
+  dailyLimit: number | null;
+  monthlyLimit: number | null;
+  sentToday: number;
+  sentThisMonth: number;
+  dailyRemaining: number | null;
+  monthlyRemaining: number | null;
+}
+
+export interface UpcomingPayment {
+  dueOn: string;
+  amount: number;
+  kind: string;
+  description: string | null;
+  toAccountNumber: string | null;
+}
+
+export interface TransferConfirmation {
+  confirmationId: number;
+  expiresAt: string;
+}
+
+export interface TransferRow {
+  transactionId: number;
+  referenceNumber: string;
+  direction: string;
+  amount: number;
+  status: string;
+  transactionDate: string;
+  accountNumber: string | null;
+  counterpartyAccountNumber: string | null;
+  description: string | null;
+}
+
+export interface ScheduledTransfer {
+  id: number;
+  customerId: number;
+  fromAccountId: number;
+  toAccountId: number;
+  toAccountNumber: string;
+  amount: number;
+  description: string | null;
+  executeOn: string;
+  status: string;
+  failureReason: string | null;
+  referenceNumber: string | null;
+  createdAt: string;
+  executedAt: string | null;
 }
 
 export interface Beneficiary {
@@ -53,13 +134,18 @@ export interface StandingOrder {
   customerId: number;
   fromAccountId: number;
   toAccountId: number;
+  toAccountNumber: string;
+  toAccountName: string;
   amount: number;
   description: string;
   frequency: string;
   nextExecutionDate: string;
+  scheduledDay: number | null;
   lastExecutedDate: string | null;
   active: boolean;
   failureCount: number;
+  lastFailureReason: string | null;
+  lastFailureAt: string | null;
 }
 
 export interface Biller {
@@ -88,7 +174,24 @@ export interface BankCard {
   cardType: string;
   status: string;
   accountId: number;
-  spendingLimit: number | null;
+  perTransactionLimit: number | null;
+  periodLimit: number | null;
+  periodType: string;
+  internationalEnabled: boolean;
+  pinSet: boolean;
+}
+
+export interface CardAuthorisation {
+  id: number;
+  merchant: string;
+  amount: number;
+  currency: string;
+  exchangeRate: number;
+  amountInEgp: number;
+  outcome: string;
+  declineCode: string | null;
+  reference: string;
+  occurredAt: string;
 }
 
 export interface Loan {
@@ -145,6 +248,57 @@ export interface TotpSetup {
   otpAuthUrl: string;
 }
 
+
+export interface ChequeBookRequestItem {
+  id: number;
+  reference: string;
+  accountId: number;
+  accountNumber: string;
+  leaves: number;
+  status: string;
+  submittedAt: string;
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+
+export interface SupportTicketItem {
+  id: number;
+  reference: string;
+  subject: string;
+  description: string;
+  category: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TicketReplyItem {
+  id: number;
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface TicketDetail {
+  ticket: SupportTicketItem;
+  replies: TicketReplyItem[];
+}
+
+export interface DetailsChangeItem {
+  id: number;
+  reference: string;
+  status: string;
+  currentEmail: string | null;
+  currentPhone: string | null;
+  currentAddress: string | null;
+  requestedEmail: string | null;
+  requestedPhone: string | null;
+  requestedAddress: string | null;
+  submittedAt: string;
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BankingService {
   private api = inject(ApiService);
@@ -177,15 +331,22 @@ export class BankingService {
       { accountId, amount, description }, key);
   }
 
-  transfer(fromAccountId: number, toAccountId: number, amount: number, description: string, key: string): Observable<TransactionItem> {
+  transfer(fromAccountId: number, toAccountId: number, amount: number, description: string, key: string,
+           confirmation?: { id: number; code: string }): Observable<TransactionItem> {
     return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/transfer',
-      { fromAccountId, toAccountId, amount, description }, key);
+      { fromAccountId, toAccountId, amount, description }, key, this.codeHeaders(confirmation));
   }
 
   transferToAccount(fromAccountId: number, toAccountNumber: string, amount: number, description: string,
-      key: string): Observable<TransactionItem> {
+      key: string, confirmation?: { id: number; code: string }): Observable<TransactionItem> {
     return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/transfer-to-account',
-      { fromAccountId, toAccountNumber, amount, description }, key);
+      { fromAccountId, toAccountNumber, amount, description }, key, this.codeHeaders(confirmation));
+  }
+
+  private codeHeaders(confirmation?: { id: number; code: string }): Record<string, string> | undefined {
+    return confirmation
+      ? { 'X-Confirmation-Id': String(confirmation.id), 'X-Transfer-Code': confirmation.code }
+      : undefined;
   }
 
   history(accountId: number, from: string | null, to: string | null, page: number, size: number,
@@ -200,6 +361,15 @@ export class BankingService {
     return this.api.get<Page<TransactionItem>>(`/transaction-service/api/v1/transactions/account/${accountId}`, params);
   }
 
+  accountStatement(accountId: number, from: string | null, to: string | null,
+      limit = 500): Observable<AccountStatement> {
+    const params: Record<string, string | number> = { limit };
+    if (from) { params['from'] = from; }
+    if (to) { params['to'] = to; }
+    return this.api.get<AccountStatement>(
+      `/transaction-service/api/v1/transactions/account/${accountId}/statement-detail`, params);
+  }
+
   statementCsv(accountId: number, from: string | null, to: string | null): Observable<string> {
     const params: Record<string, string> = {};
     if (from) { params['from'] = from; }
@@ -209,6 +379,45 @@ export class BankingService {
 
   listBeneficiaries(): Observable<Beneficiary[]> {
     return this.api.get<Beneficiary[]>('/transaction-service/api/v1/beneficiaries');
+  }
+
+  upcomingPayments(): Observable<UpcomingPayment[]> {
+    return this.api.get<UpcomingPayment[]>('/transaction-service/api/v1/transactions/upcoming-payments');
+  }
+
+  transfers(page = 0, size = 10): Observable<Page<TransferRow>> {
+    return this.api.get<Page<TransferRow>>('/transaction-service/api/v1/transactions/transfers', { page, size });
+  }
+
+  scheduledTransfers(): Observable<ScheduledTransfer[]> {
+    return this.api.get<ScheduledTransfer[]>('/transaction-service/api/v1/scheduled-transfers');
+  }
+
+  scheduleTransfer(fromAccountId: number, toAccountNumber: string, amount: number,
+                   description: string, executeOn: string): Observable<ScheduledTransfer> {
+    return this.api.post<ScheduledTransfer>('/transaction-service/api/v1/scheduled-transfers',
+      { fromAccountId, toAccountNumber, amount, description, executeOn });
+  }
+
+  cancelScheduledTransfer(id: number): Observable<void> {
+    return this.api.delete<void>(`/transaction-service/api/v1/scheduled-transfers/${id}`);
+  }
+
+  transferLimits(): Observable<TransferLimits> {
+    return this.api.get<TransferLimits>('/transaction-service/api/v1/transfer-limits');
+  }
+
+  setTransferLimits(dailyLimit: number | null, monthlyLimit: number | null,
+                    confirmTransfers: boolean): Observable<TransferLimits> {
+    return this.api.put<TransferLimits>('/transaction-service/api/v1/transfer-limits',
+      { dailyLimit, monthlyLimit, confirmTransfers });
+  }
+
+  requestTransferConfirmation(fromAccountId: number, toAccountNumber: string, amount: number,
+                              description: string): Observable<TransferConfirmation> {
+    return this.api.post<TransferConfirmation>(
+      '/transaction-service/api/v1/transactions/transfer-confirmations',
+      { fromAccountId, toAccountNumber, amount, description });
   }
 
   addBeneficiary(accountNumber: string, nickname: string): Observable<Beneficiary> {
@@ -223,10 +432,10 @@ export class BankingService {
     return this.api.get<StandingOrder[]>('/transaction-service/api/v1/standing-orders');
   }
 
-  createStandingOrder(fromAccountId: number, toAccountId: number, amount: number, description: string,
-      frequency: string, firstExecutionDate: string): Observable<StandingOrder> {
+  createStandingOrder(fromAccountId: number, toAccountId: number | null, toAccountNumber: string,
+      amount: number, description: string, frequency: string, firstExecutionDate: string): Observable<StandingOrder> {
     return this.api.post<StandingOrder>('/transaction-service/api/v1/standing-orders',
-      { fromAccountId, toAccountId, amount, description, frequency, firstExecutionDate });
+      { fromAccountId, toAccountId, toAccountNumber, amount, description, frequency, firstExecutionDate });
   }
 
   cancelStandingOrder(id: number): Observable<void> {
@@ -266,8 +475,35 @@ export class BankingService {
     return this.api.put<void>(`/card-service/api/v1/cards/${id}/block`, {});
   }
 
-  setCardLimit(id: number, spendingLimit: number): Observable<BankCard> {
-    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/limit`, { spendingLimit });
+  setCardInternational(id: number, enabled: boolean): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/international`, { enabled });
+  }
+
+  setCardLimits(id: number, perTransactionLimit: number | null, periodLimit: number | null,
+      periodType: string): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/limits`,
+      { perTransactionLimit, periodLimit, periodType });
+  }
+
+  changeCardPin(id: number, currentPin: string | null, newPin: string): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/pin`, { currentPin, newPin });
+  }
+
+  replaceCard(id: number): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/replace`, {});
+  }
+
+  cancelCard(id: number): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/cancel`, {});
+  }
+
+  authoriseCardPayment(id: number, amount: number, currency: string, merchant: string): Observable<CardAuthorisation> {
+    return this.api.post<CardAuthorisation>(`/card-service/api/v1/cards/${id}/authorisations`,
+      { amount, currency, merchant });
+  }
+
+  cardAuthorisations(id: number): Observable<CardAuthorisation[]> {
+    return this.api.get<CardAuthorisation[]>(`/card-service/api/v1/cards/${id}/authorisations`);
   }
 
   getMyLoans(customerId: number): Observable<Loan[]> {
@@ -300,12 +536,21 @@ export class BankingService {
     return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/reject`, {});
   }
 
-  getNotifications(customerId: number): Observable<AppNotification[]> {
-    return this.api.get<AppNotification[]>(`/notification-service/api/v1/notifications/customer/${customerId}`);
+  notifications(): Observable<AppNotification[]> {
+    return this.api.get<AppNotification[]>('/notification-service/api/v1/notifications/inbox');
+  }
+
+  unreadNotificationCount(): Observable<number> {
+    return this.api.get<number>('/notification-service/api/v1/notifications/inbox/unread-count');
+  }
+
+  markAllNotificationsRead(): Observable<number> {
+    return this.api.put<number>('/notification-service/api/v1/notifications/inbox/read-all', {});
   }
 
   markNotificationRead(id: string): Observable<AppNotification> {
-    return this.api.put<AppNotification>(`/notification-service/api/v1/notifications/${id}/read`, {});
+    return this.api.put<AppNotification>(
+      `/notification-service/api/v1/notifications/${id}/read?isRead=true`, {});
   }
 
   myAuditEvents(): Observable<AuditEvent[]> {
@@ -326,6 +571,50 @@ export class BankingService {
 
   totpDisable(code: string): Observable<void> {
     return this.api.post<void>('/user-service/api/v1/auth/totp/disable', { code });
+  }
+
+
+  listChequeBookRequests(): Observable<ChequeBookRequestItem[]> {
+    return this.api.get<ChequeBookRequestItem[]>('/customer-service/api/v1/cheque-book-requests');
+  }
+
+  requestChequeBook(accountId: number, leaves: number): Observable<ChequeBookRequestItem> {
+    return this.api.post<ChequeBookRequestItem>('/customer-service/api/v1/cheque-book-requests',
+      { accountId, leaves });
+  }
+
+  cancelChequeBookRequest(id: number): Observable<ChequeBookRequestItem> {
+    return this.api.put<ChequeBookRequestItem>(`/customer-service/api/v1/cheque-book-requests/${id}/cancel`, {});
+  }
+
+  listTickets(): Observable<SupportTicketItem[]> {
+    return this.api.get<SupportTicketItem[]>('/customer-service/api/v1/tickets');
+  }
+
+  openTicket(subject: string, description: string, category: string): Observable<SupportTicketItem> {
+    return this.api.post<SupportTicketItem>('/customer-service/api/v1/tickets',
+      { subject, description, category });
+  }
+
+  ticketDetail(id: number): Observable<TicketDetail> {
+    return this.api.get<TicketDetail>(`/customer-service/api/v1/tickets/${id}`);
+  }
+
+  replyToTicket(id: number, body: string): Observable<TicketDetail> {
+    return this.api.post<TicketDetail>(`/customer-service/api/v1/tickets/${id}/replies`, { body });
+  }
+
+  listDetailsChanges(): Observable<DetailsChangeItem[]> {
+    return this.api.get<DetailsChangeItem[]>('/customer-service/api/v1/details-changes');
+  }
+
+  requestDetailsChange(email: string, phone: string, address: string): Observable<DetailsChangeItem> {
+    return this.api.post<DetailsChangeItem>('/customer-service/api/v1/details-changes',
+      { email: email || null, phone: phone || null, address: address || null });
+  }
+
+  withdrawDetailsChange(id: number): Observable<DetailsChangeItem> {
+    return this.api.put<DetailsChangeItem>(`/customer-service/api/v1/details-changes/${id}/withdraw`, {});
   }
 
   changePassword(currentPassword: string, newPassword: string): Observable<void> {

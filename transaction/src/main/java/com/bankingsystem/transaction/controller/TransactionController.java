@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.bankingsystem.transaction.dto.AccountStatementResponse;
 import com.bankingsystem.transaction.dto.DepositRequest;
 import com.bankingsystem.transaction.dto.TransactionDateRangeRequest;
 import com.bankingsystem.transaction.dto.TransactionResponse;
@@ -26,6 +27,13 @@ import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.dto.WithdrawRequest;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.contract.PageResponse;
+import com.bankingsystem.transaction.dto.TransferConfirmationRequest;
+import com.bankingsystem.transaction.dto.TransferConfirmationResponse;
+import com.bankingsystem.transaction.dto.TransferHistoryRow;
+import com.bankingsystem.transaction.dto.UpcomingPayment;
+import com.bankingsystem.transaction.service.TransferConfirmationService;
+import com.bankingsystem.transaction.service.TransferHistoryService;
+import com.bankingsystem.transaction.service.UpcomingPaymentService;
 import com.bankingsystem.transaction.service.TransactionService;
 
 import jakarta.validation.Valid;
@@ -37,6 +45,9 @@ import lombok.RequiredArgsConstructor;
 public class TransactionController {
 
     private final TransactionService transactionService;
+    private final TransferHistoryService transferHistoryService;
+    private final TransferConfirmationService transferConfirmationService;
+    private final UpcomingPaymentService upcomingPaymentService;
 
     @PostMapping("/deposit")
     public ResponseEntity<ApiResponse<TransactionResponse>> deposit(
@@ -60,25 +71,60 @@ public class TransactionController {
                 .build());
     }
 
+    @PostMapping("/transfer-confirmations")
+    public ResponseEntity<ApiResponse<TransferConfirmationResponse>> requestTransferConfirmation(
+            @Valid @RequestBody TransferConfirmationRequest request) {
+        return ResponseEntity.ok(ApiResponse.<TransferConfirmationResponse>builder()
+                .success(true)
+                .message("A code was emailed to you")
+                .data(transferConfirmationService.request(request.getFromAccountId(), request.getToAccountNumber(),
+                        request.getAmount(), request.getDescription()))
+                .build());
+    }
+
     @PostMapping("/transfer")
     public ResponseEntity<ApiResponse<TransactionResponse>> transfer(
             @Valid @RequestBody TransferRequest transferRequest,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestHeader(value = "X-Confirmation-Id", required = false) String confirmationId,
+            @RequestHeader(value = "X-Transfer-Code", required = false) String transferCode) {
         return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
                 .success(true)
                 .message("Transfer successful")
-                .data(transactionService.transfer(transferRequest, idempotencyKey))
+                .data(transactionService.transfer(transferRequest, idempotencyKey, confirmationId, transferCode))
                 .build());
     }
 
     @PostMapping("/transfer-to-account")
     public ResponseEntity<ApiResponse<TransactionResponse>> transferToAccount(
             @Valid @RequestBody TransferToAccountRequest request,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestHeader(value = "X-Confirmation-Id", required = false) String confirmationId,
+            @RequestHeader(value = "X-Transfer-Code", required = false) String transferCode) {
         return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
                 .success(true)
                 .message("Transfer successful")
-                .data(transactionService.transferToAccount(request, idempotencyKey))
+                .data(transactionService.transferToAccount(request, idempotencyKey, confirmationId, transferCode))
+                .build());
+    }
+
+    @GetMapping("/upcoming-payments")
+    public ResponseEntity<ApiResponse<List<UpcomingPayment>>> upcomingPayments() {
+        return ResponseEntity.ok(ApiResponse.<List<UpcomingPayment>>builder()
+                .success(true)
+                .message("Upcoming payments fetched")
+                .data(upcomingPaymentService.next())
+                .build());
+    }
+
+    @GetMapping("/transfers")
+    public ResponseEntity<ApiResponse<PageResponse<TransferHistoryRow>>> transferHistory(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.<PageResponse<TransferHistoryRow>>builder()
+                .success(true)
+                .message("Transfers fetched successfully")
+                .data(transferHistoryService.page(page, size))
                 .build());
     }
 
@@ -101,6 +147,19 @@ public class TransactionController {
                 .build());
     }
 
+    @GetMapping("/account/{accountId}/statement-detail")
+    public ResponseEntity<ApiResponse<AccountStatementResponse>> getAccountStatementDetail(
+            @PathVariable Long accountId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+            @RequestParam(defaultValue = "500") int limit) {
+        return ResponseEntity.ok(ApiResponse.<AccountStatementResponse>builder()
+                .success(true)
+                .message("Statement fetched successfully")
+                .data(transactionService.getAccountStatement(accountId, from, to, limit))
+                .build());
+    }
+
     @GetMapping("/account/{accountId}/statement")
     public ResponseEntity<String> getAccountStatement(
             @PathVariable Long accountId,
@@ -110,7 +169,7 @@ public class TransactionController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=statement-" + accountId + ".csv")
-                .contentType(MediaType.parseMediaType("text/csv"))
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
                 .body(csv);
     }
 

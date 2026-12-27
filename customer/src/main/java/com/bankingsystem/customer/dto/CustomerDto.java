@@ -1,6 +1,6 @@
 package com.bankingsystem.customer.dto;
 
-import java.math.BigDecimal;
+import com.bankingsystem.customer.entity.CustomerStatus;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CustomerDto {
-   private Long id;
+    private Long id;
     private String firstName;
     private String lastName;
     private String username;
@@ -20,4 +20,6 @@ public class CustomerDto {
     private String phone;
     private String address;
     private boolean active;
+    private CustomerStatus status;
+    private String statusReason;
 }

@@ -693,6 +693,9 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 .statement-account { text-align: end; font-size: .92rem; line-height: 1.6; }
 .statement-period { display: flex; gap: 10px; align-items: center; margin: 18px 0 8px; font-size: .9rem; color: #4a4d6b; }
 .statement-period .spacer, .print-bar .spacer { flex: 1; }
+.statement-summary { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0 0 6px; font-size: .92rem; color: #16183a; }
+.statement-summary .num { font-variant-numeric: tabular-nums; }
+.statement-notice { margin: 6px 0 0; padding: 8px 12px; border-radius: 8px; background: #fff5e6; color: #8a5a00; font-size: .85rem; }
 .statement-table { margin-top: 10px; }
 .statement-foot { margin-top: 26px; border-top: 1px solid #e6e8f4; padding-top: 12px; font-size: .8rem; color: #6b6f8d; }
 .print-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
@@ -706,3 +709,9 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
   body { background: #fff; }
   .table th, .table td { border-color: #cfd3e6; }
 }
+
+/* --- Stage 3: scheduled transfers (agent one) --- */
+/* A checkbox keeps its own size: every form input is full width by default. */
+label.check-row { display: flex; align-items: center; gap: 8px; }
+label.check-row input[type='checkbox'] { width: auto; margin: 0; }
+/* --- end Stage 3: scheduled transfers --- */

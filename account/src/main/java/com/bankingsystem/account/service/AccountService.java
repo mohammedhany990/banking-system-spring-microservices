@@ -42,6 +42,8 @@ public class AccountService {
 
     private static final String NOTIFICATION_ACCOUNT_CREATED =
             "Hello {0}, your account has been successfully created. Enjoy our services!\n\nYour Bank Account Number: {1}\nYour Balance: {2}";
+    private static final String NOTIFICATION_ACCOUNT_UNDER_REVIEW =
+            "Hello {0}, we received your request for a {1} account. A member of our team is reviewing it and you will be told as soon as there is a decision.";
     private static final String NOTIFICATION_ACCOUNT_UPDATED =
             "Hello {0}, your bank account with number {1} has been updated successfully.";
     private static final String NOTIFICATION_ACCOUNT_CLOSED =
@@ -57,6 +59,20 @@ public class AccountService {
 
     @Transactional
     public AccountDto createAccount(CreateAccountRequest dto) {
+        return open(dto, requiresReview ? AccountOpeningStatus.PENDING_REVIEW : AccountOpeningStatus.OPEN);
+    }
+
+    /**
+     * A customer asking for another account. It always goes to a person: the bank decides, and
+     * until it does the account exists but cannot be used, because a decision that can be made
+     * after the money moved is not a decision.
+     */
+    @Transactional
+    public AccountDto requestOpening(CreateAccountRequest dto) {
+        return open(dto, AccountOpeningStatus.PENDING_REVIEW);
+    }
+
+    private AccountDto open(CreateAccountRequest dto, AccountOpeningStatus status) {
         if (dto.getBalance().compareTo(BigDecimal.ZERO) < 0) {
             throw new InvalidAccountOperationException("Initial balance cannot be negative");
         }
@@ -74,10 +90,8 @@ public class AccountService {
         CustomerDto customer = getCustomerOrThrow(dto.getCustomerId());
 
         Account bankAccount = bankAccountMapper.toEntity(dto);
-        bankAccount.setActive(true);
-        bankAccount.setOpeningStatus(requiresReview
-                ? AccountOpeningStatus.PENDING_REVIEW
-                : AccountOpeningStatus.OPEN);
+        bankAccount.setOpeningStatus(status);
+        bankAccount.setActive(status == AccountOpeningStatus.OPEN);
         String accountNumber = accountNumberGenerator.accountNumberFor(
                 dto.getAccountType(), bankAccountRepository.nextAccountNumberSequence());
         bankAccount.setAccountNumber(accountNumber);
@@ -85,11 +99,18 @@ public class AccountService {
 
         Account savedAccount = bankAccountRepository.saveAndFlush(bankAccount);
 
-        notify(customer, "Welcome to Our Platform!", MessageFormat.format(
-                NOTIFICATION_ACCOUNT_CREATED,
-                customer.getUsername(),
-                savedAccount.getAccountNumber(),
-                savedAccount.getBalance()));
+        if (status == AccountOpeningStatus.OPEN) {
+            notify(customer, "Welcome to Our Platform!", MessageFormat.format(
+                    NOTIFICATION_ACCOUNT_CREATED,
+                    customer.getUsername(),
+                    savedAccount.getAccountNumber(),
+                    savedAccount.getBalance()));
+        } else {
+            notify(customer, "Account request received", MessageFormat.format(
+                    NOTIFICATION_ACCOUNT_UNDER_REVIEW,
+                    customer.getUsername(),
+                    savedAccount.getAccountType()));
+        }
 
         return bankAccountMapper.toDto(savedAccount);
     }
@@ -196,15 +217,13 @@ public class AccountService {
         validateAmount(amount);
         Account account = findOrThrow(id);
         CallerIdentity.requireOwnership(account.getCustomerId());
-        if (!account.isActive()) {
-            throw new InvalidAccountOperationException("Account is not active");
-        }
+        requireOpenForMoney(account);
         if (account.getBalance().compareTo(amount) < 0) {
             throw new InsufficientBalanceException("Insufficient balance");
         }
         int updated = bankAccountRepository.debit(id, amount);
         if (updated == 0) {
-            throw new InsufficientBalanceException("Insufficient balance");
+            throw whyMoneyCannotMove(findOrThrow(id));
         }
         return bankAccountMapper.toDto(findOrThrow(id));
     }
@@ -213,14 +232,38 @@ public class AccountService {
     public AccountDto credit(Long id, BigDecimal amount) {
         validateAmount(amount);
         Account account = findOrThrow(id);
+        requireOpenForMoney(account);
+        int updated = bankAccountRepository.credit(id, amount);
+        if (updated == 0) {
+            throw whyMoneyCannotMove(findOrThrow(id));
+        }
+        return bankAccountMapper.toDto(findOrThrow(id));
+    }
+
+    /**
+     * An account that is still being opened takes no money and pays none out. Leaving the state
+     * there while the account works would be a label, not a decision.
+     */
+    private void requireOpenForMoney(Account account) {
+        if (account.getOpeningStatus() != AccountOpeningStatus.OPEN) {
+            throw new InvalidAccountOperationException(
+                    "This account is still being opened, so it cannot move money yet");
+        }
         if (!account.isActive()) {
             throw new InvalidAccountOperationException("Account is not active");
         }
-        int updated = bankAccountRepository.credit(id, amount);
-        if (updated == 0) {
-            throw new InvalidAccountOperationException("Account is not active");
+    }
+
+    /** Why the update changed no row: the balance was enough, so something else refused. */
+    private RuntimeException whyMoneyCannotMove(Account current) {
+        if (current.getOpeningStatus() != AccountOpeningStatus.OPEN) {
+            return new InvalidAccountOperationException(
+                    "This account is still being opened, so it cannot move money yet");
         }
-        return bankAccountMapper.toDto(findOrThrow(id));
+        if (!current.isActive()) {
+            return new InvalidAccountOperationException("Account is not active");
+        }
+        return new InsufficientBalanceException("Insufficient balance");
     }
 
     @Transactional

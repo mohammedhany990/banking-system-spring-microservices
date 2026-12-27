@@ -1,6 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { AuthService } from '../../core/auth.service';
 import { BankingService, AppNotification } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
@@ -12,6 +11,16 @@ import { LocalDatePipe } from '../../core/local-format.pipe';
   imports: [CommonModule, TranslatePipe, LocalDatePipe],
   template: `
   <h1>{{ 'notifications.title' | t }}</h1>
+  <div class="error" *ngIf="loadFailed">
+    {{ 'notifications.loadFailed' | t }}
+    <button class="link" (click)="load()">{{ 'common.retry' | t }}</button>
+  </div>
+  <div class="panel" *ngIf="notifications.length > 0">
+    <div class="row-between">
+      <span class="muted">{{ unread }} {{ 'notifications.unread' | t }}</span>
+      <button class="link" *ngIf="unread > 0" (click)="markAllRead()">{{ 'notifications.markAllRead' | t }}</button>
+    </div>
+  </div>
   <div class="panel notif" *ngFor="let n of notifications" [class.unread]="!n.read">
     <div class="row-between">
       <div>
@@ -22,29 +31,62 @@ import { LocalDatePipe } from '../../core/local-format.pipe';
       <button class="link" *ngIf="!n.read" (click)="markRead(n.id)">{{ 'notifications.markRead' | t }}</button>
     </div>
   </div>
-  <p class="muted" *ngIf="notifications.length === 0">{{ 'notifications.empty' | t }}</p>`
+  <p class="error" *ngIf="markAllFailed">
+    {{ 'notifications.markAllFailed' | t }}
+    <button class="link" (click)="markAllRead()">{{ 'common.retry' | t }}</button>
+  </p>
+  <p class="error" *ngIf="markReadFailed">{{ 'notifications.markReadFailed' | t }}</p>
+  <p class="muted" *ngIf="notifications.length === 0 && !loadFailed">{{ 'notifications.empty' | t }}</p>`
 })
 export class NotificationsComponent implements OnInit {
-  private auth = inject(AuthService);
   private banking = inject(BankingService);
   private translate = inject(TranslateService);
 
   notifications: AppNotification[] = [];
+  unread = 0;
+  markReadFailed = false;
+  markAllFailed = false;
+  loadFailed = false;
 
   ngOnInit() {
     this.load();
   }
 
+  /**
+   * A failed read is not an empty inbox: the page says the request failed and offers to try
+   * again, rather than telling the customer they are all caught up when nothing was read.
+   */
   load() {
-    const cid = this.auth.customerId;
-    if (cid) {
-      this.banking.getNotifications(cid).subscribe(n =>
-        this.notifications = n.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
-    }
+    this.loadFailed = false;
+    this.banking.notifications().subscribe({
+      next: n => {
+        this.notifications = n;
+        this.unread = n.filter(item => !item.read).length;
+      },
+      error: () => {
+        this.notifications = [];
+        this.unread = 0;
+        this.loadFailed = true;
+      }
+    });
+  }
+
+  markAllRead() {
+    this.markAllFailed = false;
+    this.banking.markAllNotificationsRead().subscribe({
+      next: () => this.load(),
+      error: () => this.markAllFailed = true
+    });
   }
 
   markRead(id: string) {
-    this.banking.markNotificationRead(id).subscribe(() => this.load());
+    this.banking.markNotificationRead(id).subscribe({
+      next: () => {
+        this.markReadFailed = false;
+        this.load();
+      },
+      error: () => this.markReadFailed = true
+    });
   }
 
   /**

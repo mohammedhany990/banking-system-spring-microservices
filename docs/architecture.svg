@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="748" viewBox="0 0 1180 748" role="img" aria-label="Hany Bank service map">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/></marker>
+</defs>
+<rect width="1180" height="748" fill="#ffffff"/>
+<rect x="24" y="24" width="196" height="106" rx="12" ry="12" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6"/>
+<text x="40" y="50" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Browser</text>
+<text x="40" y="70" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">Angular 18 in nginx</text>
+<text x="40" y="84" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">port 4200</text>
+<text x="40" y="98" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">English + Arabic (RTL)</text>
+<text x="40" y="112" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">light and dark themes</text>
+<path d="M 220 77 L 250 77" fill="none" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="235" y="66" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9" font-weight="500" fill="#475569" text-anchor="middle" letter-spacing="0">HTTPS</text>
+<rect x="250" y="24" width="306" height="106" rx="12" ry="12" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.6"/>
+<text x="266" y="50" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">API Gateway :8888</text>
+<text x="266" y="70" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">Spring Cloud Gateway</text>
+<text x="266" y="84" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">verifies the JWT on every request</text>
+<text x="266" y="98" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">strips any X-User-Id, X-Customer-Id,</text>
+<text x="266" y="112" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">X-User-Role or X-User-Name the client sent</text>
+<path d="M 403 130 L 403 168" fill="none" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="412" y="156" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">routes /&lt;service-id&gt;/** by name from the registry</text>
+<rect x="24" y="168" width="1132" height="372" rx="16" ry="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" stroke-dasharray="6 5"/>
+<text x="42" y="194" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Domain services  ·  Java 21 and Spring Boot, each with its own database</text>
+<rect x="42" y="212" width="348" height="106" rx="10" ry="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.3"/>
+<text x="56" y="236" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">user-service</text>
+<text x="376" y="236" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8087</text>
+<text x="56" y="258" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">registration, login, JWT issuing</text>
+<text x="56" y="273" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">refresh tokens with reuse detection</text>
+<text x="56" y="288" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">TOTP 2FA, password reset, audit trail</text>
+<rect x="408" y="212" width="348" height="106" rx="10" ry="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.3"/>
+<text x="422" y="236" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">customer-service</text>
+<text x="742" y="236" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8081</text>
+<text x="422" y="258" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">customer profile</text>
+<text x="422" y="273" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">created when a user registers</text>
+<rect x="774" y="212" width="348" height="106" rx="10" ry="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.3"/>
+<text x="788" y="236" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">account-service</text>
+<text x="1108" y="236" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8082</text>
+<text x="788" y="258" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">savings and current accounts</text>
+<text x="788" y="273" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">17-digit number + Egyptian IBAN</text>
+<text x="788" y="288" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">atomic debit/credit, no balance write</text>
+<rect x="42" y="328" width="348" height="106" rx="10" ry="10" fill="#fefce8" stroke="#ca8a04" stroke-width="1.3"/>
+<text x="56" y="352" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">transaction-service</text>
+<text x="376" y="352" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8083</text>
+<text x="56" y="374" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">deposits, withdrawals, transfers</text>
+<text x="56" y="389" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">paged history, CSV, statements</text>
+<text x="56" y="404" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">beneficiaries, standing orders, bills</text>
+<rect x="408" y="328" width="348" height="106" rx="10" ry="10" fill="#fdf4ff" stroke="#a855f7" stroke-width="1.3"/>
+<text x="422" y="352" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">card-service</text>
+<text x="742" y="352" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8085</text>
+<text x="422" y="374" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">issue, freeze, block, limit</text>
+<text x="422" y="389" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">masked numbers, no CVV stored</text>
+<text x="422" y="404" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">reserved demo prefix 09</text>
+<rect x="774" y="328" width="348" height="106" rx="10" ry="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.3"/>
+<text x="788" y="352" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">loan-service</text>
+<text x="1108" y="352" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8084</text>
+<text x="788" y="374" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">applications, approve or reject</text>
+<text x="788" y="389" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">annuity calculator</text>
+<text x="788" y="404" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">repayment schedule</text>
+<rect x="42" y="444" width="348" height="106" rx="10" ry="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.3"/>
+<text x="56" y="468" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">notification-service</text>
+<text x="376" y="468" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8086</text>
+<text x="56" y="490" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">in-app inbox</text>
+<text x="56" y="505" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">email over SMTP</text>
+<text x="56" y="520" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">queue consumer, 3 tries then DLQ</text>
+<rect x="408" y="444" width="714" height="106" rx="10" ry="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="422" y="468" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Cross-cutting, in every service</text>
+<text x="422" y="490" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">The token is verified inside the service that answers; the caller is taken from the token claims,</text>
+<text x="422" y="505" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">never from a request header. Ownership checks compare that caller with the row it is asked for.</text>
+<text x="24" y="589" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Infrastructure in the compose stack</text>
+<rect x="24.0" y="596" width="178.66666666666666" height="104" rx="10" ry="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="214.66666666666666" y="596" width="178.66666666666666" height="104" rx="10" ry="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="405.3333333333333" y="596" width="178.66666666666666" height="104" rx="10" ry="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="596.0" y="596" width="178.66666666666666" height="104" rx="10" ry="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="786.6666666666666" y="596" width="178.66666666666666" height="104" rx="10" ry="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="977.3333333333333" y="596" width="178.66666666666666" height="104" rx="10" ry="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="36.0" y="620" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">PostgreSQL 16</text>
+<text x="36.0" y="640" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">one database per service</text>
+<text x="36.0" y="653" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">userdb, customer, bankaccount,</text>
+<text x="36.0" y="666" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">transaction, card, loan, notification</text>
+<text x="226.66666666666666" y="620" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Redis 7</text>
+<text x="226.66666666666666" y="640" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">single-use password-reset</text>
+<text x="226.66666666666666" y="653" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">codes, attempt-limited</text>
+<text x="417.3333333333333" y="620" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">RabbitMQ</text>
+<text x="417.3333333333333" y="640" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">notification queue</text>
+<text x="417.3333333333333" y="653" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">3 retries, then a dead-letter queue</text>
+<text x="608.0" y="620" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Eureka :8761</text>
+<text x="608.0" y="640" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">service registry</text>
+<text x="608.0" y="653" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">every service registers</text>
+<text x="798.6666666666666" y="620" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Config server :8889</text>
+<text x="798.6666666666666" y="640" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">serves config-repo/</text>
+<text x="798.6666666666666" y="653" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">to every service</text>
+<text x="989.3333333333333" y="620" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Mailhog</text>
+<text x="989.3333333333333" y="640" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">local SMTP catcher</text>
+<text x="989.3333333333333" y="653" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">for development only</text>
+<path d="M 300 540 L 300 596" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+<path d="M 700 540 L 700 596" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+<path d="M 1100 540 L 1100 596" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+</svg>

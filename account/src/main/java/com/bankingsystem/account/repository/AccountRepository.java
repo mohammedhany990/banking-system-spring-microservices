@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import com.bankingsystem.account.entity.AccountOpeningStatus;
 import com.bankingsystem.account.entity.AccountType;
 import com.bankingsystem.account.entity.Account;
 
@@ -33,11 +34,15 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     List<Account> findByAccountType(AccountType accountType);
 
+    List<Account> findByOpeningStatusOrderByIdAsc(AccountOpeningStatus openingStatus);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Account a set a.balance = a.balance + :amount where a.id = :id and a.active = true")
+    @Query("update Account a set a.balance = a.balance + :amount where a.id = :id and a.active = true"
+            + " and a.openingStatus = com.bankingsystem.account.entity.AccountOpeningStatus.OPEN")
     int credit(@Param("id") Long id, @Param("amount") BigDecimal amount);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Account a set a.balance = a.balance - :amount where a.id = :id and a.balance >= :amount and a.active = true")
+    @Query("update Account a set a.balance = a.balance - :amount where a.id = :id and a.balance >= :amount"
+            + " and a.active = true and a.openingStatus = com.bankingsystem.account.entity.AccountOpeningStatus.OPEN")
     int debit(@Param("id") Long id, @Param("amount") BigDecimal amount);
 }

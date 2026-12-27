@@ -1,6 +1,8 @@
 package com.bankingsystem.notification.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -11,6 +13,8 @@ import com.bankingsystem.notification.dto.NotificationDto;
 import com.bankingsystem.notification.entity.Notification;
 import com.bankingsystem.notification.entity.NotificationType;
 import com.bankingsystem.notification.exception.InvalidNotificationException;
+import com.bankingsystem.notification.exception.NotificationTypeInvalidException;
+import com.bankingsystem.notification.helper.CallerIdentity;
 import com.bankingsystem.notification.helper.NotificationMapper;
 import com.bankingsystem.notification.repository.NotificationRepository;
 
@@ -33,16 +37,8 @@ public class NotificationService {
             throw new InvalidNotificationException("Notification data could not be mapped from DTO.");
         }
 
-         NotificationType notificationType;
-        try {
-            notificationType = NotificationType.valueOf(dto.getType().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            log.warn("Invalid notification type: {}", dto.getType());
-            throw new RuntimeException("Invalid notification type: " + dto.getType(), e);
-        }
-        notification.setType(notificationType);
+        notification.setType(parseType(dto.getType()));
 
-       
         validateNotification(notification);
 
         notification.setRead(false);
@@ -54,6 +50,18 @@ public class NotificationService {
         notificationPublisher.sendNotification(notificationDto);
 
         return notificationDto;
+    }
+
+    private NotificationType parseType(String type) {
+        if (!StringUtils.hasText(type)) {
+            throw new NotificationTypeInvalidException("A notification must name its type");
+        }
+        try {
+            return NotificationType.valueOf(type.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid notification type: {}", type);
+            throw new NotificationTypeInvalidException("That is not a notification type this service knows", e);
+        }
     }
 
     private void validateNotification(Notification notification) {
@@ -76,8 +84,27 @@ public class NotificationService {
             throw new InvalidNotificationException("Customer ID must not be null");
         }
 
-        List<Notification> notifications = notificationRepository.findByCustomerId(customerId);
+        CallerIdentity.requireOwner(customerId);
+        List<Notification> notifications = notificationRepository.findByCustomerIdOrderByCreatedAtDesc(customerId);
         return notificationMapper.toDtoList(notifications);
+    }
+
+    /** The caller's own inbox, newest first. */
+    public List<NotificationDto> inbox() {
+        Long customerId = CallerIdentity.requireCustomerId();
+        return notificationMapper.toDtoList(
+                notificationRepository.findByCustomerIdOrderByCreatedAtDesc(customerId));
+    }
+
+    /** How many of the caller's notifications are still unread. */
+    public long unreadCount() {
+        return notificationRepository.countByCustomerIdAndReadFalse(CallerIdentity.requireCustomerId());
+    }
+
+    /** Marks everything the caller has not read yet, and says how many that was. */
+    @org.springframework.transaction.annotation.Transactional
+    public int markAllRead() {
+        return notificationRepository.markAllRead(CallerIdentity.requireCustomerId(), LocalDateTime.now());
     }
 
     public NotificationDto markAsRead(UUID notificationId, boolean isRead) {
@@ -87,6 +114,7 @@ public class NotificationService {
 
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new InvalidNotificationException("Notification not found"));
+        CallerIdentity.requireOwner(notification.getCustomerId());
 
         notification.setRead(isRead);
         Notification updatedNotification = notificationRepository.save(notification);

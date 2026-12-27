@@ -1,9 +1,11 @@
 # Banking System — Work Log and Honest Status
 
+> This log was written before Stage 1 and before the compose stack began generating its own secrets, and it describes the state at that time. Where it disagrees with `README.md` or with the code, the code is right: the gateway strips client-supplied identity headers and never injects one, each service verifies the token itself, and the signing secret comes from the environment or from the volume compose generates rather than from a variable you must supply.
+
 ## Done and verified (CI green)
 - Build repaired (malformed user pom, missing lombok), Java 21 LTS, stable Spring Cloud 2025.0.0, GitHub Actions CI on every push.
-- Auth (user-service): JWT secret from environment with a startup guard (BANKING_DEV_MODE for local only), 15-minute access tokens, 30-day refresh tokens with rotation and reuse detection (all sessions revoked on reuse), BCrypt passwords, TOTP 2FA (RFC 6238, tested against the RFC vector), registration also provisions the customer profile, admin seeding via ADMIN_PASSWORD env.
-- Gateway: validates JWT on every request except register/login/refresh, strips client-supplied identity headers and injects X-User-Id / X-Customer-Id / X-User-Role from the token.
+- Auth (user-service): JWT secret from the environment, with a startup guard on its length, 15-minute access tokens, 30-day refresh tokens with rotation and reuse detection (all sessions revoked on reuse), BCrypt passwords, TOTP 2FA (RFC 6238, tested against the RFC vector), registration also provisions the customer profile, admin seeding via ADMIN_PASSWORD env.
+- Gateway: validates JWT on every request except register/login/refresh/forgot-password/reset-password, strips client-supplied identity headers and the internal service token, and routes by service name. It does not inject an identity: since Stage 1 every service verifies the token itself and reads the caller from the claims.
 - Ownership: bankaccount / transaction / card / loan enforce that the caller owns the resource (403 otherwise); admin bypass.
 - Money: balances change only through atomic single-statement debit/credit in bankaccount (no absolute-balance endpoint). Withdraw bug fixed (was recorded as DEPOSIT, no balance check). Transfer debits sender, credits receiver, compensates the sender if the credit fails. Idempotency-Key header supported on deposit/withdraw/transfer (unique column). Testcontainers 32-thread race test proves concurrent debits never drive a balance negative (runs on CI where Docker exists).
 - History/statements: paged transaction history with date filters, CSV statement export, admin-only cross-account search.
@@ -27,7 +29,7 @@
 
 ## Docs
 - README.md: setup, architecture, configuration, testing.
-- docs/Banking-System-Documentation.pdf: English technical documentation (Markdown source: docs/DOCUMENTATION.md).
+- docs/Engineering-Report.pdf: English engineering report (architecture, data model, flows, decisions, trade-offs).
 
 ## Real-browser journey (CI)
 Playwright (Chromium) runs against the full docker compose stack through the nginx frontend: register, open two accounts, deposit, save beneficiary, transfer, statement and CSV download (account page and Statements page), issue and freeze a card, loan calculator and application, notifications (waits for real async delivery), standing order create + cancel, bill payment with history, 2FA setup with a computed TOTP code, logout, login through the TOTP challenge, admin login (CI-seeded ADMIN_PASSWORD) approving the pending loan, the user viewing the approved loan's 12-row repayment schedule, dark theme across dashboard/accounts/cards/loans, Arabic RTL with no horizontal scroll, 768px and 375px viewports with no horizontal scroll, and the mobile navigation drawer (opens, lists every page, navigates, closes). Screenshots are uploaded as the journey-screenshots artifact and were reviewed by hand.

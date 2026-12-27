@@ -22,6 +22,8 @@ public class TransactionResponse {
     private BigDecimal balanceAfterTransaction;  // New balance after operation
     
     private String transactionType;             // Enum as String (DEPOSIT, WITHDRAWAL, TRANSFER)
+
+    private String direction;                   // OUT or IN for the account on this row
     
     private String transactionStatus;            // Enum as String (PENDING, COMPLETED, REJECTED, REVERSED)
     

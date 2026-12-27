@@ -1,0 +1,12 @@
+# Switches on the two endpoints the gateway keeps closed: the API documentation and the
+# metrics scrape. Local development only; nothing here is needed to run the bank.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.developer.yml up -d api-gateway
+#
+# Without this file the gateway answers 404 for both, which is what a deployment that
+# anyone can reach should do.
+services:
+  api-gateway:
+    environment:
+      BANKING_DOCS_ENABLED: "true"
+      BANKING_METRICS_ENABLED: "true"

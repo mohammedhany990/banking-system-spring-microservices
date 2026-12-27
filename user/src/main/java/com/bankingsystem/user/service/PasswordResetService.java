@@ -51,6 +51,8 @@ public class PasswordResetService {
     private final StringRedisTemplate redisTemplate;
     private final BCryptPasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
+    private final SessionService sessionService;
+    private final SecurityNotice securityNotice;
     private final AuditService auditService;
     private final SecretKeySpec otpHashKey;
     private final SecureRandom random = new SecureRandom();
@@ -60,12 +62,16 @@ public class PasswordResetService {
             StringRedisTemplate redisTemplate,
             BCryptPasswordEncoder passwordEncoder,
             RefreshTokenService refreshTokenService,
+            SessionService sessionService,
+            SecurityNotice securityNotice,
             AuditService auditService,
             @Value("${jwt.secret:}") String jwtSecret) {
         this.userRepository = userRepository;
         this.redisTemplate = redisTemplate;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
+        this.sessionService = sessionService;
+        this.securityNotice = securityNotice;
         this.auditService = auditService;
         this.otpHashKey = deriveOtpHashKey(jwtSecret);
     }
@@ -120,6 +126,8 @@ public class PasswordResetService {
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         refreshTokenService.revokeAll(user);
+        sessionService.endAll(user.getId());
+        securityNotice.passwordReset(user);
         auditService.record(user, "PASSWORD_RESET", "Password reset; refresh sessions revoked");
     }
 

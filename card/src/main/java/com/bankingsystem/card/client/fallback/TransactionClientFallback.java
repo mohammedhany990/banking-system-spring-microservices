@@ -1,43 +1,24 @@
 package com.bankingsystem.card.client.fallback;
 
+import org.springframework.stereotype.Component;
+
 import com.bankingsystem.card.client.TransactionClient;
 import com.bankingsystem.card.dto.TransactionResponse;
-import com.bankingsystem.card.dto.transactions.DepositRequest;
-import com.bankingsystem.card.dto.transactions.TransferRequest;
 import com.bankingsystem.card.dto.transactions.WithdrawRequest;
 import com.bankingsystem.contract.ApiResponse;
+
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
 public class TransactionClientFallback implements TransactionClient {
 
     @Override
-    public ApiResponse<TransactionResponse> deposit(DepositRequest depositRequest) {
-        log.error("Fallback: deposit failed for amount {}", depositRequest.getAmount());
-        return failureResponse("Deposit service is unavailable");
-    }
-
-    @Override
-    public ApiResponse<TransactionResponse> withdraw(WithdrawRequest withdrawRequest) {
-        log.error("Fallback: withdraw failed for amount {}", withdrawRequest.getAmount());
-        return failureResponse("Withdraw service is unavailable");
-    }
-
-    @Override
-    public ApiResponse<TransactionResponse> transfer(TransferRequest transferRequest) {
-        log.error("Fallback: transfer failed from account {} to account {} for amount {}",
-                transferRequest.getFromAccountId(),
-                transferRequest.getToAccountId(),
-                transferRequest.getAmount());
-        return failureResponse("Transfer service is unavailable");
-    }
-
-    private ApiResponse<TransactionResponse> failureResponse(String message) {
+    public ApiResponse<TransactionResponse> withdraw(WithdrawRequest withdrawRequest, String idempotencyKey) {
+        log.error("Fallback: the account could not be debited for a card payment of {}", withdrawRequest.getAmount());
         return ApiResponse.<TransactionResponse>builder()
                 .success(false)
-                .message(message)
+                .message("The account behind the card could not be debited")
                 .data(null)
                 .build();
     }
