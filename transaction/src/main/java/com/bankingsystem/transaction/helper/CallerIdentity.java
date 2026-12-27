@@ -3,6 +3,7 @@ package com.bankingsystem.transaction.helper;
 import com.bankingsystem.transaction.exception.ForbiddenOperationException;
 import com.bankingsystem.security.AuthenticatedCaller;
 import com.bankingsystem.security.CallerContext;
+import com.bankingsystem.security.InternalCall;
 
 /**
  * Who is acting, read from the token this service verified. Nothing here reads a request
@@ -45,6 +46,17 @@ public final class CallerIdentity {
             throw new ForbiddenOperationException("Caller identity is required");
         }
         return caller;
+    }
+
+    public static boolean isService() {
+        AuthenticatedCaller caller = CallerContext.current();
+        return caller != null && InternalCall.ROLE.equals(caller.role());
+    }
+
+    public static void requireBankWork() {
+        if (!isService() && !isAdmin()) {
+            throw new ForbiddenOperationException("This is the bank's own work, not something a customer can do");
+        }
     }
 
     public static void requireAdmin() {

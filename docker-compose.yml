@@ -178,6 +178,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       BANKING_SECRETS_DIR: /run/banking-secrets
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4200}
+      AUTH_RATE_LIMIT_REQUESTS: ${AUTH_RATE_LIMIT_REQUESTS:-100}
+      AUTH_RATE_LIMIT_WINDOW: ${AUTH_RATE_LIMIT_WINDOW:-PT1M}
     volumes:
       - banking-secrets:/run/banking-secrets:ro
     ports:
@@ -359,6 +361,11 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-banking}
+      LOGIN_PASSWORD_ATTEMPTS: ${LOGIN_PASSWORD_ATTEMPTS:-5}
+      LOGIN_PASSWORD_WINDOW: ${LOGIN_PASSWORD_WINDOW:-PT15M}
+      LOGIN_NETWORK_ATTEMPTS: ${LOGIN_NETWORK_ATTEMPTS:-30}
+      LOGIN_TOTP_ATTEMPTS: ${LOGIN_TOTP_ATTEMPTS:-5}
+      LOGIN_TOTP_WINDOW: ${LOGIN_TOTP_WINDOW:-PT15M}
     volumes: *service-secrets
     depends_on:
       secrets-init:
