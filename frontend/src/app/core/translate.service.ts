@@ -260,7 +260,7 @@ const AR: Record<string, string> = {
   'auth.reset.title': 'إعادة تعيين كلمة المرور',
   'auth.reset.subtitle': 'أدخل البريد الإلكتروني المرتبط بحسابك.',
   'auth.reset.codeSubtitle': 'أدخل الرمز المكوّن من 6 أرقام واختر كلمة مرور جديدة.',
-  'auth.reset.resend': 'إرسال رمز آخر',,
+  'auth.reset.resend': 'إرسال رمز آخر',
   'auth.reset.requestCode': 'إرسال رمز إعادة التعيين',
   'auth.reset.sending': 'جارٍ الإرسال…',
   'auth.reset.requestMessage': 'إذا كان هناك حساب بهذا البريد، فسنرسل رمزًا من 6 أرقام. تنتهي صلاحيته خلال 10 دقائق.',
