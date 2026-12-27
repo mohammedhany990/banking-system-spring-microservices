@@ -65,10 +65,10 @@ import { errorKey } from '../../core/api-error';
     <div class="error" *ngIf="recentError">{{ recentError | t }}</div>
     <div class="panel" *ngIf="recent.length > 0; else noTx">
       <div class="tx-row" *ngFor="let tx of recent">
-        <span class="tx-type" [class.neg]="tx.transactionType !== 'DEPOSIT'">{{ tx.transactionType | label:'txnType' }}</span>
+        <span class="tx-type" [class.neg]="tx.direction !== 'IN'">{{ tx.transactionType | label:'txnType' }}</span>
         <span class="tx-msg">{{ tx.message || tx.referenceNumber }}</span>
-        <span class="tx-amount" [class.neg]="tx.transactionType !== 'DEPOSIT'">
-          {{ tx.amount | money:(tx.transactionType === 'DEPOSIT' ? '+' : '-') }}
+        <span class="tx-amount" [class.neg]="tx.direction !== 'IN'">
+          {{ tx.amount | money:(tx.direction === 'IN' ? '+' : '-') }}
         </span>
         <span class="muted small-text">{{ tx.transactionDate | localDate:'datetime' }}</span>
       </div>

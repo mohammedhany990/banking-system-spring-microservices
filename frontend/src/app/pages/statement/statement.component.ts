@@ -163,7 +163,7 @@ export class StatementComponent implements OnInit {
   }
 
   private signedAmount(tx: TransactionItem): number {
-    return tx.transactionType === 'DEPOSIT' ? tx.amount : -tx.amount;
+    return tx.direction === 'IN' ? tx.amount : -tx.amount;
   }
 
   private asIso(date: string, endOfDay = false): string | null {

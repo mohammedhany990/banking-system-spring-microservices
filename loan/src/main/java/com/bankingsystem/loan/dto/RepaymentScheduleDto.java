@@ -3,8 +3,6 @@ package com.bankingsystem.loan.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,8 +22,11 @@ public class RepaymentScheduleDto {
 
     private BigDecimal amountDue;
 
+    private BigDecimal amountPaid;
+
     private RepaymentStatus status;
 
-    private LocalDate createdAt;
+    private LocalDate paidOn;
 
+    private LocalDate createdAt;
 }

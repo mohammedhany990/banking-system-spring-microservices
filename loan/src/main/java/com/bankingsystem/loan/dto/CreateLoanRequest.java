@@ -16,5 +16,5 @@ public class CreateLoanRequest {
     private Long accountId;
     private BigDecimal amount;
     private Integer termInMonths;
-    private Double interestRate;
+    private String productCode;
 }

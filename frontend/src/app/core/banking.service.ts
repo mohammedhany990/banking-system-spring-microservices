@@ -22,6 +22,7 @@ export interface TransactionItem {
   amount: number;
   balanceAfterTransaction: number;
   transactionType: string;
+  direction: string | null;
   transactionStatus: string;
   transactionDate: string;
   referenceNumber: string;
@@ -166,9 +167,31 @@ export interface Loan {
   amount: number;
   termInMonths: number;
   interestRate: number;
+  productCode: string;
+  productName: string;
   status: string;
   createdAt: string;
   dueDate: string;
+  disbursedAt: string | null;
+  disbursementReference: string | null;
+  monthlyPayment: number;
+  totalPayable: number;
+  totalInterest: number;
+  amountRepaid: number;
+  outstandingBalance: number;
+  installmentsPaid: number;
+  installmentsTotal: number;
+  nextDueDate: string | null;
+}
+
+export interface LoanProduct {
+  code: string;
+  name: string;
+  minAmount: number;
+  maxAmount: number;
+  minTermMonths: number;
+  maxTermMonths: number;
+  annualInterestRate: number;
 }
 
 export interface LoanQuote {
@@ -183,7 +206,9 @@ export interface RepaymentScheduleEntry {
   loanId: number;
   dueDate: string;
   amountDue: number;
+  amountPaid: number | null;
   status: string;
+  paidOn: string | null;
   createdAt: string;
 }
 
@@ -466,18 +491,34 @@ export class BankingService {
     return this.http.get<Loan[]>(`${API}/loan-service/api/v1/loans/customer/${customerId}`);
   }
 
-  applyLoan(customerId: number, accountId: number, amount: number, termInMonths: number, interestRate: number): Observable<Loan> {
-    return this.http.post<Loan>(`${API}/loan-service/api/v1/loans/apply`,
-      { customerId, accountId, amount, termInMonths, interestRate });
+  loanProducts(): Observable<LoanProduct[]> {
+    return this.http.get<LoanProduct[]>(`${API}/loan-service/api/v1/loans/products`);
   }
 
-  loanQuote(amount: number, termInMonths: number, interestRate: number): Observable<LoanQuote> {
-    return this.api.get<LoanQuote>('/loan-service/api/v1/loans/calculator',
-      { amount, termInMonths, interestRate });
+  applyLoan(customerId: number, accountId: number, amount: number, termInMonths: number, productCode: string): Observable<Loan> {
+    return this.http.post<Loan>(`${API}/loan-service/api/v1/loans/apply`,
+      { customerId, accountId, amount, termInMonths, productCode });
+  }
+
+  loanQuote(amount: number, termInMonths: number, productCode?: string): Observable<LoanQuote> {
+    const params: Record<string, string | number> = { amount, termInMonths };
+    if (productCode) {
+      params['productCode'] = productCode;
+    }
+    return this.api.get<LoanQuote>('/loan-service/api/v1/loans/calculator', params);
   }
 
   getRepaymentSchedule(loanId: number): Observable<RepaymentScheduleEntry[]> {
     return this.http.get<RepaymentScheduleEntry[]>(`${API}/loan-service/api/v1/loans/${loanId}/repayment-schedule`);
+  }
+
+  payLoanInstallment(loanId: number, repaymentId: number, accountId: number): Observable<Loan> {
+    return this.http.post<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/repayments/${repaymentId}/pay`,
+      { accountId });
+  }
+
+  cancelLoan(loanId: number): Observable<Loan> {
+    return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/cancel`, {});
   }
 
   adminGetLoansByStatus(status: string): Observable<Loan[]> {

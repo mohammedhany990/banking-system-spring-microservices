@@ -34,6 +34,8 @@ import { errorKey } from '../../core/api-error';
             <option value="WITHDRAWAL">{{ 'txnType.withdraw' | t }}</option>
             <option value="TRANSFER">{{ 'txnType.transfer' | t }}</option>
             <option value="BILL_PAYMENT">{{ 'txnType.billPayment' | t }}</option>
+            <option value="LOAN_DISBURSEMENT">{{ 'txnType.loan_disbursement' | t }}</option>
+            <option value="LOAN_REPAYMENT">{{ 'txnType.loan_repayment' | t }}</option>
           </select>
         </label>
         <label>{{ 'history.fromAmount' | t }}<input type="number" min="0" step="0.01" [(ngModel)]="minAmount" (change)="loadPage(0)"></label>
@@ -55,7 +57,7 @@ import { errorKey } from '../../core/api-error';
           <tr *ngFor="let tx of page.content">
             <td>{{ tx.transactionDate | localDate:'datetime' }}</td>
             <td>{{ tx.transactionType | label:'txnType' }} · {{ tx.referenceNumber | acctNo }}</td>
-            <td [class.neg]="tx.transactionType !== 'DEPOSIT'"><span class="amount-cell">{{ tx.amount | money:(tx.transactionType === 'DEPOSIT' ? '+' : '-') }}</span></td>
+            <td [class.neg]="tx.direction !== 'IN'"><span class="amount-cell">{{ tx.amount | money:(tx.direction === 'IN' ? '+' : '-') }}</span></td>
             <td><span class="badge" [class.off]="tx.transactionStatus !== 'COMPLETED'">{{ tx.transactionStatus | label:'txnStatus' }}</span></td>
           </tr>
         </tbody>

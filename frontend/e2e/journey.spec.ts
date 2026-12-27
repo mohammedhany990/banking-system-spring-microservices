@@ -1,4 +1,4 @@
-import { test, expect, Page, request } from '@playwright/test';
+import { test, expect, Page, APIRequestContext, request } from '@playwright/test';
 import crypto from 'crypto';
 
 const RUN = Date.now().toString(36);
@@ -77,6 +77,28 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `e2e/screenshots/${name}-ar.png`, fullPage: true });
   await setLanguage(page, 'English');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+}
+
+async function apiAs(page: Page) {
+  const base = process.env.BASE_URL || 'http://localhost:4200';
+  const token = await page.evaluate(() => localStorage.getItem('accessToken'));
+  return request.newContext({ baseURL: base, extraHTTPHeaders: { Authorization: 'Bearer ' + token } });
+}
+
+async function accountBalance(api: APIRequestContext, accountId: number): Promise<number> {
+  const response = await api.get('/account-service/api/v1/accounts/' + accountId);
+  expect(response.ok()).toBeTruthy();
+  return Number((await response.json()).data.balance);
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+async function savingsBalance(page: Page): Promise<number> {
+  const panel = page.locator('.panel', { has: page.locator('.acct-link', { hasText: 'Savings' }) }).first();
+  const line = await panel.locator('.muted').first().innerText();
+  return Number(line.replace(/[^0-9.,]/g, '').replace(/,/g, ''));
 }
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -472,17 +494,48 @@ test('complete banking journey', async ({ page }) => {
   await requestsApi.dispose();
   await adminApi.dispose();
 
-  // 7. Loans: calculator and application
+  // 7. Loans: the bank's products, a quote at the bank's rate, and an application
   await page.goto('/loans');
-  await page.getByRole('button', { name: 'Calculate' }).click();
-  await expect(page.getByText('Monthly payment')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Loans', exact: true })).toBeVisible();
+  const productsPanel = page.locator('.panel', { hasText: 'Loans the bank offers' });
+  await expect(productsPanel.locator('.table tbody tr').first()).toContainText('%');
+  await expect(productsPanel).toContainText('21.75%');
+  const calcPanel = page.locator('.panel', { hasText: 'Loan calculator' });
+  await calcPanel.getByLabel('Loan amount').fill('5000');
+  await calcPanel.getByLabel('Term (months)').fill('12');
+  await calcPanel.getByRole('button', { name: 'Calculate' }).click();
+  await expect(calcPanel.getByText('Monthly payment')).toBeVisible();
+  await expect(calcPanel).toContainText('Starter personal loan');
   const applyPanel = page.locator('.panel', { hasText: 'Apply for a loan' });
   await applyPanel.getByLabel('Loan amount').fill('5000');
   await applyPanel.getByLabel('Term (months)').fill('12');
-  await applyPanel.getByLabel(/Interest rate/).fill('12');
+  await applyPanel.getByLabel('Loan type').selectOption('PERSONAL_STARTER');
   await applyPanel.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Application submitted. The bank will review it.')).toBeVisible();
   await shot(page, '08-loans');
+
+  // 7b. The rate belongs to the product: a rate in the request is ignored, and an application the
+  // bank has not decided yet can be cancelled
+  const loanCustomer = Number(await page.evaluate(() => localStorage.getItem('customerId')));
+  const loanApi = await apiAs(page);
+  const myAccounts = (await (await loanApi.get('/account-service/api/v1/accounts/customer/' + loanCustomer)).json()).data;
+  const savings = myAccounts.find((a: { accountType: string }) => a.accountType === 'SAVINGS');
+  const current = myAccounts.find((a: { accountType: string }) => a.accountType === 'CURRENT');
+  const zeroRateApply = await loanApi.post('/loan-service/api/v1/loans/apply', {
+    data: {
+      customerId: loanCustomer, accountId: savings.id, amount: 6000, termInMonths: 12,
+      interestRate: 0, productCode: 'PERSONAL_STARTER'
+    }
+  });
+  expect(zeroRateApply.status()).toBe(201);
+  const zeroRateLoan = await zeroRateApply.json();
+  expect(zeroRateLoan.interestRate).toBe(21.75);
+  expect(zeroRateLoan.status).toBe('PENDING');
+  expect(zeroRateLoan.monthlyPayment).toBeGreaterThan(0);
+  const cancelZeroRate = await loanApi.put('/loan-service/api/v1/loans/' + zeroRateLoan.id + '/cancel', { data: {} });
+  expect(cancelZeroRate.status()).toBe(200);
+  expect((await cancelZeroRate.json()).status).toBe('CANCELLED');
+  await loanApi.dispose();
 
   // 8. Notifications
   await page.goto('/notifications');
@@ -575,6 +628,11 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
 
+  // 13c. What the savings account holds before the bank decides on the loan
+  const beforeApproval = await apiAs(page);
+  const balanceBeforePayout = await accountBalance(beforeApproval, savings.id);
+  await beforeApproval.dispose();
+
   // 14. Admin: approve the pending loan, audit log renders
   await signOut(page);
   await signIn(page, ADMIN.username, ADMIN.password);
@@ -588,17 +646,64 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.table tbody tr').first()).toBeVisible();
   await shot(page, '15-admin');
 
-  // 15. Back as the user: the approved loan shows its repayment schedule
+  // 15. Back as the user: the payout arrived, an installment can be repaid, and both move the balance
   await signOut(page);
   await signIn(page, USER.username, USER.password, secret);
+  const lifeApi = await apiAs(page);
+  const balanceAfterPayout = await accountBalance(lifeApi, savings.id);
+  expect(round(balanceAfterPayout - balanceBeforePayout)).toBe(5000);
+
+  await page.goto('/accounts');
+  await expect(page.locator('.panel', { has: page.locator('.acct-link', { hasText: 'Savings' }) }).first())
+    .toContainText(balanceAfterPayout.toLocaleString('en-US', { minimumFractionDigits: 2 }));
+
+  const myLoans = await (await lifeApi.get('/loan-service/api/v1/loans/customer/' + loanCustomer)).json();
+  const loan = myLoans.find((l: { amount: number }) => Number(l.amount) === 5000);
+  expect(loan.status).toBe('ACTIVE');
+  expect(loan.disbursedAt).toBeTruthy();
+  expect(loan.disbursementReference).toBeTruthy();
+  expect(loan.installmentsTotal).toBe(12);
+  expect(Number(loan.outstandingBalance)).toBeGreaterThan(5000);
+  const schedule = await (await lifeApi.get('/loan-service/api/v1/loans/' + loan.id + '/repayment-schedule')).json();
+  expect(schedule.length).toBe(12);
+  const firstInstallment = schedule[0];
+  expect(firstInstallment.status).toBe('PENDING');
+  expect(Number(firstInstallment.amountPaid)).toBe(0);
+
+  // the current account cannot cover an installment, so the bank refuses before it moves money
+  const refusedRepayment = await lifeApi.post(
+    '/loan-service/api/v1/loans/' + loan.id + '/repayments/' + firstInstallment.repaymentId + '/pay',
+    { data: { accountId: current.id } });
+  expect(refusedRepayment.status()).toBe(422);
+  expect((await refusedRepayment.json()).code).toBe('INSUFFICIENT_FUNDS');
+
   await page.goto('/loans');
-  const approvedLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Approved' });
-  await expect(approvedLoan).toBeVisible();
-  await approvedLoan.getByRole('button', { name: 'Repayment schedule' }).click();
-  await expect(approvedLoan.locator('.table tbody tr')).toHaveCount(12);
-  await expect(approvedLoan.locator('.table tbody tr').first()).toContainText(/\d+\.\d{2}/);
-  await expect(approvedLoan.locator('.table tbody tr').first()).toContainText('Not paid');
+  const activeLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Active' });
+  await expect(activeLoan).toBeVisible();
+  await expect(activeLoan).toContainText('Starter personal loan');
+  await expect(activeLoan).toContainText('0 / 12');
+  await activeLoan.getByRole('button', { name: 'Repayment schedule' }).click();
+  const installmentRows = activeLoan.locator('.table tbody tr');
+  await expect(installmentRows).toHaveCount(12);
+  await expect(installmentRows.first()).toContainText(/\d+\.\d{2}/);
+  await expect(installmentRows.first()).toContainText('Not paid');
   await shot(page, '16-loan-schedule');
+
+  await installmentRows.first().getByRole('button', { name: 'Repay' }).click();
+  await expect(activeLoan.getByText('Installment paid.')).toBeVisible();
+  await expect(installmentRows.first()).toContainText('Paid');
+  await expect(activeLoan).toContainText('1 / 12');
+  const balanceAfterRepayment = await accountBalance(lifeApi, savings.id);
+  expect(round(balanceAfterPayout - balanceAfterRepayment)).toBe(Number(firstInstallment.amountDue));
+
+  await page.goto('/accounts');
+  await expect(page.locator('.panel', { has: page.locator('.acct-link', { hasText: 'Savings' }) }).first())
+    .toContainText(balanceAfterRepayment.toLocaleString('en-US', { minimumFractionDigits: 2 }));
+  await page.locator('.acct-link').first().click();
+  await expect(page.locator('.table tbody tr', { hasText: 'Loan payout' }).first()).toBeVisible();
+  await expect(page.locator('.table tbody tr', { hasText: 'Loan repayment' }).first()).toBeVisible();
+  await shot(page, '16b-loan-repayment');
+  await lifeApi.dispose();
 
   // 16. Dark theme across the inner pages
   await page.getByLabel('Switch theme').click();

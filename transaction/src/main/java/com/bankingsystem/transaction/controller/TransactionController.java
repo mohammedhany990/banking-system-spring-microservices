@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.transaction.dto.DepositRequest;
+import com.bankingsystem.transaction.dto.LoanMoneyRequest;
 import com.bankingsystem.transaction.dto.TransactionDateRangeRequest;
 import com.bankingsystem.transaction.dto.TransactionResponse;
 import com.bankingsystem.transaction.dto.TransferRequest;
@@ -67,6 +68,28 @@ public class TransactionController {
                 .success(true)
                 .message("Withdrawal successful")
                 .data(transactionService.withdraw(withdrawRequest, idempotencyKey))
+                .build());
+    }
+
+    @PostMapping("/loan-disbursement")
+    public ResponseEntity<ApiResponse<TransactionResponse>> disburseLoan(
+            @Valid @RequestBody LoanMoneyRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
+                .success(true)
+                .message("Loan paid out")
+                .data(transactionService.disburseLoan(request, idempotencyKey))
+                .build());
+    }
+
+    @PostMapping("/loan-repayment")
+    public ResponseEntity<ApiResponse<TransactionResponse>> collectLoanRepayment(
+            @Valid @RequestBody LoanMoneyRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
+                .success(true)
+                .message("Loan repayment received")
+                .data(transactionService.collectLoanRepayment(request, idempotencyKey))
                 .build());
     }
 
