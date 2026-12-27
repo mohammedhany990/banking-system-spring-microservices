@@ -23,4 +23,10 @@ public class TransferCodeEmailRequest {
 
     @NotBlank
     private String amount;
+
+    /** Whose transfer this is, so the email can be written in that customer's language. */
+    private Long customerId;
+
+    /** "ar" or "en" when the sender already knows; otherwise the customer's record decides. */
+    private String language;
 }

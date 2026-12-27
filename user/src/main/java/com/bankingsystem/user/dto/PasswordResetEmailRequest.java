@@ -19,4 +19,7 @@ public class PasswordResetEmailRequest {
     @NotBlank
     @Pattern(regexp = "\\d{6}")
     private String code;
+
+    /** Whose reset this is, so the email is written in that customer's language. */
+    private Long customerId;
 }

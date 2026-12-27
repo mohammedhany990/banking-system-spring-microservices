@@ -29,6 +29,15 @@ jobs:
           name: statement-pdfs
           path: transaction/target/statement-pdfs/*.pdf
           if-no-files-found: error
+      # The emails the bank sends, as a customer would receive them: one Arabic, one English.
+      # Kept with the run so anyone can open them and look instead of taking a test's word for it.
+      - name: Keep the rendered emails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-emails
+          path: notification/target/rendered-emails/
+          retention-days: 7
 
   frontend:
     runs-on: ubuntu-latest

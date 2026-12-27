@@ -56,4 +56,12 @@ public class Customer {
 
     @Column(name = "status_changed_at")
     private Instant statusChangedAt;
+
+    /**
+     * The language this customer reads the bank in, "ar" or "en". Every message the bank sends is
+     * written in it, so it lives on the record rather than being guessed at each send.
+     */
+    @Column(name = "preferred_language", nullable = false, length = 5)
+    @Builder.Default
+    private String preferredLanguage = "en";
 }

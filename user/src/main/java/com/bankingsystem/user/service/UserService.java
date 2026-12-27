@@ -96,6 +96,7 @@ public class UserService {
                 .lastName(nameParts.length > 1 ? nameParts[1] : nameParts[0])
                 .username(savedUser.getUsername())
                 .email(savedUser.getEmail())
+                .preferredLanguage(language(request.getLanguage()))
                 .build();
 
         try {
@@ -111,6 +112,11 @@ public class UserService {
         }
 
         return toResponse(savedUser);
+    }
+
+    /** The bank writes in two languages; anything else the reader sends counts as English. */
+    private String language(String value) {
+        return value != null && value.trim().toLowerCase(java.util.Locale.ROOT).startsWith("ar") ? "ar" : "en";
     }
 
     public LoginResponse login(LoginRequest request, ClientDevice device) {

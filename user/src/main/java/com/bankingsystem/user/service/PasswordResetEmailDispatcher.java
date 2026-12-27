@@ -33,7 +33,7 @@ public class PasswordResetEmailDispatcher {
             passwordResetService.createResetCodeForEmail(email).ifPresent(reset -> {
                 try {
                     notificationClient.sendPasswordResetEmail(notificationToken,
-                            new PasswordResetEmailRequest(reset.getEmail(), reset.getCode()));
+                            new PasswordResetEmailRequest(reset.getEmail(), reset.getCode(), reset.getCustomerId()));
                 } catch (RuntimeException ex) {
                     passwordResetService.discardUnsentResetCode(reset.getUserId(), reset.getOtpHash());
                     log.warn("Password reset email could not be queued");

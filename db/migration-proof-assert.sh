@@ -46,6 +46,9 @@ expect "loans no longer has is_paid"         loan "select count(*) from informat
 expect "beneficiary unique constraint exists" transaction "select count(*) from pg_constraint where conname = 'uk_beneficiaries_customer_account'" 1
 expect "seeded beneficiary survived"          transaction "select count(*) from beneficiaries where id = 900001 and account_number = '202600000001'" 1
 
+expect "every customer has a language the bank writes in" customer \
+    "select count(*) from information_schema.columns where table_name = 'customers' and column_name = 'preferred_language' and is_nullable = 'NO'" 1
+
 expect "notification message is text"         notification "select count(*) from information_schema.columns where table_name = 'notifications' and column_name = 'message' and data_type = 'text'" 1
 
 expect "request keys are scoped to a customer"      transaction "select count(*) from pg_constraint where conname = 'uk_transactions_customer_idempotency'" 1

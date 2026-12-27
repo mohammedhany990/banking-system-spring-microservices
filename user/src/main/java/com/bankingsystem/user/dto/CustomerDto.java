@@ -19,4 +19,7 @@ public class CustomerDto {
     private String phone;
     private String address;
     private boolean active;
+
+    /** "ar" or "en": the language this customer reads the bank in. */
+    private String preferredLanguage;
 }

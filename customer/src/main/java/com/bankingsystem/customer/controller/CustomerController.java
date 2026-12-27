@@ -16,10 +16,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.customer.dto.CustomerDto;
+import com.bankingsystem.customer.dto.UpdateLanguageRequest;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.security.InternalCallToken;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -74,6 +76,21 @@ public class CustomerController {
                 .success(true)
                 .message("Customer updated successfully")
                 .data(updatedCustomer)
+                .build());
+    }
+
+    /**
+     * The language the bank writes to this customer in. The app calls this when the reader switches
+     * language, so the next email arrives in the one they chose.
+     */
+    @PutMapping("/{id}/language")
+    public ResponseEntity<ApiResponse<CustomerDto>> updateLanguage(@PathVariable Long id,
+            @Valid @RequestBody UpdateLanguageRequest request) {
+        CustomerDto customer = customerService.updateLanguage(id, request.getLanguage());
+        return ResponseEntity.ok(ApiResponse.<CustomerDto>builder()
+                .success(true)
+                .message("Language updated successfully")
+                .data(customer)
                 .build());
     }
 

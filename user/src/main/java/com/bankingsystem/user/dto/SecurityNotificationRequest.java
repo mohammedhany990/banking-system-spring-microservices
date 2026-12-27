@@ -1,5 +1,7 @@
 package com.bankingsystem.user.dto;
 
+import java.util.Map;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -28,4 +30,10 @@ public class SecurityNotificationRequest {
 
     @NotBlank
     private String type;
+
+    /** The bank's message this notice is, so the email is written the way that message reads. */
+    private String template;
+
+    /** The facts that message needs: the device, the location, the count. */
+    private Map<String, String> params;
 }

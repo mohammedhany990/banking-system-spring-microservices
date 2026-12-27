@@ -35,6 +35,11 @@ public interface NotificationMapper {
     @Mapping(target = "type", ignore = true)
     Notification toEntity(CreateNotificationDto dto);
 
+    // The message catalogue's entry, its facts and the language are not kept on the row: the
+    // inbox entry is the composed text, and the email is written from what the sender passed.
+    @Mapping(target = "template", ignore = true)
+    @Mapping(target = "params", ignore = true)
+    @Mapping(target = "language", ignore = true)
     NotificationDto toDto(Notification notification);
 
     List<NotificationDto> toDtoList(List<Notification> notifications);
