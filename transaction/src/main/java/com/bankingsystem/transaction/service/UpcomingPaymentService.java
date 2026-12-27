@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import com.bankingsystem.transaction.dto.UpcomingPayment;
 import com.bankingsystem.transaction.entity.ScheduledTransfer;
 import com.bankingsystem.transaction.entity.StandingOrder;
+import com.bankingsystem.transaction.helper.BankClock;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.ScheduledTransferRepository;
 import com.bankingsystem.transaction.repository.StandingOrderRepository;
@@ -33,12 +34,13 @@ public class UpcomingPaymentService {
     private static final int FAILED_WINDOW_DAYS = 30;
 
     private final ScheduledTransferRepository scheduledTransferRepository;
+    private final BankClock bankClock;
     private final StandingOrderRepository standingOrderRepository;
 
     public List<UpcomingPayment> next() {
         Long customerId = CallerIdentity.requireCustomerId();
         List<UpcomingPayment> payments = new ArrayList<>();
-        LocalDate failedSince = LocalDate.now().minusDays(FAILED_WINDOW_DAYS);
+        LocalDate failedSince = bankClock.today().minusDays(FAILED_WINDOW_DAYS);
         for (ScheduledTransfer scheduled : scheduledTransferRepository
                 .findByCustomerIdAndStatusInOrderByExecuteOnAsc(customerId,
                         List.of(ScheduledTransfer.Status.SCHEDULED, ScheduledTransfer.Status.FAILED))) {

@@ -1,5 +1,7 @@
 # Banking System — Work Log and Honest Status
 
+> This log was written before Stage 1 and describes the state at that time. Where it says the gateway injects `X-User-Id` / `X-Customer-Id` / `X-User-Role`, that is no longer how it works: the gateway now only strips client-supplied identity headers and each service verifies the token itself. See `README.md` and `docs/STAGES.md` for the current behaviour.
+
 ## Done and verified (CI green)
 - Build repaired (malformed user pom, missing lombok), Java 21 LTS, stable Spring Cloud 2025.0.0, GitHub Actions CI on every push.
 - Auth (user-service): JWT secret from environment with a startup guard (BANKING_DEV_MODE for local only), 15-minute access tokens, 30-day refresh tokens with rotation and reuse detection (all sessions revoked on reuse), BCrypt passwords, TOTP 2FA (RFC 6238, tested against the RFC vector), registration also provisions the customer profile, admin seeding via ADMIN_PASSWORD env.
@@ -27,7 +29,7 @@
 
 ## Docs
 - README.md: setup, architecture, configuration, testing.
-- docs/Banking-System-Documentation.pdf: English technical documentation (Markdown source: docs/DOCUMENTATION.md).
+- docs/Engineering-Report.pdf: English engineering report (architecture, data model, flows, decisions, trade-offs).
 
 ## Real-browser journey (CI)
 Playwright (Chromium) runs against the full docker compose stack through the nginx frontend: register, open two accounts, deposit, save beneficiary, transfer, statement and CSV download (account page and Statements page), issue and freeze a card, loan calculator and application, notifications (waits for real async delivery), standing order create + cancel, bill payment with history, 2FA setup with a computed TOTP code, logout, login through the TOTP challenge, admin login (CI-seeded ADMIN_PASSWORD) approving the pending loan, the user viewing the approved loan's 12-row repayment schedule, dark theme across dashboard/accounts/cards/loans, Arabic RTL with no horizontal scroll, 768px and 375px viewports with no horizontal scroll, and the mobile navigation drawer (opens, lists every page, navigates, closes). Screenshots are uploaded as the journey-screenshots artifact and were reviewed by hand.

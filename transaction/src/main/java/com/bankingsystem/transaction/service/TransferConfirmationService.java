@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.contract.ServiceSecret;
 import com.bankingsystem.transaction.client.AccountClient;
 import com.bankingsystem.transaction.client.CustomerClient;
 import com.bankingsystem.transaction.client.NotificationClient;
@@ -30,7 +31,6 @@ import com.bankingsystem.transaction.repository.TransferConfirmationRepository;
 import com.bankingsystem.transaction.repository.TransferLimitRepository;
 
 import feign.FeignException;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -40,7 +40,6 @@ import lombok.extern.slf4j.Slf4j;
  * does not use it up; after five wrong guesses it stops being accepted at all.
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class TransferConfirmationService {
 
@@ -48,14 +47,27 @@ public class TransferConfirmationService {
     private static final int MAX_ATTEMPTS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    @Value("${INTERNAL_NOTIFICATION_TOKEN:${PASSWORD_RESET_NOTIFICATION_TOKEN:}}")
-    private String notificationToken;
-
     private final TransferConfirmationRepository confirmationRepository;
     private final TransferLimitRepository transferLimitRepository;
     private final AccountClient accountClient;
     private final CustomerClient customerClient;
     private final NotificationClient notificationClient;
+    private final String notificationToken;
+
+    public TransferConfirmationService(
+            TransferConfirmationRepository confirmationRepository,
+            TransferLimitRepository transferLimitRepository,
+            AccountClient accountClient,
+            CustomerClient customerClient,
+            NotificationClient notificationClient,
+            @Value("${INTERNAL_NOTIFICATION_TOKEN:${PASSWORD_RESET_NOTIFICATION_TOKEN:}}") String notificationToken) {
+        this.confirmationRepository = confirmationRepository;
+        this.transferLimitRepository = transferLimitRepository;
+        this.accountClient = accountClient;
+        this.customerClient = customerClient;
+        this.notificationClient = notificationClient;
+        this.notificationToken = ServiceSecret.require("INTERNAL_NOTIFICATION_TOKEN", notificationToken, 32);
+    }
 
     /** Whether this customer asked to be sent a code before every transfer. */
     public boolean isRequired(Long customerId) {

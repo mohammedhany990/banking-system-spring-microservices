@@ -20,6 +20,7 @@ import com.bankingsystem.customer.exception.RequestInvalidException;
 import com.bankingsystem.customer.exception.RequestNotFoundException;
 import com.bankingsystem.customer.exception.RequestStateException;
 import com.bankingsystem.customer.helper.CallerIdentity;
+import com.bankingsystem.customer.helper.DecisionReason;
 import com.bankingsystem.customer.repository.ChequeBookRequestRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -77,7 +78,7 @@ public class ChequeBookService {
         }
         request.setStatus(ChequeBookStatus.CANCELLED);
         request.setDecidedAt(Instant.now());
-        request.setDecisionReason("Cancelled by the customer");
+        request.setDecisionReason(DecisionReason.CANCELLED_BY_CUSTOMER);
         return toDto(chequeBookRequestRepository.save(request));
     }
 
@@ -111,7 +112,7 @@ public class ChequeBookService {
         }
         request.setStatus(ChequeBookStatus.REJECTED);
         request.setDecidedAt(Instant.now());
-        request.setDecisionReason(reason == null || reason.isBlank() ? "Rejected by the bank" : reason);
+        request.setDecisionReason(reason == null || reason.isBlank() ? DecisionReason.REJECTED_BY_BANK : reason);
         return toDto(chequeBookRequestRepository.save(request));
     }
 

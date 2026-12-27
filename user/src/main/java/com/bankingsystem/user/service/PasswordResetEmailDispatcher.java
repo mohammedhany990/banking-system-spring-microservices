@@ -3,33 +3,35 @@ package com.bankingsystem.user.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 
+import com.bankingsystem.contract.ServiceSecret;
 import com.bankingsystem.user.client.PasswordResetNotificationClient;
 import com.bankingsystem.user.dto.PasswordResetEmailRequest;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Component
-@RequiredArgsConstructor
 @Slf4j
 public class PasswordResetEmailDispatcher {
 
     private final PasswordResetService passwordResetService;
     private final PasswordResetNotificationClient notificationClient;
+    private final String notificationToken;
 
-    @Value("${PASSWORD_RESET_NOTIFICATION_TOKEN:}")
-    private String notificationToken;
+    public PasswordResetEmailDispatcher(
+            PasswordResetService passwordResetService,
+            PasswordResetNotificationClient notificationClient,
+            @Value("${INTERNAL_NOTIFICATION_TOKEN:${PASSWORD_RESET_NOTIFICATION_TOKEN:}}") String notificationToken) {
+        this.passwordResetService = passwordResetService;
+        this.notificationClient = notificationClient;
+        this.notificationToken = ServiceSecret.require("INTERNAL_NOTIFICATION_TOKEN", notificationToken, 32);
+    }
 
     @Async("passwordResetExecutor")
     public void dispatchResetCodeForEmail(String email) {
         try {
             passwordResetService.createResetCodeForEmail(email).ifPresent(reset -> {
                 try {
-                    if (!StringUtils.hasText(notificationToken)) {
-                        throw new IllegalStateException("Password reset notification token is not configured");
-                    }
                     notificationClient.sendPasswordResetEmail(notificationToken,
                             new PasswordResetEmailRequest(reset.getEmail(), reset.getCode()));
                 } catch (RuntimeException ex) {

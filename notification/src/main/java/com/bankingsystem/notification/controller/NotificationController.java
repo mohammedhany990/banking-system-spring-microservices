@@ -20,26 +20,33 @@ import com.bankingsystem.notification.dto.NotificationDto;
 import com.bankingsystem.notification.dto.PasswordResetEmailRequest;
 import com.bankingsystem.notification.dto.TransferCodeEmailRequest;
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.contract.ServiceSecret;
 import com.bankingsystem.notification.helper.CallerIdentity;
 import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.security.InternalCallToken;
-import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/v1/notifications")
-@RequiredArgsConstructor
 public class NotificationController {
 
     private final NotificationService notificationService;
     private final NotificationPublisher notificationPublisher;
     private final NotificationDeliveryService notificationDeliveryService;
+    private final String notificationToken;
     private final InternalCallToken internalCallToken;
 
-    @Value("${PASSWORD_RESET_NOTIFICATION_TOKEN:}")
-    private String passwordResetNotificationToken;
-
-    @Value("${INTERNAL_NOTIFICATION_TOKEN:${PASSWORD_RESET_NOTIFICATION_TOKEN:}}")
-    private String internalNotificationToken;
+    public NotificationController(
+            NotificationService notificationService,
+            NotificationPublisher notificationPublisher,
+            NotificationDeliveryService notificationDeliveryService,
+            @Value("${INTERNAL_NOTIFICATION_TOKEN:${PASSWORD_RESET_NOTIFICATION_TOKEN:}}") String notificationToken,
+            InternalCallToken internalCallToken) {
+        this.notificationService = notificationService;
+        this.notificationPublisher = notificationPublisher;
+        this.notificationDeliveryService = notificationDeliveryService;
+        this.notificationToken = ServiceSecret.require("INTERNAL_NOTIFICATION_TOKEN", notificationToken, 32);
+        this.internalCallToken = internalCallToken;
+    }
 
     /**
      * The bank's own services raise notifications for a customer; a customer may only raise one
@@ -69,11 +76,8 @@ public class NotificationController {
     public ResponseEntity<Void> sendPasswordResetEmail(
             @RequestHeader(value = "X-Password-Reset-Notification-Token", required = false) String suppliedToken,
             @Valid @RequestBody PasswordResetEmailRequest request) {
-        if (!StringUtils.hasText(passwordResetNotificationToken)) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
-        }
         if (!StringUtils.hasText(suppliedToken)
-                || !MessageDigest.isEqual(passwordResetNotificationToken.getBytes(StandardCharsets.UTF_8),
+                || !MessageDigest.isEqual(notificationToken.getBytes(StandardCharsets.UTF_8),
                         suppliedToken.getBytes(StandardCharsets.UTF_8))) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -88,11 +92,8 @@ public class NotificationController {
     public ResponseEntity<Void> sendTransferCode(
             @RequestHeader(value = "X-Internal-Notification-Token", required = false) String suppliedToken,
             @Valid @RequestBody TransferCodeEmailRequest request) {
-        if (!StringUtils.hasText(internalNotificationToken)) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
-        }
         if (!StringUtils.hasText(suppliedToken)
-                || !MessageDigest.isEqual(internalNotificationToken.getBytes(StandardCharsets.UTF_8),
+                || !MessageDigest.isEqual(notificationToken.getBytes(StandardCharsets.UTF_8),
                         suppliedToken.getBytes(StandardCharsets.UTF_8))) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
