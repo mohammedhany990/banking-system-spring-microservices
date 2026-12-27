@@ -1,10 +1,11 @@
-import { test, expect, Page, request } from '@playwright/test';
+import { test, expect, Locator, Page, APIRequestContext, request } from '@playwright/test';
 import crypto from 'crypto';
 import fs from 'fs';
 
 const RUN = Date.now().toString(36);
 const USER = {
   fullName: 'Journey Tester',
+  username: `journey${RUN}`,
   email: `journey${RUN}@example.com`,
   password: 'Journey!234',
 };
@@ -66,20 +67,6 @@ async function totpLoginCode(secret: string): Promise<string> {
   return totpCode(secret);
 }
 
-// A code is single use: signing in twice inside one 30-second window has to wait for the next
-// code, exactly as a person does.
-let lastUsedLoginStep = -1;
-
-async function totpLoginCode(secret: string): Promise<string> {
-  let step = Math.floor(Date.now() / 1000 / 30);
-  while (step <= lastUsedLoginStep) {
-    await new Promise(r => setTimeout(r, 1000));
-    step = Math.floor(Date.now() / 1000 / 30);
-  }
-  lastUsedLoginStep = step;
-  return totpCode(secret);
-}
-
 async function setLanguage(page: Page, language: 'العربية' | 'English') {
   const layout = page.locator('.layout');
   // Below 860px the switcher only exists inside the drawer, and the drawer covers the menu button while open.
@@ -119,6 +106,35 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `e2e/screenshots/${name}-ar.png`, fullPage: true });
   await setLanguage(page, 'English');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+}
+
+async function apiAs(page: Page) {
+  const base = process.env.BASE_URL || 'http://localhost:4200';
+  const token = await page.evaluate(() => localStorage.getItem('accessToken'));
+  return request.newContext({ baseURL: base, extraHTTPHeaders: { Authorization: 'Bearer ' + token } });
+}
+
+async function accountBalance(api: APIRequestContext, accountId: number): Promise<number> {
+  const response = await api.get('/account-service/api/v1/accounts/' + accountId);
+  expect(response.ok()).toBeTruthy();
+  return Number((await response.json()).data.balance);
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+async function selectAccount(select: Locator, accountNumber: string) {
+  const options = select.locator('option');
+  const count = await options.count();
+  for (let i = 0; i < count; i++) {
+    const text = (await options.nth(i).innerText()).trim();
+    if (text.includes(accountNumber)) {
+      await select.selectOption({ index: i });
+      return;
+    }
+  }
+  throw new Error('No option carries account ' + accountNumber);
 }
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -359,6 +375,10 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.tx-upcoming').first()).toBeVisible();
   await expect(page.getByText('Rent share')).toBeVisible();
   await page.goto('/transfer');
+  // the destination is masked on the list, never the full number
+  const scheduledRow = page.locator('.row-between', { hasText: 'Rent share' }).first();
+  await expect(scheduledRow).toContainText('****' + secondAcctNumber.slice(-4));
+  await expect(scheduledRow).not.toContainText(secondAcctNumber);
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('.badge.off', { hasText: 'Cancelled' }).first()).toBeVisible();
   await shot(page, '06d-scheduled-transfer');
@@ -396,6 +416,177 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Transfer completed.')).toBeVisible();
   await shot(page, '06e-transfer-code');
+
+  // 5g-2. The code answers one transfer: change the amount after asking for it and it is refused
+  await page.goto('/transfer');
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
+  await page.getByLabel('Amount').fill('30');
+  await page.getByLabel('Description').fill('Bound to 30');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('We emailed you a code for this transfer. Type it here to send.')).toBeVisible();
+  const boundCode = await transferCodeFromMail();
+  await page.getByLabel('Amount').fill('40');
+  await page.getByLabel('Code from the email').fill(boundCode);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('That code was sent for a different transfer. Ask for a new one.')).toBeVisible();
+  await shot(page, '06f-transfer-code-bound');
+  // the same code still sends the transfer it was actually sent for
+  await page.getByLabel('Amount').fill('30');
+  await page.getByLabel('Code from the email').fill(boundCode);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer completed.')).toBeVisible();
+
+  // 5g-3. A dated transfer cannot be used to get around the code the customer asked for
+  await page.goto('/transfer');
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
+  await page.getByLabel('Amount').fill('25');
+  await page.getByLabel('Send later').check();
+  await page.getByLabel('Date').fill(laterDate);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('You ask for a code on every transfer, so a dated transfer is not available. Send it now instead.')).toBeVisible();
+
+  // 5k. Crediting someone else's account is refused, and a transfer to them still works
+  {
+    const other = await request.newContext();
+    const stamp = Date.now().toString(36);
+    const reg = await other.post('/user-service/api/v1/auth/register', {
+      data: { fullName: 'Other Customer', username: `other${stamp}`, email: `other${stamp}@example.com`, password: 'Other!2345' }
+    });
+    expect(reg.ok()).toBeTruthy();
+    const otherCustomerId = (await reg.json()).data.customerId;
+    const login = await other.post('/user-service/api/v1/auth/login', {
+      data: { username: `other${stamp}`, password: 'Other!2345' }
+    });
+    const otherToken = (await login.json()).data.accessToken;
+    const created = await other.post(`/account-service/api/v1/accounts`, {
+      headers: { Authorization: `Bearer ${otherToken}` },
+      data: { customerId: otherCustomerId, accountType: 'SAVINGS', balance: 0, active: true }
+    });
+    expect(created.ok()).toBeTruthy();
+    const otherAccount = (await created.json()).data;
+
+    // an account opened by a customer opens empty, whatever balance the request asked for
+    const rich = await other.post('/account-service/api/v1/accounts', {
+      headers: { Authorization: `Bearer ${otherToken}` },
+      data: { customerId: otherCustomerId, accountType: 'CURRENT', balance: 1000000, active: true }
+    });
+    expect(rich.ok()).toBeTruthy();
+    expect(Number((await rich.json()).data.balance)).toBe(0);
+
+    // this customer's own token must not be able to add money to that account
+    const token = await page.evaluate(() => localStorage.getItem('accessToken'));
+    const me = await page.evaluate(() => localStorage.getItem('customerId'));
+    const steal = await request.newContext();
+    const credit = await steal.post(`/account-service/api/v1/accounts/${otherAccount.id}/credit`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { amount: 1000 }
+    });
+    expect(credit.status()).toBe(403);
+    const bank = await steal.post(`/account-service/api/v1/accounts/${otherAccount.id}/internal-credit`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { amount: 1000 }
+    });
+    expect(bank.status()).toBe(403);
+
+    // not even their own account: a customer does not create money
+    const myAccounts = await steal.get(`/account-service/api/v1/accounts/customer/${me}`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    const mine = (await myAccounts.json()).data[0];
+    const own = await steal.post(`/account-service/api/v1/accounts/${mine.id}/credit`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { amount: 1000 }
+    });
+    expect(own.status()).toBe(403);
+
+    // the bank still credits, through an administrator acting as the bank
+    const adminLogin = await steal.post('/user-service/api/v1/auth/login', { data: ADMIN });
+    const adminToken = (await adminLogin.json()).data.accessToken;
+    const byAdmin = await steal.post(`/account-service/api/v1/accounts/${mine.id}/credit`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: { amount: 5 }
+    });
+    expect(byAdmin.ok()).toBeTruthy();
+
+    // and a normal transfer to that customer still goes through (the code is proved in 5g, so it
+    // is off here: this step is about the credit path)
+    await steal.put('/transaction-service/api/v1/transfer-limits', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { dailyLimit: 5000, monthlyLimit: 20000, confirmTransfers: false }
+    });
+    await page.goto('/transfer');
+    await page.getByRole('button', { name: 'To an account number' }).click();
+    await page.getByLabel('Destination account number').fill(otherAccount.accountNumber);
+    await page.getByLabel('Amount').fill('30');
+    await page.getByLabel('Description').fill('To another customer');
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(page.getByText('Transfer completed.')).toBeVisible();
+    await steal.put('/transaction-service/api/v1/transfer-limits', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { dailyLimit: 5000, monthlyLimit: 20000, confirmTransfers: true }
+    });
+    await steal.dispose();
+    await other.dispose();
+  }
+
+  // 5l. A ceiling is one decision with the debit, and a save only changes what it sends
+  {
+    const api = await request.newContext({
+      baseURL: process.env.BASE_URL || 'http://localhost:4200',
+      extraHTTPHeaders: { Authorization: 'Bearer ' + await page.evaluate(() => localStorage.getItem('accessToken')) }
+    });
+    const limitsUrl = '/transaction-service/api/v1/transfer-limits';
+    const me = await page.evaluate(() => localStorage.getItem('customerId'));
+    const accounts = (await (await api.get(`/account-service/api/v1/accounts/customer/${me}`)).json()).data;
+    const fromAccountId = accounts.slice().sort((a: { balance: number }, b: { balance: number }) => b.balance - a.balance)[0].id;
+    const before = (await (await api.get(limitsUrl)).json()).data;
+    expect(before.confirmTransfers).toBe(true);
+
+    // a client that changes only the daily ceiling must not switch the emailed code off
+    await api.put(limitsUrl, { data: { dailyLimit: before.dailyLimit } });
+    const afterCeilingOnlySave = (await (await api.get(limitsUrl)).json()).data;
+    expect(afterCeilingOnlySave.confirmTransfers).toBe(true);
+    console.log('confirmTransfers after a ceiling-only save: ' + afterCeilingOnlySave.confirmTransfers);
+
+    // room for exactly one of these, and five of them arrive at once
+    const sentToday = Number(afterCeilingOnlySave.sentToday);
+    await api.put(limitsUrl, { data: { dailyLimit: sentToday + 60, monthlyLimit: 20000, confirmTransfers: false } });
+    const results = await Promise.all(Array.from({ length: 5 }, () => api.post(
+      '/transaction-service/api/v1/transactions/transfer-to-account',
+      { data: { fromAccountId, toAccountNumber: secondAcctNumber, amount: 50, description: 'Ceiling race' } })));
+    const statuses = results.map(r => r.status());
+    const accepted = statuses.filter(s => s === 200 || s === 201).length;
+    console.log('ceiling race statuses: ' + statuses.join(','));
+    expect(accepted).toBe(1);
+    const afterRace = (await (await api.get(limitsUrl)).json()).data;
+    expect(Number(afterRace.sentToday) - sentToday).toBe(50);
+
+    // back to what the rest of the journey expects
+    await api.put(limitsUrl, { data: { dailyLimit: 5000, monthlyLimit: 20000, confirmTransfers: true } });
+    await api.dispose();
+  }
+
+  // 5m. A customer cannot put a notification in front of another customer
+  {
+    const api = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
+    const myToken = await page.evaluate(() => localStorage.getItem('accessToken'));
+    const me = Number(await page.evaluate(() => localStorage.getItem('customerId')));
+    const body = (customerId: number, title: string) => ({
+      customerId, customerEmail: 'someone@example.com', title, message: title, type: 'GENERAL'
+    });
+    const mine = await api.post('/notification-service/api/v1/notifications', {
+      headers: { Authorization: `Bearer ${myToken}` }, data: body(me, 'Mine to keep')
+    });
+    expect(mine.status()).toBe(201);
+    const someoneElse = await api.post('/notification-service/api/v1/notifications', {
+      headers: { Authorization: `Bearer ${myToken}` }, data: body(me + 1, 'Not mine to send')
+    });
+    expect(someoneElse.status()).toBe(403);
+    const anonymous = await api.post('/notification-service/api/v1/notifications', {
+      data: body(me, 'Not signed in')
+    });
+    expect([401, 403]).toContain(anonymous.status());
+    await api.dispose();
+  }
 
   // 5h. The history is a page at a time: the older rows are reachable, not lost past the tenth
   {
@@ -630,17 +821,49 @@ test('complete banking journey', async ({ page }) => {
   await requestsApi.dispose();
   await adminApi.dispose();
 
-  // 7. Loans: calculator and application
+  // 7. Loans: the bank's products, a quote at the bank's rate, and an application
   await page.goto('/loans');
-  await page.getByRole('button', { name: 'Calculate' }).click();
-  await expect(page.getByText('Monthly payment')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Loans', exact: true })).toBeVisible();
+  const productsPanel = page.locator('.panel', { hasText: 'Loans the bank offers' });
+  await expect(productsPanel.locator('.table tbody tr').first()).toContainText('%');
+  await expect(productsPanel).toContainText('21.75%');
+  const calcPanel = page.locator('.panel', { hasText: 'Loan calculator' });
+  await calcPanel.getByLabel('Loan amount').fill('5000');
+  await calcPanel.getByLabel('Term (months)').fill('12');
+  await calcPanel.getByRole('button', { name: 'Calculate' }).click();
+  await expect(calcPanel.getByText('Monthly payment')).toBeVisible();
+  await expect(calcPanel).toContainText('Starter personal loan');
+  const loanCustomer = Number(await page.evaluate(() => localStorage.getItem('customerId')));
+  const loanApi = await apiAs(page);
+  const loanAccounts = (await (await loanApi.get('/account-service/api/v1/accounts/customer/' + loanCustomer)).json()).data;
+  const savings = loanAccounts.find((a: { accountType: string }) => a.accountType === 'SAVINGS');
+  const current = loanAccounts.find((a: { accountType: string }) => a.accountType === 'CURRENT');
   const applyPanel = page.locator('.panel', { hasText: 'Apply for a loan' });
   await applyPanel.getByLabel('Loan amount').fill('5000');
   await applyPanel.getByLabel('Term (months)').fill('12');
-  await applyPanel.getByLabel(/Interest rate/).fill('12');
+  await applyPanel.getByLabel('Loan type').selectOption('PERSONAL_STARTER');
+  await selectAccount(applyPanel.getByLabel('Disbursement account'), savings.accountNumber);
   await applyPanel.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Application submitted. The bank will review it.')).toBeVisible();
   await shot(page, '08-loans');
+
+  // 7b. The rate belongs to the product: a rate in the request is ignored, and an application the
+  // bank has not decided yet can be cancelled
+  const zeroRateApply = await loanApi.post('/loan-service/api/v1/loans/apply', {
+    data: {
+      customerId: loanCustomer, accountId: savings.id, amount: 6000, termInMonths: 12,
+      interestRate: 0, productCode: 'PERSONAL_STARTER'
+    }
+  });
+  expect(zeroRateApply.status()).toBe(201);
+  const zeroRateLoan = await zeroRateApply.json();
+  expect(zeroRateLoan.interestRate).toBe(21.75);
+  expect(zeroRateLoan.status).toBe('PENDING');
+  expect(zeroRateLoan.monthlyPayment).toBeGreaterThan(0);
+  const cancelZeroRate = await loanApi.put('/loan-service/api/v1/loans/' + zeroRateLoan.id + '/cancel', { data: {} });
+  expect(cancelZeroRate.status()).toBe(200);
+  expect((await cancelZeroRate.json()).status).toBe('CANCELLED');
+  await loanApi.dispose();
 
   // 8. Notifications
   await page.goto('/notifications');
@@ -824,32 +1047,114 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
 
-  // 14. Admin: approve the pending loan, audit log renders
+  // 13c. What the savings account holds before the bank decides on the loan
+  const beforeApproval = await apiAs(page);
+  const balanceBeforePayout = await accountBalance(beforeApproval, savings.id);
+  await beforeApproval.dispose();
+
+  // 14. Admin: approve the pending loan, and the decision reaches the audit log
   await signOut(page);
   await signIn(page, ADMIN.email, ADMIN.password);
-  await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible();
-  const pendingRow = page.locator('.panel', { hasText: 'Pending loan applications' })
-    .locator('.row-between', { hasText: '5,000.00' });
+  await page.goto('/admin/loans');
+  await expect(page.getByRole('heading', { name: 'Loan applications' })).toBeVisible();
+  const pendingRow = page.locator('.request', { hasText: '5,000.00' });
   await expect(pendingRow).toBeVisible();
   await pendingRow.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText('No pending applications.')).toBeVisible();
+  await expect(page.getByText('No applications in this state.')).toBeVisible();
+  await page.goto('/admin/audit');
+  await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toBeVisible();
   await shot(page, '15-admin');
 
-  // 15. Back as the user: the approved loan shows its repayment schedule
+  // 15. Back as the user: the payout arrived, an installment can be repaid, and both move the balance
   await signOut(page);
   await signIn(page, USER.email, USER.password, secret);
+  await signIn(page, USER.username, USER.password, secret);
+  const lifeApi = await apiAs(page);
+  const myLoans = await (await lifeApi.get('/loan-service/api/v1/loans/customer/' + loanCustomer)).json();
+  const loan = myLoans.find((l: { amount: number }) => Number(l.amount) === 5000);
+  expect(loan.status).toBe('ACTIVE');
+  expect(loan.accountId).toBe(savings.id);
+  expect(loan.disbursedAt).toBeTruthy();
+  expect(loan.disbursementReference).toBeTruthy();
+  expect(loan.installmentsTotal).toBe(12);
+
+  const balanceAfterPayout = await accountBalance(lifeApi, loan.accountId);
+  expect(round(balanceAfterPayout - balanceBeforePayout)).toBe(5000);
+
+  await page.goto('/accounts');
+  await expect(page.locator('.panel', { has: page.locator('.acct-link', { hasText: 'Savings' }) }).first())
+    .toContainText(balanceAfterPayout.toLocaleString('en-US', { minimumFractionDigits: 2 }));
+  expect(Number(loan.outstandingBalance)).toBeGreaterThan(5000);
+  const schedule = await (await lifeApi.get('/loan-service/api/v1/loans/' + loan.id + '/repayment-schedule')).json();
+  expect(schedule.length).toBe(12);
+  const dueDates = schedule.map((row: { dueDate: string }) => row.dueDate);
+  expect([...dueDates].sort()).toEqual(dueDates);
+  const firstInstallment = schedule[0];
+  expect(firstInstallment.status).toBe('PENDING');
+  expect(Number(firstInstallment.amountPaid)).toBe(0);
+
+  // the current account cannot cover an installment, so the bank refuses before it moves money
+  const refusedRepayment = await lifeApi.post(
+    '/loan-service/api/v1/loans/' + loan.id + '/repayments/' + firstInstallment.repaymentId + '/pay',
+    { data: { accountId: current.id } });
+  expect(refusedRepayment.status()).toBe(422);
+  expect((await refusedRepayment.json()).code).toBe('INSUFFICIENT_FUNDS');
+
+
   await page.goto('/loans');
-  const approvedLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Approved' });
-  await expect(approvedLoan).toBeVisible();
-  await approvedLoan.getByRole('button', { name: 'Repayment schedule' }).click();
-  await expect(approvedLoan.locator('.table tbody tr')).toHaveCount(12);
-  await expect(approvedLoan.locator('.table tbody tr').first()).toContainText(/\d+\.\d{2}/);
-  await expect(approvedLoan.locator('.table tbody tr').first()).toContainText('Not paid');
+  const activeLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Active' });
+  await expect(activeLoan).toBeVisible();
+  await expect(activeLoan).toContainText('Starter personal loan');
+  await expect(activeLoan).toContainText('0 / 12');
+  await activeLoan.getByRole('button', { name: 'Repayment schedule' }).click();
+  const installmentRows = activeLoan.locator('.table tbody tr');
+  await expect(installmentRows).toHaveCount(12);
+  await expect(installmentRows.first()).toContainText(/\d+\.\d{2}/);
+  await expect(installmentRows.first()).toContainText('Not paid');
   await shot(page, '16-loan-schedule');
 
+  await selectAccount(activeLoan.getByLabel('Repay from'), savings.accountNumber);
+  await installmentRows.first().getByRole('button', { name: 'Repay' }).click();
+  await expect(activeLoan.getByText('Installment paid.')).toBeVisible();
+  await expect(activeLoan).toContainText('1 / 12');
+
+  const scheduleAfterPay = await (await lifeApi.get(
+    '/loan-service/api/v1/loans/' + loan.id + '/repayment-schedule')).json();
+  console.log('schedule after repayment: ' + JSON.stringify(scheduleAfterPay.slice(0, 2)));
+  expect(scheduleAfterPay[0].repaymentId, 'the first row is the installment that was paid')
+    .toBe(firstInstallment.repaymentId);
+  expect(scheduleAfterPay[0].status, 'first row after repayment: ' + JSON.stringify(scheduleAfterPay[0]))
+    .toBe('PAID');
+  expect(scheduleAfterPay[0].paidOn).toBeTruthy();
+  expect(scheduleAfterPay[1].status).toBe('PENDING');
+
+  // what the bank kept, read back from the server rather than from the page that just moved it
+  await page.reload();
+  const repaidLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Active' });
+  await expect(repaidLoan).toContainText('1 / 12');
+  await repaidLoan.getByRole('button', { name: 'Repayment schedule' }).click();
+  const repaidRows = repaidLoan.locator('.table tbody tr');
+  await expect(repaidRows).toHaveCount(12);
+  await expect(repaidRows.first()).toContainText('Paid');
+  await expect(repaidRows.nth(1)).toContainText('Not paid');
+
+  const balanceAfterRepayment = await accountBalance(lifeApi, savings.id);
+  expect(round(balanceAfterPayout - balanceAfterRepayment)).toBe(Number(firstInstallment.amountDue));
+
+  await page.goto('/accounts');
+  await expect(page.locator('.panel', { has: page.locator('.acct-link', { hasText: 'Savings' }) }).first())
+    .toContainText(balanceAfterRepayment.toLocaleString('en-US', { minimumFractionDigits: 2 }));
+  await page.locator('.panel', { has: page.locator('.acct-link', { hasText: 'Savings' }) })
+    .first().locator('.acct-link').click();
+  await expect(page.locator('.table tbody tr', { hasText: 'Loan payout' }).first()).toBeVisible();
+  await expect(page.locator('.table tbody tr', { hasText: 'Loan repayment' }).first()).toBeVisible();
+  await shot(page, '16b-loan-repayment');
+  await lifeApi.dispose();
+
   // 16. Dark theme across the inner pages
+  await page.goto('/loans');
+  await expect(page.getByRole('heading', { name: 'Loans', exact: true })).toBeVisible();
   await page.getByLabel('Switch theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.waitForTimeout(400); // let the theme fade finish before the shots

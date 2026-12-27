@@ -39,7 +39,7 @@ class AdminCustomerEndpointsRefuseCustomerTokenTest {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new AdminCustomerController(mock(AdminCustomerService.class)))
                 .setControllerAdvice(new CustomerFailureAdvice(new SimpleMeterRegistry()))
-                .addFilters(new IdentityFilter(new TokenVerifier(SECRET, false)))
+                .addFilters(new IdentityFilter(new TokenVerifier(SECRET)))
                 .build();
     }
 

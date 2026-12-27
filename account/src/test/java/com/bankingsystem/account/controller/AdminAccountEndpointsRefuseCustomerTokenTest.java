@@ -48,7 +48,7 @@ class AdminAccountEndpointsRefuseCustomerTokenTest {
                 .standaloneSetup(new AdminAccountController(mock(AdminAccountService.class),
                         mock(AccountAuditTrail.class)))
                 .setControllerAdvice(new AccountFailureAdvice(new SimpleMeterRegistry()))
-                .addFilters(new IdentityFilter(new TokenVerifier(SECRET, false)))
+                .addFilters(new IdentityFilter(new TokenVerifier(SECRET)))
                 .build();
     }
 
