@@ -38,6 +38,15 @@ public final class CallerIdentity {
         }
     }
 
+    /** The customer the caller acts for, or a failure when there is none. */
+    public static Long requireCustomerId() {
+        Long caller = customerId();
+        if (caller == null && !isAdmin()) {
+            throw new ForbiddenOperationException("Caller identity is required");
+        }
+        return caller;
+    }
+
     public static void requireAdmin() {
         if (!isAdmin()) {
             throw new ForbiddenOperationException("Only administrators can do this");
