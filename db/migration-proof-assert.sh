@@ -48,6 +48,12 @@ expect "seeded beneficiary survived"          transaction "select count(*) from 
 
 expect "notification message is text"         notification "select count(*) from information_schema.columns where table_name = 'notifications' and column_name = 'message' and data_type = 'text'" 1
 
+expect "request keys are scoped to a customer"      transaction "select count(*) from pg_constraint where conname = 'uk_transactions_customer_idempotency'" 1
+expect "no bank-wide transaction key constraint"    transaction "select count(*) from pg_constraint where conname = 'transactions_idempotency_key_key'" 0
+expect "bill request keys are scoped to a customer" transaction "select count(*) from pg_constraint where conname = 'uk_bill_payments_customer_idempotency'" 1
+expect "no bank-wide bill key constraint"           transaction "select count(*) from pg_constraint where conname = 'bill_payments_idempotency_key_key'" 0
+expect "seeded transactions carry no customer"      transaction "select count(*) from transactions where id between 900001 and 900006 and customer_id is null" 6
+
 echo "Checking the transaction state rename"
 expect "seeded transactions survived"         transaction "select count(*) from transactions where id between 900001 and 900004" 4
 expect "a completed transaction is COMPLETED" transaction "select count(*) from transactions where id = 900001 and status = 'COMPLETED'" 1

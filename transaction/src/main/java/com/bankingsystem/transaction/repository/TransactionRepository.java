@@ -37,7 +37,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     List<Transaction> findByAccountIdAndTransactionDateBetweenOrderByTransactionDateAsc(Long accountId,
             LocalDateTime from, LocalDateTime to);
 
-    Optional<Transaction> findByIdempotencyKey(String idempotencyKey);
+    Optional<Transaction> findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
 
     /** What these accounts sent out in a period, so a transfer ceiling can be measured against it. */
     @Query("""

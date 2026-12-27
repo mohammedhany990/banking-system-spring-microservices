@@ -50,13 +50,12 @@ public class TransactionService {
     public TransactionResponse deposit(DepositRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
 
-        Transaction duplicate = findDuplicate(idempotencyKey);
+        AccountDto account = getAccountOrThrow(request.getAccountId());
+        CallerIdentity.requireOwnership(account.getCustomerId());
+        Transaction duplicate = findDuplicate(account.getCustomerId(), idempotencyKey);
         if (duplicate != null) {
             return duplicateResponse(duplicate);
         }
-
-        AccountDto account = getAccountOrThrow(request.getAccountId());
-        CallerIdentity.requireOwnership(account.getCustomerId());
         if (!account.isActive()) {
             throw new InvalidTransactionException("Cannot deposit to an inactive account");
         }
@@ -66,6 +65,7 @@ public class TransactionService {
 
         Transaction transaction = saveTransaction(Transaction.builder()
                 .accountId(account.getId())
+                .customerId(account.getCustomerId())
                 .amount(request.getAmount())
                 .type(TransactionType.DEPOSIT)
                 .direction(TransactionDirection.IN)
@@ -86,13 +86,12 @@ public class TransactionService {
     public TransactionResponse withdraw(WithdrawRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
 
-        Transaction duplicate = findDuplicate(idempotencyKey);
+        AccountDto account = getAccountOrThrow(request.getAccountId());
+        CallerIdentity.requireOwnership(account.getCustomerId());
+        Transaction duplicate = findDuplicate(account.getCustomerId(), idempotencyKey);
         if (duplicate != null) {
             return duplicateResponse(duplicate);
         }
-
-        AccountDto account = getAccountOrThrow(request.getAccountId());
-        CallerIdentity.requireOwnership(account.getCustomerId());
         if (!account.isActive()) {
             throw new InvalidTransactionException("Cannot withdraw from an inactive account");
         }
@@ -102,6 +101,7 @@ public class TransactionService {
 
         Transaction transaction = saveTransaction(Transaction.builder()
                 .accountId(account.getId())
+                .customerId(account.getCustomerId())
                 .amount(request.getAmount())
                 .type(TransactionType.WITHDRAWAL)
                 .direction(TransactionDirection.OUT)
@@ -130,13 +130,12 @@ public class TransactionService {
             throw new InvalidTransactionException("Cannot transfer to the same account");
         }
 
-        Transaction duplicate = findDuplicate(idempotencyKey);
+        AccountDto sender = getAccountOrThrow(request.getFromAccountId());
+        CallerIdentity.requireOwnership(sender.getCustomerId());
+        Transaction duplicate = findDuplicate(sender.getCustomerId(), idempotencyKey);
         if (duplicate != null) {
             return duplicateResponse(duplicate);
         }
-
-        AccountDto sender = getAccountOrThrow(request.getFromAccountId());
-        CallerIdentity.requireOwnership(sender.getCustomerId());
         requireTransferCode(sender.getCustomerId(), confirmationId, transferCode);
         return transferInternal(sender, getAccountOrThrow(request.getToAccountId()), request.getAmount(),
                 request.getDescription(), idempotencyKey);
@@ -154,13 +153,12 @@ public class TransactionService {
                 || request.getToAccountNumber() == null || request.getToAccountNumber().isBlank()) {
             throw new InvalidTransactionException("A source account, a destination account number and a positive amount are required");
         }
-        Transaction duplicate = findDuplicate(idempotencyKey);
+        AccountDto sender = getAccountOrThrow(request.getFromAccountId());
+        CallerIdentity.requireOwnership(sender.getCustomerId());
+        Transaction duplicate = findDuplicate(sender.getCustomerId(), idempotencyKey);
         if (duplicate != null) {
             return duplicateResponse(duplicate);
         }
-
-        AccountDto sender = getAccountOrThrow(request.getFromAccountId());
-        CallerIdentity.requireOwnership(sender.getCustomerId());
         requireTransferCode(sender.getCustomerId(), confirmationId, transferCode);
 
         AccountDto receiver;
@@ -212,6 +210,7 @@ public class TransactionService {
             }
             saveTransaction(Transaction.builder()
                     .accountId(sender.getId())
+                    .customerId(sender.getCustomerId())
                     .relatedAccountId(receiver.getId())
                     .amount(amount)
                     .type(TransactionType.TRANSFER)
@@ -227,6 +226,7 @@ public class TransactionService {
 
         Transaction senderTransaction = saveTransaction(Transaction.builder()
                 .accountId(sender.getId())
+                .customerId(sender.getCustomerId())
                 .relatedAccountId(receiver.getId())
                 .counterpartyAccountNumber(receiver.getAccountNumber())
                 .amount(amount)
@@ -241,6 +241,7 @@ public class TransactionService {
 
         transactionRepository.save(Transaction.builder()
                 .accountId(receiver.getId())
+                .customerId(receiver.getCustomerId())
                 .relatedAccountId(sender.getId())
                 .counterpartyAccountNumber(sender.getAccountNumber())
                 .amount(amount)
@@ -312,10 +313,21 @@ public class TransactionService {
                 "standing-order-" + order.getId() + "-" + order.getNextExecutionDate());
     }
 
-    public void executeBillDebit(Long accountId, BigDecimal amount, String description, String idempotencyKey) {
+    /**
+     * The bill payment's debit. The ledger decides whether it already happened: the caller wrote
+     * the bill down first, so a retry after a lost answer finds the money already moved here and
+     * is answered from the ledger instead of being charged a second time.
+     */
+    public void executeBillDebit(Long customerId, Long accountId, BigDecimal amount, String description,
+            String idempotencyKey) {
+        if (billDebitApplied(customerId, idempotencyKey)) {
+            log.info("The bill debit {} on account {} is already in the ledger", idempotencyKey, accountId);
+            return;
+        }
         AccountDto updated = debitAccount(accountId, amount);
         saveTransaction(Transaction.builder()
                 .accountId(accountId)
+                .customerId(customerId)
                 .amount(amount)
                 .type(TransactionType.BILL_PAYMENT)
                 .direction(TransactionDirection.OUT)
@@ -326,6 +338,22 @@ public class TransactionService {
                 .idempotencyKey(idempotencyKey)
                 .build(), null);
         log.info("Bill debit of {} on account {} new balance {}", amount, accountId, updated.getBalance());
+    }
+
+    /** Whether this customer's ledger already holds the debit for that request key. */
+    public boolean billDebitApplied(Long customerId, String idempotencyKey) {
+        if (customerId == null || idempotencyKey == null || idempotencyKey.isBlank()) {
+            return false;
+        }
+        Transaction applied = transactionRepository
+                .findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey).orElse(null);
+        if (applied == null) {
+            return false;
+        }
+        if (applied.getType() != TransactionType.BILL_PAYMENT) {
+            throw new InvalidTransactionException("That request key was already used for another transaction");
+        }
+        return true;
     }
 
     public PageResponse<TransactionResponse> getAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
@@ -434,11 +462,16 @@ public class TransactionService {
         }
     }
 
-    private Transaction findDuplicate(String idempotencyKey) {
-        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+    /**
+     * A repeat of a request this customer already made, found in their own ledger. The key is
+     * looked up with the customer, never on its own: another customer picking the same key is
+     * not a retry of this one, and must not be answered with this one's transaction.
+     */
+    private Transaction findDuplicate(Long customerId, String idempotencyKey) {
+        if (customerId == null || idempotencyKey == null || idempotencyKey.isBlank()) {
             return null;
         }
-        return transactionRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
+        return transactionRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey).orElse(null);
     }
 
     private TransactionResponse duplicateResponse(Transaction existing) {
@@ -452,7 +485,8 @@ public class TransactionService {
             return transactionRepository.save(transaction);
         } catch (DataIntegrityViolationException e) {
             if (idempotencyKey != null) {
-                Transaction existing = transactionRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
+                Transaction existing = transactionRepository
+                        .findByCustomerIdAndIdempotencyKey(transaction.getCustomerId(), idempotencyKey).orElse(null);
                 if (existing != null) {
                     return existing;
                 }

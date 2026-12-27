@@ -529,17 +529,43 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('.badge.off', { hasText: 'Stopped' }).first()).toBeVisible();
 
-  // 10. Bill payment: pay a bill and see it in history
+  // 10. Bill payment: the catalogue is codes the screen translates, and the bill is shown
+  //     before it is charged, so a single click cannot take money out of the account.
   await page.goto('/bills');
   await expect(page.getByRole('heading', { name: 'Bill payment' })).toBeVisible();
   const billerSelect = page.getByLabel('Biller');
   await expect(billerSelect.locator('option').first()).toBeAttached();
   await billerSelect.selectOption({ index: 0 });
+  await expect(billerSelect.locator('option:checked')).toHaveText('Electricity Company');
+  await setLanguage(page, 'العربية');
+  await expect(billerSelect.locator('option:checked')).toHaveText('شركة الكهرباء');
+  await setLanguage(page, 'English');
+
   await page.getByLabel('Bill reference').fill('INV-1001');
   await page.getByLabel('Amount').fill('75');
   await page.getByRole('button', { name: 'Pay bill' }).click();
+
+  // The click asks first: biller, reference and amount, with nothing charged yet.
+  await expect(page.getByText('Pay this bill?')).toBeVisible();
+  const confirmRow = page.locator('.confirm-row');
+  await expect(confirmRow).toContainText('Electricity Company');
+  await expect(confirmRow).toContainText('INV-1001');
+  await expect(confirmRow).toContainText('75.00');
+  await confirmRow.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.confirm-row')).toHaveCount(0);
+  await expect(page.locator('.table tbody tr')).toHaveCount(0);
+
+  // A mistyped amount is refused on the screen, before anything is sent.
+  await page.getByLabel('Amount').fill('999999');
+  await expect(page.locator('.panel .error', { hasText: 'That is above' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pay bill' })).toBeDisabled();
+
+  await page.getByLabel('Amount').fill('75');
+  await page.getByRole('button', { name: 'Pay bill' }).click();
+  await page.locator('.confirm-row').getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('Bill paid.')).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toContainText('INV-1001');
+  await expect(page.locator('.table tbody tr').first()).toContainText('Electricity Company');
   await expect(page.locator('.table tbody tr').first()).toContainText('Paid');
   await shot(page, '11-bills');
 
