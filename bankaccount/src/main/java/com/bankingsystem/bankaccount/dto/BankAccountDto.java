@@ -21,6 +21,8 @@ public class BankAccountDto {
 
     private String accountNumber;
 
+    private String iban;
+
     private BigDecimal balance;
 
     private AccountType accountType;

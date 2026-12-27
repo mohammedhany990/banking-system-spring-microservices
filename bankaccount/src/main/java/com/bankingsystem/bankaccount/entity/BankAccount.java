@@ -33,6 +33,12 @@ public class BankAccount {
     @Column(unique = true, nullable = false)
     private String accountNumber;
 
+    @Column(unique = true, length = 34)
+    private String iban;
+
+    @Column(name = "legacy_account_number")
+    private String legacyAccountNumber;
+
     private BigDecimal balance;
 
     @Enumerated(EnumType.STRING)

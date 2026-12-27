@@ -24,6 +24,13 @@ public interface BankAccountRepo extends JpaRepository<BankAccount, Long> {
 
     List<BankAccount> findByAccountNumber(String accountNumber);
 
+    List<BankAccount> findByAccountNumberOrLegacyAccountNumber(String accountNumber, String legacyAccountNumber);
+
+    List<BankAccount> findByIbanIsNull();
+
+    @Query(value = "select nextval('account_number_seq')", nativeQuery = true)
+    Long nextAccountNumberSequence();
+
     List<BankAccount> findByAccountType(AccountType accountType);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

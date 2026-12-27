@@ -25,10 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.text.MessageFormat;
-import java.time.Year;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -45,6 +43,7 @@ public class BankAccountService {
             "Hello {0}, your bank account with number {1} has been {2} successfully.";
 
     private final BankAccountRepo bankAccountRepo;
+    private final AccountNumberGenerator accountNumberGenerator;
     private final BankAccountMapper bankAccountMapper;
     private final CustomerClient customerClient;
     private final NotificationClient notificationClient;
@@ -69,7 +68,10 @@ public class BankAccountService {
 
         BankAccount bankAccount = bankAccountMapper.toEntity(dto);
         bankAccount.setActive(true);
-        bankAccount.setAccountNumber(generateAccountNumber());
+        String accountNumber = accountNumberGenerator.accountNumberFor(
+                dto.getAccountType(), bankAccountRepo.nextAccountNumberSequence());
+        bankAccount.setAccountNumber(accountNumber);
+        bankAccount.setIban(accountNumberGenerator.ibanFor(accountNumber));
 
         BankAccount savedAccount = bankAccountRepo.saveAndFlush(bankAccount);
 
@@ -143,12 +145,14 @@ public class BankAccountService {
         if (accountNumber == null || accountNumber.trim().isEmpty()) {
             throw new InvalidBankAccountOperationException("Account number cannot be null or empty");
         }
-        BankAccount account = bankAccountRepo.findByAccountNumber(accountNumber.trim()).stream()
+        String trimmed = accountNumber.trim();
+        BankAccount account = bankAccountRepo.findByAccountNumberOrLegacyAccountNumber(trimmed, trimmed).stream()
                 .findFirst()
                 .orElseThrow(() -> new BankAccountNotFoundException("No account matches that number"));
         return BankAccountDto.builder()
                 .id(account.getId())
                 .accountNumber(account.getAccountNumber())
+                .iban(account.getIban())
                 .active(account.isActive())
                 .build();
     }
@@ -277,15 +281,4 @@ public class BankAccountService {
         }
     }
 
-    private String generateAccountNumber() {
-        String year = String.valueOf(Year.now());
-        for (int attempts = 0; attempts < 10; attempts++) {
-            String random = UUID.randomUUID().toString().replaceAll("-", "").substring(0, 8);
-            String accountNumber = year + random;
-            if (!bankAccountRepo.existsByAccountNumber(accountNumber)) {
-                return accountNumber;
-            }
-        }
-        throw new RuntimeException("Failed to generate unique account number after multiple attempts");
-    }
 }
