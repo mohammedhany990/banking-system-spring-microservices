@@ -66,10 +66,6 @@ import { ThemeService } from '../core/theme.service';
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>
           <span>{{ 'nav.settings' | t }}</span>
         </a>
-        <a *ngIf="isAdmin" routerLink="/admin" routerLinkActive="active" (click)="menuOpen = false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10v-6z"/><path d="m9 12 2 2 4-4.5"/></svg>
-          <span>{{ 'nav.admin' | t }}</span>
-        </a>
       </nav>
       <div class="sidebar-footer">
         <button class="lang-btn" (click)="translate.toggle()">{{ translate.lang === 'en' ? 'العربية' : 'English' }}</button>
@@ -97,6 +93,9 @@ import { ThemeService } from '../core/theme.service';
           <span class="avatar" aria-hidden="true">{{ initials }}</span>
           <span class="user-name">{{ profile?.fullName }}</span>
         </span>
+        <!-- Added by the security/admin branch: the admin area has its own frame at /admin, so the
+             only entry point here is a link in the topbar and only an administrator sees it. -->
+        <a *ngIf="isAdmin" class="link" routerLink="/admin">{{ 'nav.admin' | t }}</a>
         <button class="link" (click)="auth.logout()">{{ 'nav.signOut' | t }}</button>
       </header>
       <main class="content">
