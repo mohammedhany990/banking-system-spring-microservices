@@ -19,4 +19,7 @@ public class LoginRequest {
     private String password;
 
     private String totpCode;
+
+    /** The IANA time zone the browser reports, used only as a rough location for the session list. */
+    private String clientTimeZone;
 }

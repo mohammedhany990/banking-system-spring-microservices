@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.bankingsystem.user.device.ClientDevice;
 import com.bankingsystem.user.dto.ChangePasswordRequest;
 import com.bankingsystem.user.dto.ForgotPasswordRequest;
 import com.bankingsystem.user.dto.LoginRequest;
@@ -26,6 +27,7 @@ import com.bankingsystem.user.service.PasswordResetEmailDispatcher;
 import com.bankingsystem.user.service.PasswordResetService;
 import com.bankingsystem.user.service.UserService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -72,11 +74,13 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request,
+            HttpServletRequest servletRequest) {
+        ClientDevice device = ClientDevice.from(servletRequest, request.getClientTimeZone());
         return ResponseEntity.ok(ApiResponse.<LoginResponse>builder()
                 .success(true)
                 .message("Login successful")
-                .data(userService.login(request))
+                .data(userService.login(request, device))
                 .build());
     }
 

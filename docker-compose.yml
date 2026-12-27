@@ -288,6 +288,35 @@ services:
       - banking
     restart: unless-stopped
 
+  # The admin area's backend. It owns no database: it reads and writes through the services that
+  # own the data, forwarding the administrator's token so each of them checks the role itself.
+  admin:
+    build:
+      context: .
+      dockerfile: admin/Dockerfile
+    container_name: banking-admin
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8889
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-}
+      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+    depends_on:
+      eureka-server:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      user:
+        condition: service_started
+      customer:
+        condition: service_started
+      account:
+        condition: service_started
+    ports:
+      - "8088:8088"
+    networks:
+      - banking
+    restart: unless-stopped
+
   frontend:
     build:
       context: ./frontend

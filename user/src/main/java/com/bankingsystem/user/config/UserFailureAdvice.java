@@ -62,6 +62,14 @@ public class UserFailureAdvice {
                 .body(ApiResponse.failed("INVALID_CREDENTIALS", "Wrong username or password"));
     }
 
+    @ExceptionHandler({ org.springframework.security.authentication.DisabledException.class,
+            org.springframework.security.authentication.LockedException.class })
+    public ResponseEntity<ApiResponse<Void>> onSuspendedAccount(Exception exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiResponse.failed("ACCOUNT_SUSPENDED",
+                        "This account is suspended. Contact the bank."));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponse<Void>> onInvalidArgument(IllegalArgumentException exception) {
         return ResponseEntity.badRequest()

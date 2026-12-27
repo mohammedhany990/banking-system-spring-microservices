@@ -3,12 +3,15 @@ package com.bankingsystem.user.service;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.user.client.CustomerClient;
 import com.bankingsystem.user.config.JwtService;
+import com.bankingsystem.user.config.SignedInSession;
+import com.bankingsystem.user.device.ClientDevice;
 import com.bankingsystem.user.dto.ChangePasswordRequest;
 import com.bankingsystem.user.dto.CustomerDto;
 import com.bankingsystem.user.dto.LoginRequest;
@@ -16,11 +19,14 @@ import com.bankingsystem.user.dto.LoginResponse;
 import com.bankingsystem.user.dto.RegisterRequest;
 import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
+import com.bankingsystem.user.entity.DeviceSession;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
+import com.bankingsystem.user.exception.CurrentPasswordIncorrectException;
 import com.bankingsystem.user.exception.EmailTakenException;
 import com.bankingsystem.user.exception.UsernameTakenException;
 import com.bankingsystem.user.exception.InvalidTotpCodeException;
+import com.bankingsystem.user.exception.PasswordConfirmationMismatchException;
 import com.bankingsystem.user.exception.TotpRequiredException;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.user.repository.UserRepository;
@@ -38,6 +44,9 @@ public class UserService {
     private final BCryptPasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final RefreshTokenService refreshTokenService;
+    private final SessionService sessionService;
+    private final SignInHistory signInHistory;
+    private final SecurityNotice securityNotice;
     private final TotpService totpService;
     private final CustomerClient customerClient;
     private final AuditService auditService;
@@ -85,9 +94,16 @@ public class UserService {
         return toResponse(savedUser);
     }
 
-    public LoginResponse login(LoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+    public LoginResponse login(LoginRequest request, ClientDevice device) {
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+        } catch (AuthenticationException e) {
+            User known = userRepository.findByUsername(request.getUsername()).orElse(null);
+            signInHistory.record(request.getUsername(), known, false, failureCodeOf(e), device);
+            throw e;
+        }
 
         User user = (User) authentication.getPrincipal();
 
@@ -96,19 +112,28 @@ public class UserService {
                 throw new TotpRequiredException();
             }
             if (!totpService.verifyCode(user.getTotpSecret(), request.getTotpCode())) {
+                signInHistory.record(request.getUsername(), user, false, "INVALID_TOTP_CODE", device);
                 auditService.record(user, "LOGIN_FAILED", "Invalid authenticator code");
                 throw new InvalidTotpCodeException();
             }
         }
 
-        auditService.record(user, "LOGIN_SUCCESS", "Logged in");
-        return issueTokens(user);
+        boolean newDevice = sessionService.isNewDevice(user.getId(), device);
+        DeviceSession session = sessionService.open(user, device);
+        signInHistory.record(request.getUsername(), user, true, null, device);
+        auditService.record(user, "LOGIN_SUCCESS", "Signed in from " + device.label());
+        if (newDevice) {
+            securityNotice.newDevice(user, device.label(), device.roughLocation());
+        }
+        return issueTokens(user, session);
     }
 
     public LoginResponse refresh(String rawRefreshToken) {
         RefreshTokenService.IssuedToken rotated = refreshTokenService.rotate(rawRefreshToken);
         User user = rotated.entity().getUser();
-        String accessToken = jwtService.generateAccessToken(user);
+        String accessToken = jwtService.generateAccessToken(user, rotated.entity().getSession() == null
+                ? null
+                : rotated.entity().getSession().getId());
         return LoginResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(rotated.rawToken())
@@ -122,7 +147,7 @@ public class UserService {
     }
 
     public void logout(String rawRefreshToken) {
-        refreshTokenService.revoke(rawRefreshToken);
+        refreshTokenService.endSessionOf(rawRefreshToken);
     }
 
     public UserResponse getProfile(User user) {
@@ -157,6 +182,7 @@ public class UserService {
         managed.setTotpEnabled(true);
         userRepository.save(managed);
         auditService.record(managed, "TOTP_ENABLED", "Two-factor authentication enabled");
+        securityNotice.twoFactorChanged(managed, true);
     }
 
     @Transactional
@@ -173,24 +199,36 @@ public class UserService {
         managed.setTotpSecret(null);
         userRepository.save(managed);
         auditService.record(managed, "TOTP_DISABLED", "Two-factor authentication disabled");
+        securityNotice.twoFactorChanged(managed, false);
     }
 
+    /**
+     * Changing the password signs out every other device. That is the point of changing it: if
+     * someone else is signed in, the new password is what pushes them out.
+     */
     @Transactional
     public void changePassword(User user, ChangePasswordRequest request) {
+        if (!request.getNewPassword().equals(request.getConfirmNewPassword())) {
+            throw new PasswordConfirmationMismatchException();
+        }
         User managed = userRepository.findById(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (!passwordEncoder.matches(request.getCurrentPassword(), managed.getPassword())) {
-            throw new IllegalArgumentException("Current password is incorrect");
+            throw new CurrentPasswordIncorrectException();
         }
         managed.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(managed);
-        refreshTokenService.revokeAll(managed);
-        auditService.record(managed, "PASSWORD_CHANGED", "Password changed, all sessions revoked");
+
+        Long currentSession = SignedInSession.current();
+        int ended = sessionService.endAllExcept(managed.getId(), currentSession);
+        auditService.record(managed, "PASSWORD_CHANGED",
+                ended == 0 ? "Password changed" : "Password changed, " + ended + " other session(s) signed out");
+        securityNotice.passwordChanged(managed);
     }
 
-    private LoginResponse issueTokens(User user) {
-        String accessToken = jwtService.generateAccessToken(user);
-        RefreshTokenService.IssuedToken refresh = refreshTokenService.issue(user);
+    private LoginResponse issueTokens(User user, DeviceSession session) {
+        String accessToken = jwtService.generateAccessToken(user, session == null ? null : session.getId());
+        RefreshTokenService.IssuedToken refresh = refreshTokenService.issue(user, session);
         return LoginResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refresh.rawToken())
@@ -201,6 +239,16 @@ public class UserService {
                 .customerId(user.getCustomerId())
                 .totpEnabled(user.isTotpEnabled())
                 .build();
+    }
+
+    private String failureCodeOf(AuthenticationException failure) {
+        if (failure instanceof org.springframework.security.authentication.DisabledException) {
+            return "ACCOUNT_SUSPENDED";
+        }
+        if (failure instanceof org.springframework.security.authentication.LockedException) {
+            return "ACCOUNT_LOCKED";
+        }
+        return "INVALID_CREDENTIALS";
     }
 
     private UserResponse toResponse(User user) {

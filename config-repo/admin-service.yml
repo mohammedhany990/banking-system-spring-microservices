@@ -1,0 +1,6 @@
+# No datasource: this service owns no tables.
+jwt:
+  secret: ${JWT_SECRET:}
+
+banking:
+  dev-mode: ${BANKING_DEV_MODE:false}
