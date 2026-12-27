@@ -154,6 +154,17 @@ One id, then:
 docker compose logs | grep <trace-id>
 ```
 
+### Statements and PDF
+
+The statement page prints through the browser: Print / Save as PDF opens the browser's dialog
+and the file comes from its own engine. That is deliberate, not a shortcut. A server-side PDF
+library renders Arabic letters unjoined and in the wrong order, and I checked that by building
+one and looking at the page: the Arabic was missing and only the numbers came through. The
+browser shapes both languages correctly.
+
+If a one-click server-generated PDF is wanted later, the honest route is a headless browser in
+the stack, because the shaping is the part that fails, not the PDF writing.
+
 ### Seeing the waterfall (optional)
 
 The Zipkin container is behind a compose profile and does not start by default. It is one
