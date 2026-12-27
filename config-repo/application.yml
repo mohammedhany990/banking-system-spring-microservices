@@ -41,14 +41,21 @@ management:
       jvm.classes: false
       process.files: false
   tracing:
+    enabled: true
     sampling:
       probability: 1.0
+    # Spans are always created and always reach the logs. Exporting them to a collector is
+    # what the tracing profile turns on, and nothing is sent anywhere when it is off.
     export:
       enabled: ${TRACING_EXPORT:false}
+    propagation:
+      type: w3c
   zipkin:
     tracing:
       endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
 
 logging:
   pattern:
-    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "
+    # The trace id and span id from the tracing context, on every line. This is what makes
+    # one request greppable across the gateway and every service it touched.
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
