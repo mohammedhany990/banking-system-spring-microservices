@@ -6,6 +6,7 @@ import { BankingService, Account, Page, TransactionItem } from '../../core/banki
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-account-detail',
@@ -44,6 +45,7 @@ import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-fo
         <a class="inline-btn" [routerLink]="['/accounts', id, 'statement']"
            [queryParams]="{ from: from || null, to: to || null }">{{ 'statements.openPdf' | t }}</a>
       </div>
+      <div class="error" *ngIf="historyError">{{ historyError | t }}</div>
       <table class="table" *ngIf="page && page.content.length > 0">
         <thead><tr>
           <th>{{ 'common.date' | t }}</th><th>{{ 'common.description' | t }}</th>
@@ -58,7 +60,7 @@ import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-fo
           </tr>
         </tbody>
       </table>
-      <p class="muted" *ngIf="page && page.content.length === 0">{{ 'common.none' | t }}</p>
+      <p class="muted" *ngIf="page && page.content.length === 0 && !historyError">{{ 'common.none' | t }}</p>
       <div class="pager" *ngIf="page && page.totalPages > 1">
         <button class="link" (click)="loadPage(page.number - 1)" [disabled]="page.number === 0">‹</button>
         <span>{{ page.number + 1 }} / {{ page.totalPages }}</span>
@@ -80,6 +82,7 @@ export class AccountDetailComponent implements OnInit {
   minAmount: number | null = null;
   maxAmount: number | null = null;
   search = '';
+  historyError = '';
   id = 0;
 
   ngOnInit() {
@@ -89,12 +92,16 @@ export class AccountDetailComponent implements OnInit {
   }
 
   loadPage(n: number) {
+    this.historyError = '';
     this.banking.history(this.id, this.asIso(this.from), this.asIso(this.to, true), n, 20, {
       type: this.type || undefined,
       minAmount: this.minAmount ?? undefined,
       maxAmount: this.maxAmount ?? undefined,
       search: this.search.trim() || undefined
-    }).subscribe(p => this.page = p);
+    }).subscribe({
+      next: p => this.page = p,
+      error: e => { this.page = null; this.historyError = errorKey(e); }
+    });
   }
 
   clearFilters() {

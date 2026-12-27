@@ -6,6 +6,7 @@ import { BankingService, Account, TransactionItem } from '../../core/banking.ser
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-dashboard',
@@ -46,6 +47,7 @@ import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
     </div>
 
     <h2>{{ 'dashboard.recentTransactions' | t }}</h2>
+    <div class="error" *ngIf="recentError">{{ recentError | t }}</div>
     <div class="panel" *ngIf="recent.length > 0; else noTx">
       <div class="tx-row" *ngFor="let tx of recent">
         <span class="tx-type" [class.neg]="tx.transactionType !== 'DEPOSIT'">{{ tx.transactionType | label:'txnType' }}</span>
@@ -56,7 +58,7 @@ import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
         <span class="muted small-text">{{ tx.transactionDate | localDate:'datetime' }}</span>
       </div>
     </div>
-    <ng-template #noTx><p class="muted">{{ 'common.none' | t }}</p></ng-template>
+    <ng-template #noTx><p class="muted" *ngIf="!recentError">{{ 'common.none' | t }}</p></ng-template>
   </div>
   <p class="muted" *ngIf="!profile">{{ 'common.loading' | t }}</p>`
 })
@@ -67,6 +69,7 @@ export class DashboardComponent implements OnInit {
   profile: UserProfile | null = null;
   accounts: Account[] = [];
   recent: TransactionItem[] = [];
+  recentError = '';
 
   get firstName(): string {
     return this.profile?.fullName?.split(' ')[0] || '';
@@ -83,8 +86,10 @@ export class DashboardComponent implements OnInit {
       this.banking.getMyAccounts(p.customerId).subscribe(accounts => {
         this.accounts = accounts;
         if (accounts.length > 0) {
-          this.banking.history(accounts[0].id, null, null, 0, 5)
-            .subscribe(page => this.recent = page.content);
+          this.banking.history(accounts[0].id, null, null, 0, 5).subscribe({
+            next: page => this.recent = page.content,
+            error: e => this.recentError = errorKey(e)
+          });
         }
       });
     });

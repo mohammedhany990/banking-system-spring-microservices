@@ -351,9 +351,14 @@ test('complete banking journey', async ({ page }) => {
     await page.setViewportSize(vp);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
+    // The recent list is a paged call; a page that failed to load must not read as "no transactions".
+    await expect(page.locator('.tx-row').first()).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.goto('/transfer');
     await expectNoHorizontalScroll(page);
+    if (vp.width === 375) {
+      await page.screenshot({ path: 'e2e/screenshots/25-mobile-transfer.png', fullPage: true });
+    }
   }
 
   // 19. Phone: the drawer opens, lists every page, navigates and closes
