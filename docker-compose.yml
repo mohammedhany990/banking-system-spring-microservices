@@ -151,6 +151,9 @@ services:
       # --profile tracing. Off by default so a normal start pays nothing for a collector.
       TRACING_EXPORT: ${TRACING_EXPORT:-false}
       ZIPKIN_ENDPOINT: ${ZIPKIN_ENDPOINT:-http://zipkin:9411/api/v2/spans}
+      # The token a service presents when it asks the notification service to email a code.
+      # A real deployment sets its own; the default is what makes a local run work.
+      INTERNAL_NOTIFICATION_TOKEN: ${INTERNAL_NOTIFICATION_TOKEN:-${PASSWORD_RESET_NOTIFICATION_TOKEN:-local-internal-notification-token}}
     depends_on: &service-deps
       postgres:
         condition: service_healthy
@@ -222,11 +225,10 @@ services:
       dockerfile: notification/Dockerfile
     container_name: banking-notification
     environment:
-      CONFIG_SERVER_URL: http://config-server:8889
-      DB_HOST: postgres
-      DB_USERNAME: ${DB_USERNAME:-banking}
-      DB_PASSWORD: ${DB_PASSWORD:-banking}
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      # Everything the shared block carries, plus what only this service needs. Adding a variable
+      # to the bank's services should not mean remembering to edit this list: this service has
+      # now failed to start three times over a variable every other service already had.
+      <<: *service-env
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-banking}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-banking}

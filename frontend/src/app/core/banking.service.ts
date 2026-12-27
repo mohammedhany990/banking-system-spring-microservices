@@ -39,6 +39,57 @@ export interface Page<T> {
   size: number;
 }
 
+export interface TransferLimits {
+  confirmTransfers: boolean;
+  dailyLimit: number | null;
+  monthlyLimit: number | null;
+  sentToday: number;
+  sentThisMonth: number;
+  dailyRemaining: number | null;
+  monthlyRemaining: number | null;
+}
+
+export interface UpcomingPayment {
+  dueOn: string;
+  amount: number;
+  kind: string;
+  description: string | null;
+  toAccountNumber: string | null;
+}
+
+export interface TransferConfirmation {
+  confirmationId: number;
+  expiresAt: string;
+}
+
+export interface TransferRow {
+  transactionId: number;
+  referenceNumber: string;
+  direction: string;
+  amount: number;
+  status: string;
+  transactionDate: string;
+  accountNumber: string | null;
+  counterpartyAccountNumber: string | null;
+  description: string | null;
+}
+
+export interface ScheduledTransfer {
+  id: number;
+  customerId: number;
+  fromAccountId: number;
+  toAccountId: number;
+  toAccountNumber: string;
+  amount: number;
+  description: string | null;
+  executeOn: string;
+  status: string;
+  failureReason: string | null;
+  referenceNumber: string | null;
+  createdAt: string;
+  executedAt: string | null;
+}
+
 export interface Beneficiary {
   id: number;
   customerId: number;
@@ -245,15 +296,22 @@ export class BankingService {
       { accountId, amount, description }, key);
   }
 
-  transfer(fromAccountId: number, toAccountId: number, amount: number, description: string, key: string): Observable<TransactionItem> {
+  transfer(fromAccountId: number, toAccountId: number, amount: number, description: string, key: string,
+           confirmation?: { id: number; code: string }): Observable<TransactionItem> {
     return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/transfer',
-      { fromAccountId, toAccountId, amount, description }, key);
+      { fromAccountId, toAccountId, amount, description }, key, this.codeHeaders(confirmation));
   }
 
   transferToAccount(fromAccountId: number, toAccountNumber: string, amount: number, description: string,
-      key: string): Observable<TransactionItem> {
+      key: string, confirmation?: { id: number; code: string }): Observable<TransactionItem> {
     return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/transfer-to-account',
-      { fromAccountId, toAccountNumber, amount, description }, key);
+      { fromAccountId, toAccountNumber, amount, description }, key, this.codeHeaders(confirmation));
+  }
+
+  private codeHeaders(confirmation?: { id: number; code: string }): Record<string, string> | undefined {
+    return confirmation
+      ? { 'X-Confirmation-Id': String(confirmation.id), 'X-Transfer-Code': confirmation.code }
+      : undefined;
   }
 
   history(accountId: number, from: string | null, to: string | null, page: number, size: number,
@@ -277,6 +335,45 @@ export class BankingService {
 
   listBeneficiaries(): Observable<Beneficiary[]> {
     return this.api.get<Beneficiary[]>('/transaction-service/api/v1/beneficiaries');
+  }
+
+  upcomingPayments(): Observable<UpcomingPayment[]> {
+    return this.api.get<UpcomingPayment[]>('/transaction-service/api/v1/transactions/upcoming-payments');
+  }
+
+  transfers(page = 0, size = 10): Observable<Page<TransferRow>> {
+    return this.api.get<Page<TransferRow>>('/transaction-service/api/v1/transactions/transfers', { page, size });
+  }
+
+  scheduledTransfers(): Observable<ScheduledTransfer[]> {
+    return this.api.get<ScheduledTransfer[]>('/transaction-service/api/v1/scheduled-transfers');
+  }
+
+  scheduleTransfer(fromAccountId: number, toAccountNumber: string, amount: number,
+                   description: string, executeOn: string): Observable<ScheduledTransfer> {
+    return this.api.post<ScheduledTransfer>('/transaction-service/api/v1/scheduled-transfers',
+      { fromAccountId, toAccountNumber, amount, description, executeOn });
+  }
+
+  cancelScheduledTransfer(id: number): Observable<void> {
+    return this.api.delete<void>(`/transaction-service/api/v1/scheduled-transfers/${id}`);
+  }
+
+  transferLimits(): Observable<TransferLimits> {
+    return this.api.get<TransferLimits>('/transaction-service/api/v1/transfer-limits');
+  }
+
+  setTransferLimits(dailyLimit: number | null, monthlyLimit: number | null,
+                    confirmTransfers: boolean): Observable<TransferLimits> {
+    return this.api.put<TransferLimits>('/transaction-service/api/v1/transfer-limits',
+      { dailyLimit, monthlyLimit, confirmTransfers });
+  }
+
+  requestTransferConfirmation(fromAccountId: number, toAccountNumber: string, amount: number,
+                              description: string): Observable<TransferConfirmation> {
+    return this.api.post<TransferConfirmation>(
+      '/transaction-service/api/v1/transactions/transfer-confirmations',
+      { fromAccountId, toAccountNumber, amount, description });
   }
 
   addBeneficiary(accountNumber: string, nickname: string): Observable<Beneficiary> {
@@ -395,8 +492,16 @@ export class BankingService {
     return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/reject`, {});
   }
 
-  getNotifications(customerId: number): Observable<AppNotification[]> {
-    return this.api.get<AppNotification[]>(`/notification-service/api/v1/notifications/customer/${customerId}`);
+  notifications(): Observable<AppNotification[]> {
+    return this.api.get<AppNotification[]>('/notification-service/api/v1/notifications/inbox');
+  }
+
+  unreadNotificationCount(): Observable<number> {
+    return this.api.get<number>('/notification-service/api/v1/notifications/inbox/unread-count');
+  }
+
+  markAllNotificationsRead(): Observable<number> {
+    return this.api.put<number>('/notification-service/api/v1/notifications/inbox/read-all', {});
   }
 
   markNotificationRead(id: string): Observable<AppNotification> {

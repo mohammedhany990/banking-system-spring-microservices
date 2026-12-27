@@ -23,8 +23,9 @@ export class ApiService {
     return this.http.get<ApiResponse<T>>(`${API}${path}`, { params: httpParams }).pipe(map(r => r.data));
   }
 
-  post<T>(path: string, body: unknown, idempotencyKey?: string): Observable<T> {
-    const headers: Record<string, string> = {};
+  post<T>(path: string, body: unknown, idempotencyKey?: string,
+          extraHeaders?: Record<string, string>): Observable<T> {
+    const headers: Record<string, string> = { ...(extraHeaders ?? {}) };
     if (idempotencyKey) {
       headers['Idempotency-Key'] = idempotencyKey;
     }

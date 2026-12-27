@@ -4,6 +4,51 @@ import { BehaviorSubject } from 'rxjs';
 export type Lang = 'en' | 'ar';
 
 const EN: Record<string, string> = {
+  // --- Stage 3: transfer limits (agent one) ---
+  'nav.transferLimits': 'Transfer limits',
+  'limits.title': 'Transfer limits',
+  'limits.explain': 'These are your own ceilings on the money you send out. A transfer that would take you past one is refused before any money moves.',
+  'limits.daily': 'Daily limit',
+  'limits.monthly': 'Monthly limit',
+  'limits.sentToday': 'Sent today',
+  'limits.sentThisMonth': 'Sent this month',
+  'limits.leftToday': 'Left today',
+  'limits.leftThisMonth': 'Left this month',
+  'limits.notSet': 'No limit set',
+  'limits.save': 'Save limits',
+  'limits.saved': 'Transfer limits saved.',
+  'limits.confirmTransfers': 'Ask me for a code emailed to me before every transfer',
+  'error.transfer_daily_limit_exceeded': 'That transfer is over your daily limit.',
+  'error.transfer_monthly_limit_exceeded': 'That transfer is over your monthly limit.',
+  // --- end Stage 3: transfer limits ---
+  // --- Stage 3: scheduled transfers (agent one) ---
+  'scheduled.sendLater': 'Send later',
+  'scheduled.when': 'Date',
+  'scheduled.scheduled': 'Transfer scheduled for that date.',
+  'scheduled.title': 'Scheduled transfers',
+  'scheduled.executesOn': 'Leaves on',
+  'scheduled.none': 'No transfer is scheduled.',
+  'scheduled.cancel': 'Cancel',
+  'scheduledStatus.scheduled': 'Scheduled',
+  'scheduledStatus.executed': 'Sent',
+  'scheduledStatus.cancelled': 'Cancelled',
+  'scheduledStatus.failed': 'Failed',
+  // --- end Stage 3: scheduled transfers ---
+  // --- Stage 3: transfer history (agent one) ---
+  'transfers.history': 'Recent transfers',
+  'direction.out': 'Sent',
+  'direction.in': 'Received',
+  // --- end Stage 3: transfer history ---
+  // --- Stage 3: transfer code (agent one) ---
+  'transfer.codeSent': 'We emailed you a code for this transfer. Type it here to send.',
+  'transfer.code': 'Code from the email',
+  'error.transfer_confirmation_required': 'This transfer needs the code we emailed you.',
+  'error.transfer_code_invalid': 'That code is not correct.',
+  'error.transfer_code_expired': 'That code has expired. Ask for a new one.',
+  'error.transfer_code_used': 'That code has already been used. Ask for a new one.',
+  'error.transfer_code_locked': 'Too many wrong codes. Ask for a new one.',
+  'error.transfer_code_not_sent': 'The code could not be sent, so nothing was charged. Try again.',
+  // --- end Stage 3: transfer code ---
   'nav.dashboard': 'Dashboard',
   'auth.login.heroTitle': 'Banking that feels effortless.',
   'auth.login.heroTagline': 'Accounts, transfers, cards and loans in one clean dashboard. A demo platform built on Spring microservices.',
@@ -224,6 +269,12 @@ const EN: Record<string, string> = {
   'statements.end': 'End date',
   'notifications.title': 'Notifications',
   'notifications.markRead': 'Mark as read',
+  'dashboard.upcoming': 'Upcoming payments',
+  'dashboard.nothingUpcoming': 'Nothing is scheduled to go out.',
+  'paymentKind.scheduled_transfer': 'Dated transfer',
+  'paymentKind.standing_order': 'Standing order',
+  'notifications.markAllRead': 'Mark all as read',
+  'notifications.unread': 'unread',
   'notifications.empty': 'You are all caught up.',
   'notifications.markReadFailed': 'That notification could not be marked as read. Try again.',
   'settings.title': 'Settings',
@@ -453,6 +504,51 @@ const EN: Record<string, string> = {
 };
 
 const AR: Record<string, string> = {
+  // --- Stage 3: transfer limits (agent one) ---
+  'nav.transferLimits': 'حدود التحويل',
+  'limits.title': 'حدود التحويل',
+  'limits.explain': 'هذه حدودك أنت على المبالغ التي ترسلها. أي تحويل يتجاوزها يُرفض قبل أن يتحرك أي مبلغ.',
+  'limits.daily': 'الحد اليومي',
+  'limits.monthly': 'الحد الشهري',
+  'limits.sentToday': 'المُرسل اليوم',
+  'limits.sentThisMonth': 'المُرسل هذا الشهر',
+  'limits.leftToday': 'المتبقي اليوم',
+  'limits.leftThisMonth': 'المتبقي هذا الشهر',
+  'limits.notSet': 'لا يوجد حد محدَّد',
+  'limits.save': 'حفظ الحدود',
+  'limits.saved': 'تم حفظ حدود التحويل.',
+  'limits.confirmTransfers': 'اطلب مني رمزاً يصِلني بالبريد قبل كل تحويل',
+  'error.transfer_daily_limit_exceeded': 'هذا التحويل يتجاوز حدك اليومي.',
+  'error.transfer_monthly_limit_exceeded': 'هذا التحويل يتجاوز حدك الشهري.',
+  // --- end Stage 3: transfer limits ---
+  // --- Stage 3: scheduled transfers (agent one) ---
+  'scheduled.sendLater': 'إرسال لاحقاً',
+  'scheduled.when': 'التاريخ',
+  'scheduled.scheduled': 'تم جدولة التحويل لهذا التاريخ.',
+  'scheduled.title': 'التحويلات المجدولة',
+  'scheduled.executesOn': 'يُرسل في',
+  'scheduled.none': 'لا يوجد تحويل مجدول.',
+  'scheduled.cancel': 'إلغاء',
+  'scheduledStatus.scheduled': 'مجدول',
+  'scheduledStatus.executed': 'أُرسل',
+  'scheduledStatus.cancelled': 'ملغى',
+  'scheduledStatus.failed': 'فشل',
+  // --- end Stage 3: scheduled transfers ---
+  // --- Stage 3: transfer history (agent one) ---
+  'transfers.history': 'أحدث التحويلات',
+  'direction.out': 'مُرسل',
+  'direction.in': 'مُستلم',
+  // --- end Stage 3: transfer history ---
+  // --- Stage 3: transfer code (agent one) ---
+  'transfer.codeSent': 'أرسلنا إلى بريدك رمزاً لهذا التحويل. اكتبه هنا للإرسال.',
+  'transfer.code': 'الرمز من البريد',
+  'error.transfer_confirmation_required': 'هذا التحويل يحتاج الرمز الذي أرسلناه إلى بريدك.',
+  'error.transfer_code_invalid': 'هذا الرمز غير صحيح.',
+  'error.transfer_code_expired': 'انتهت صلاحية هذا الرمز. اطلب رمزاً جديداً.',
+  'error.transfer_code_used': 'هذا الرمز مستخدم من قبل. اطلب رمزاً جديداً.',
+  'error.transfer_code_locked': 'أخطأت في الرمز مرات كثيرة. اطلب رمزاً جديداً.',
+  'error.transfer_code_not_sent': 'لم نتمكن من إرسال الرمز، ولم يُخصم أي مبلغ. حاول مرة أخرى.',
+  // --- end Stage 3: transfer code ---
   'nav.dashboard': 'الرئيسية',
   'auth.login.heroTitle': 'معاملات مصرفية بلا تعقيد.',
   'auth.login.heroTagline': 'حسابات وتحويلات وبطاقات وقروض في لوحة واحدة. منصة تجريبية مبنية بخدمات Spring المصغّرة.',
@@ -673,6 +769,12 @@ const AR: Record<string, string> = {
   'statements.end': 'إلى تاريخ',
   'notifications.title': 'الإشعارات',
   'notifications.markRead': 'تعيين كمقروء',
+  'dashboard.upcoming': 'مدفوعات قادمة',
+  'dashboard.nothingUpcoming': 'لا يوجد ما هو مجدول للدفع.',
+  'paymentKind.scheduled_transfer': 'تحويل بتاريخ',
+  'paymentKind.standing_order': 'أمر دفع دوري',
+  'notifications.markAllRead': 'تعيين الكل كمقروء',
+  'notifications.unread': 'غير مقروء',
   'notifications.empty': 'لا جديد لديك.',
   'notifications.markReadFailed': 'تعذر تعيين الإشعار كمقروء. حاول مرة أخرى.',
   'settings.title': 'الإعدادات',

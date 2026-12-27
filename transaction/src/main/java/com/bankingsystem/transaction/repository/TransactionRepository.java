@@ -6,8 +6,12 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import java.math.BigDecimal;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.bankingsystem.transaction.entity.Transaction;
 import com.bankingsystem.transaction.entity.TransactionStatus;
@@ -25,6 +29,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
 
     Page<Transaction> findByAccountId(Long accountId, Pageable pageable);
 
+    Page<Transaction> findByAccountIdInAndType(List<Long> accountIds, TransactionType type, Pageable pageable);
+
     Page<Transaction> findByAccountIdAndTransactionDateBetween(Long accountId, LocalDateTime from, LocalDateTime to,
             Pageable pageable);
 
@@ -32,5 +38,17 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
             LocalDateTime from, LocalDateTime to);
 
     Optional<Transaction> findByIdempotencyKey(String idempotencyKey);
+
+    /** What these accounts sent out in a period, so a transfer ceiling can be measured against it. */
+    @Query("""
+            select coalesce(sum(t.amount), 0) from Transaction t
+            where t.accountId in :accountIds
+              and t.direction = com.bankingsystem.transaction.entity.TransactionDirection.OUT
+              and t.type = com.bankingsystem.transaction.entity.TransactionType.TRANSFER
+              and t.status = com.bankingsystem.transaction.entity.TransactionStatus.COMPLETED
+              and t.transactionDate >= :from and t.transactionDate < :to
+            """)
+    BigDecimal sumTransferredOut(@Param("accountIds") List<Long> accountIds,
+            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
 }

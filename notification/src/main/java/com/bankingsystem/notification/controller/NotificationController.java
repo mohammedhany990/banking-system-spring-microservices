@@ -18,6 +18,7 @@ import com.bankingsystem.notification.service.NotificationService;
 import com.bankingsystem.notification.dto.CreateNotificationDto;
 import com.bankingsystem.notification.dto.NotificationDto;
 import com.bankingsystem.notification.dto.PasswordResetEmailRequest;
+import com.bankingsystem.notification.dto.TransferCodeEmailRequest;
 import com.bankingsystem.contract.ApiResponse;
 import lombok.RequiredArgsConstructor;
 
@@ -32,6 +33,9 @@ public class NotificationController {
 
     @Value("${PASSWORD_RESET_NOTIFICATION_TOKEN:}")
     private String passwordResetNotificationToken;
+
+    @Value("${INTERNAL_NOTIFICATION_TOKEN:${PASSWORD_RESET_NOTIFICATION_TOKEN:}}")
+    private String internalNotificationToken;
 
     @PostMapping
     public ResponseEntity<ApiResponse<Void>> createNotification(
@@ -62,6 +66,52 @@ public class NotificationController {
         }
         notificationPublisher.sendPasswordResetEmail(request);
         return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/internal/transfer-code-email")
+    public ResponseEntity<Void> sendTransferCode(
+            @RequestHeader(value = "X-Internal-Notification-Token", required = false) String suppliedToken,
+            @Valid @RequestBody TransferCodeEmailRequest request) {
+        if (!StringUtils.hasText(internalNotificationToken)) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        if (!StringUtils.hasText(suppliedToken)
+                || !MessageDigest.isEqual(internalNotificationToken.getBytes(StandardCharsets.UTF_8),
+                        suppliedToken.getBytes(StandardCharsets.UTF_8))) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!notificationDeliveryService.isEmailEnabled()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        notificationPublisher.sendTransferCode(request);
+        return ResponseEntity.accepted().build();
+    }
+
+    @GetMapping("/inbox")
+    public ResponseEntity<ApiResponse<List<NotificationDto>>> inbox() {
+        return ResponseEntity.ok(ApiResponse.<List<NotificationDto>>builder()
+                .success(true)
+                .message("Notifications fetched successfully")
+                .data(notificationService.inbox())
+                .build());
+    }
+
+    @GetMapping("/inbox/unread-count")
+    public ResponseEntity<ApiResponse<Long>> unreadCount() {
+        return ResponseEntity.ok(ApiResponse.<Long>builder()
+                .success(true)
+                .message("Unread notifications counted")
+                .data(notificationService.unreadCount())
+                .build());
+    }
+
+    @PutMapping("/inbox/read-all")
+    public ResponseEntity<ApiResponse<Integer>> markAllRead() {
+        return ResponseEntity.ok(ApiResponse.<Integer>builder()
+                .success(true)
+                .message("Notifications marked as read")
+                .data(notificationService.markAllRead())
+                .build());
     }
 
     @GetMapping("/customer/{customerId}")

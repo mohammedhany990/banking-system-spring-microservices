@@ -37,7 +37,14 @@ insert into transactions (id, account_id, transaction_date, amount, type, descri
     (900002, 900001, now(),  25.00, 'WITHDRAWAL','Seeded failed',    'FAILED',  'SEED-2', 'seed-key-2'),
     (900003, 900001, now(),  10.00, 'DEPOSIT',  'Seeded pending',   'PENDING', 'SEED-3', 'seed-key-3'),
     (900004, 900001, now(),   5.00, 'TRANSFER', 'Seeded reversed',  'REVERSED','SEED-4', 'seed-key-4');
-select setval(pg_get_serial_sequence('transactions', 'id'), 900004);
+
+-- A transfer writes two rows that share a reference number: the sender's first, the receiver's
+-- second. The V4 backfill has to work out which side each row is on from that alone.
+insert into transactions (id, account_id, transaction_date, amount, type, description, status,
+                          reference_number, related_account_id, idempotency_key) values
+    (900005, 900001, now(), 40.00, 'TRANSFER', 'Seeded transfer out', 'SUCCESS', 'SEED-5', 900002, 'seed-key-5'),
+    (900006, 900002, now(), 40.00, 'TRANSFER', 'Seeded transfer in',  'SUCCESS', 'SEED-5', 900001, null);
+select setval(pg_get_serial_sequence('transactions', 'id'), 900006);
 SQL
 
 psql_db transaction <<'SQL'
