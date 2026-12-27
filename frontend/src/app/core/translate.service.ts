@@ -316,6 +316,14 @@ const EN: Record<string, string> = {
   'history.searchHint': 'Description or reference',
   'history.apply': 'Apply filters',
   'history.clear': 'Clear',
+  'statements.heading': 'Account statement',
+  'statements.issuedBy': 'Hany Bank',
+  'statements.period': 'Period',
+  'statements.allTime': 'All transactions to date',
+  'statements.generatedOn': 'Generated',
+  'statements.footNote': 'This statement is generated from the bank record and lists every transaction in the period above.',
+  'statements.savePdf': 'Save as PDF',
+  'statements.openPdf': 'Statement',
 };
 
 const AR: Record<string, string> = {
@@ -631,6 +639,14 @@ const AR: Record<string, string> = {
   'history.searchHint': 'الوصف أو المرجع',
   'history.apply': 'تطبيق الفلاتر',
   'history.clear': 'مسح',
+  'statements.heading': 'كشف حساب',
+  'statements.issuedBy': 'بنك هاني',
+  'statements.period': 'الفترة',
+  'statements.allTime': 'كل المعاملات حتى تاريخه',
+  'statements.generatedOn': 'صدر في',
+  'statements.footNote': 'هذا الكشف صادر من سجلات البنك ويعرض كل معاملة في الفترة أعلاه.',
+  'statements.savePdf': 'حفظ كملف PDF',
+  'statements.openPdf': 'كشف الحساب',
 };
 
 @Injectable({ providedIn: 'root' })

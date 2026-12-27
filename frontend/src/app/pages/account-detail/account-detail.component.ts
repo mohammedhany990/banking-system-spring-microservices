@@ -41,6 +41,8 @@ import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-fo
         <button class="inline-btn" (click)="loadPage(0)">{{ 'history.apply' | t }}</button>
         <button class="link" (click)="clearFilters()">{{ 'history.clear' | t }}</button>
         <button class="inline-btn" (click)="downloadCsv()">{{ 'statements.downloadCsv' | t }}</button>
+        <a class="inline-btn" [routerLink]="['/accounts', id, 'statement']"
+           [queryParams]="{ from: from || null, to: to || null }">{{ 'statements.openPdf' | t }}</a>
       </div>
       <table class="table" *ngIf="page && page.content.length > 0">
         <thead><tr>
@@ -78,7 +80,7 @@ export class AccountDetailComponent implements OnInit {
   minAmount: number | null = null;
   maxAmount: number | null = null;
   search = '';
-  private id = 0;
+  id = 0;
 
   ngOnInit() {
     this.id = Number(this.route.snapshot.paramMap.get('id'));
