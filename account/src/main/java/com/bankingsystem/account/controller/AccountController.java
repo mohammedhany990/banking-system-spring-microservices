@@ -8,8 +8,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.bankingsystem.account.dto.AccountDto;
+import com.bankingsystem.account.dto.AccountResolutionDto;
 import com.bankingsystem.account.dto.CreateAccountRequest;
 import com.bankingsystem.account.dto.AmountRequest;
+import com.bankingsystem.account.helper.InternalCallAuthorizer;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.security.InternalCallToken;
@@ -22,9 +24,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AccountController {
     private final InternalCallToken internalCallToken;
-
-
     private final AccountService bankAccountService;
+    private final InternalCallAuthorizer internalCallAuthorizer;
 
     @PostMapping
     public ResponseEntity<ApiResponse<AccountDto>> createAccount(@Valid @RequestBody CreateAccountRequest bankAccountDto) {
@@ -118,13 +119,34 @@ public class AccountController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * A signed-in payer checking a number before sending money. It answers with a masked name
+     * and the last four digits, never the account itself, and it is rate limited per caller.
+     */
     @GetMapping("/resolve/{accountNumber}")
-    public ResponseEntity<ApiResponse<AccountDto>> resolveAccount(@PathVariable String accountNumber) {
-        AccountDto account = bankAccountService.resolveAccount(accountNumber);
+    public ResponseEntity<ApiResponse<AccountResolutionDto>> resolveAccount(@PathVariable String accountNumber) {
+        AccountResolutionDto resolved = bankAccountService.resolveAccount(accountNumber);
+        return ResponseEntity.ok(ApiResponse.<AccountResolutionDto>builder()
+                .success(true)
+                .message("Account resolved")
+                .data(resolved)
+                .build());
+    }
+
+    /**
+     * The same lookup for the bank's own services, which need the account to move money into it.
+     * Only a caller holding the internal secret is let in, and the gateway strips that header
+     * from anything arriving from outside.
+     */
+    @GetMapping("/internal/resolve/{accountNumber}")
+    public ResponseEntity<ApiResponse<AccountDto>> resolveAccountForInternalUse(@PathVariable String accountNumber,
+            @RequestHeader(value = InternalCall.HEADER, required = false) String internalToken) {
+        internalCallAuthorizer.requireInternalCall(internalToken);
+        AccountDto resolved = bankAccountService.resolveAccountForInternalUse(accountNumber);
         return ResponseEntity.ok(ApiResponse.<AccountDto>builder()
                 .success(true)
                 .message("Account resolved")
-                .data(account)
+                .data(resolved)
                 .build());
     }
 

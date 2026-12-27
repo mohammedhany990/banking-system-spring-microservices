@@ -1,6 +1,8 @@
 package com.bankingsystem.account.service;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -25,6 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 public class AccountNumberBackfill implements ApplicationRunner {
 
     private final AccountRepository bankAccountRepository;
+    private final AccountNumberAllocator accountNumberAllocator;
     private final AccountNumberGenerator accountNumberGenerator;
 
     @Override
@@ -34,10 +37,11 @@ public class AccountNumberBackfill implements ApplicationRunner {
         if (accountsWithoutIban.isEmpty()) {
             return;
         }
+        Set<String> drawn = new HashSet<>();
         for (Account account : accountsWithoutIban) {
             account.setLegacyAccountNumber(account.getAccountNumber());
-            String accountNumber = accountNumberGenerator.accountNumberFor(
-                    account.getAccountType(), bankAccountRepository.nextAccountNumberSequence());
+            String accountNumber = accountNumberAllocator.allocate(account.getAccountType(), drawn);
+            drawn.add(accountNumber);
             account.setAccountNumber(accountNumber);
             account.setIban(accountNumberGenerator.ibanFor(accountNumber));
         }

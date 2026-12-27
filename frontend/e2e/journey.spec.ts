@@ -10,6 +10,51 @@ const USER = {
   password: 'Journey!234',
 };
 const ADMIN = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
+const PAYEE = {
+  fullName: 'Journey Payee',
+  username: `payee${RUN}`,
+  email: `payee${RUN}@example.com`,
+  password: 'Payee!2345',
+};
+
+/** The customer id the token carries, so a second customer's account can be opened for the transfer tests. */
+function customerIdFromToken(token: string): number {
+  const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+  return payload.cid;
+}
+
+/** A second customer, so a transfer can go to somebody who is not the person making it. */
+async function openSecondCustomerAccount(base: string): Promise<string> {
+  const ctx = await request.newContext();
+  try {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const registered = await ctx.post(`${base}/user-service/api/v1/auth/register`, { data: PAYEE, timeout: 15000 });
+      if ([200, 201, 409].includes(registered.status())) {
+        const login = await ctx.post(`${base}/user-service/api/v1/auth/login`,
+          { data: { email: PAYEE.email, password: PAYEE.password }, timeout: 15000 });
+        if (login.ok()) {
+          const token = (await login.json()).data.accessToken;
+          const opened = await ctx.post(`${base}/account-service/api/v1/accounts`, {
+            headers: { Authorization: `Bearer ${token}` },
+            data: { customerId: customerIdFromToken(token), balance: 0, accountType: 'SAVINGS' },
+            timeout: 15000,
+          });
+          const body = await opened.json();
+          if (body?.data?.accountNumber) {
+            console.log('second customer account: ' + body.data.accountNumber);
+            return body.data.accountNumber as string;
+          }
+        }
+      }
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  } finally {
+    await ctx.dispose();
+  }
+  throw new Error('The second customer account could not be opened');
+}
+
+let payeeAccountNumber = '';
 
 // The bank judges "today" on its own calendar (banking.bank-zone, Africa/Cairo unless the stack
 // says otherwise), not on the runner's UTC clock. A date this journey sends has to be worked out
@@ -221,6 +266,7 @@ test.beforeAll(async () => {
     await new Promise(r => setTimeout(r, 10000));
   }
   if (!up) { throw new Error('Stack did not come up in time'); }
+  payeeAccountNumber = await openSecondCustomerAccount(base);
 });
 
 test('complete banking journey', async ({ page }) => {
@@ -624,6 +670,22 @@ test('complete banking journey', async ({ page }) => {
   expect(recentTexts.some(text => text.includes('TXN-'))).toBeFalsy();
   expect(new Set(recentTexts).size).toBeGreaterThan(1);
   await shot(page, '02b-dashboard-recent');
+
+  // 5j. The route a payer uses for somebody who is not saved yet: typing the account number.
+  //     The money goes to another customer, so the receiver's own record has to be found, and
+  //     the code step is turned back off first so this step is about the route itself.
+  await page.goto('/transfer-limits');
+  await page.getByLabel('Ask me for a code emailed to me before every transfer').uncheck();
+  await page.getByRole('button', { name: 'Save limits' }).click();
+  await expect(page.getByText('Transfer limits saved.')).toBeVisible();
+  await page.goto('/transfer');
+  await page.getByRole('button', { name: 'To an account number' }).click();
+  await page.getByLabel('Destination account number').fill(payeeAccountNumber);
+  await page.getByLabel('Amount').fill('30');
+  await page.getByLabel('Description').fill('To another customer');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer completed.')).toBeVisible();
+  await shot(page, '06f-transfer-to-number');
 
   // 6. Cards: issue and freeze
   await page.goto('/cards');

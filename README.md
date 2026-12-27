@@ -155,13 +155,14 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 **Accounts**
 
 - Open a savings or current account, one per type per customer.
-- A 17-digit account number (two-digit type prefix, sequence, Luhn check digit) with an Egyptian IBAN in the ISO 13616 form.
+- A 17-digit account number (two-digit type prefix, fourteen random digits, Luhn check digit) with an Egyptian IBAN in the ISO 13616 form. The digits are drawn rather than counted up, so holding one number says nothing about the next.
 - Activate and deactivate an account.
 
 **Money**
 
 - Deposit, withdraw and transfer. A balance only ever changes through a single statement that also carries the condition: `update bank_accounts set balance = balance - :amount where id = :id and balance >= :amount and active = true`. A debit that would overdraw updates no row and is rejected, so two concurrent withdrawals cannot both succeed on the same money.
 - Transfers between own accounts and to any account number, resolved by the account service. If the credit side fails, the sender is credited back and the transfer is recorded as rejected.
+- Looking an account number up is two different questions. A signed-in payer checking a payee gets the holder's name masked and the last four digits, never the account; the bank's own services ask through an endpoint that needs the internal secret and gets the account itself, because money is about to move into it. One caller asking for many numbers in a row is refused with `TOO_MANY_LOOKUPS`.
 - `Idempotency-Key` on deposit, withdraw and transfer: a retried request returns the original transaction instead of moving money twice.
 
 **Transfer controls**
@@ -240,6 +241,8 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 - **Transfer codes are hashed per challenge.** A random salt per challenge and a SHA-256 of the code, so reading the table hands nobody a working code. One use, ten minutes, five attempts.
 - **Card payments are decided by the server.** `AuthorisationPolicy` reads the stored card and answers status, expiry, international use, per-payment limit, period limit, in that order, before any money moves. Hiding a control on the screen stops nothing.
 - **Roles are checked where the data is.** Admin-only operations (listing all accounts, cross-account transaction search, loan approval, cheque book and detail-change decisions, the full audit log) check `ADMIN` inside the service that owns the row.
+- **A customer record is read as the bank when the bank needs it.** The payer checking a payee and the receiver's name on a transfer are reads the person asking is not entitled to, so they go to `GET /customers/internal/{id}`, which needs the internal secret rather than a customer token.
+- **An account number is not a way to list the bank.** Numbers are drawn at random, so they cannot be walked from a starting point, and the lookup that answers whether a number exists is signed in, rate limited per caller (`banking.account-lookup.max-per-minute`, twenty a minute by default) and masked: the holder's name with the middle hidden and the last four digits. Only a caller holding the internal secret gets the account itself, and the gateway strips that header from anything arriving from outside.
 - **No secrets in responses.** Card numbers are masked, the CVV is not stored, the PIN is never returned, refresh tokens are never returned in a list, and passwords are BCrypt hashes.
 - **The signing secret is not in the repository, and a weak one is refused.** Compose generates it on first start and keeps it in a volume. A supplied value shorter than 32 characters, or one this repository publishes, stops the stack rather than quietly signing tokens with a secret everybody can read. Each service reads the secret from the environment or from the file compose generated, and refuses to start without one.
 - **Every failure is one class.** Each failure a person can cause is an `ApiFailure` subclass carrying its status and code; one advice per service turns those, validation errors and unexpected exceptions into the envelope. An unexpected exception answers `INTERNAL_ERROR` with nothing internal in the body.
