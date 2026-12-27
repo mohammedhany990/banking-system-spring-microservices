@@ -133,6 +133,44 @@ public class TransactionService {
                 request.getDescription(), idempotencyKey);
     }
 
+    /**
+     * A transfer to an account number: a saved payee or someone else's account. The number is
+     * resolved by the account service, which is the only place that knows what an account
+     * number means, and the same atomic move is used as for a transfer between own accounts.
+     */
+    public TransactionResponse transferToAccount(TransferToAccountRequest request, String idempotencyKey) {
+        if (request == null || request.getFromAccountId() == null || request.getAmount() == null
+                || request.getAmount().compareTo(BigDecimal.ZERO) <= 0
+                || request.getToAccountNumber() == null || request.getToAccountNumber().isBlank()) {
+            throw new InvalidTransactionException("A source account, a destination account number and a positive amount are required");
+        }
+        Transaction duplicate = findDuplicate(idempotencyKey);
+        if (duplicate != null) {
+            return duplicateResponse(duplicate);
+        }
+
+        AccountDto sender = getAccountOrThrow(request.getFromAccountId());
+        CallerIdentity.requireOwnership(sender.getCustomerId());
+
+        AccountDto receiver;
+        try {
+            ApiResponse<AccountDto> resolved = accountClient.resolve(request.getToAccountNumber().trim());
+            receiver = resolved == null ? null : resolved.getData();
+        } catch (FeignException.NotFound e) {
+            throw new InvalidTransactionException("No account matches that number");
+        }
+        if (receiver == null) {
+            throw new InvalidTransactionException("No account matches that number");
+        }
+        if (receiver.getId().equals(sender.getId())) {
+            throw new InvalidTransactionException("Cannot transfer to the same account");
+        }
+        String description = request.getDescription() == null || request.getDescription().isBlank()
+                ? "Transfer to " + request.getToAccountNumber().trim()
+                : request.getDescription();
+        return transferInternal(sender, receiver, request.getAmount(), description, idempotencyKey);
+    }
+
     public TransactionResponse transferInternal(AccountDto sender, AccountDto receiver, BigDecimal amount,
             String description, String idempotencyKey) {
         TransferRequest shim = null;

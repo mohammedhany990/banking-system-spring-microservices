@@ -22,6 +22,7 @@ import com.bankingsystem.transaction.dto.DepositRequest;
 import com.bankingsystem.transaction.dto.TransactionDateRangeRequest;
 import com.bankingsystem.transaction.dto.TransactionResponse;
 import com.bankingsystem.transaction.dto.TransferRequest;
+import com.bankingsystem.transaction.dto.TransferToAccountRequest;
 import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.dto.WithdrawRequest;
 import com.bankingsystem.contract.ApiResponse;
@@ -67,6 +68,17 @@ public class TransactionController {
                 .success(true)
                 .message("Transfer successful")
                 .data(transactionService.transfer(transferRequest, idempotencyKey))
+                .build());
+    }
+
+    @PostMapping("/transfer-to-account")
+    public ResponseEntity<ApiResponse<TransactionResponse>> transferToAccount(
+            @Valid @RequestBody TransferToAccountRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
+                .success(true)
+                .message("Transfer successful")
+                .data(transactionService.transferToAccount(request, idempotencyKey))
                 .build());
     }
 

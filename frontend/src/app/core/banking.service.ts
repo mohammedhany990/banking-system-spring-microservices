@@ -182,6 +182,12 @@ export class BankingService {
       { fromAccountId, toAccountId, amount, description }, key);
   }
 
+  transferToAccount(fromAccountId: number, toAccountNumber: string, amount: number, description: string,
+      key: string): Observable<TransactionItem> {
+    return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/transfer-to-account',
+      { fromAccountId, toAccountNumber, amount, description }, key);
+  }
+
   history(accountId: number, from: string | null, to: string | null, page: number, size: number,
       filters: { type?: string; minAmount?: number; maxAmount?: number; search?: string } = {}): Observable<Page<TransactionItem>> {
     const params: Record<string, string | number> = { page, size };

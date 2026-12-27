@@ -22,12 +22,17 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <button class="tab" [class.on]="mode === 'transfer'" (click)="setMode('transfer')">{{ 'transfer.send' | t }}</button>
       <button class="tab" [class.on]="mode === 'deposit'" (click)="setMode('deposit')">{{ 'transfer.deposit' | t }}</button>
       <button class="tab" [class.on]="mode === 'withdraw'" (click)="setMode('withdraw')">{{ 'transfer.withdraw' | t }}</button>
+      <button class="tab" [class.on]="mode === 'toAccount'" (click)="setMode('toAccount')">{{ 'transfer.toAccountNumber' | t }}</button>
     </div>
 
     <label>{{ (mode === 'transfer' ? 'common.from' : 'common.account') | t }}
       <select [(ngModel)]="fromAccountId">
         <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · <span class="num">{{ a.accountNumber | acctNo }}</span> ({{ a.balance | money }})</option>
       </select>
+    </label>
+
+    <label *ngIf="mode === 'toAccount'">{{ 'transfer.destinationAccount' | t }}
+      <input [(ngModel)]="toAccountNumber" [placeholder]="'transfer.destinationHint' | t">
     </label>
 
     <label *ngIf="mode === 'transfer'">{{ 'common.to' | t }}
@@ -68,9 +73,10 @@ export class TransferComponent implements OnInit {
 
   accounts: Account[] = [];
   beneficiaries: Beneficiary[] = [];
-  mode: 'transfer' | 'deposit' | 'withdraw' = 'transfer';
+  mode: 'transfer' | 'deposit' | 'withdraw' | 'toAccount' = 'transfer';
   fromAccountId: number | null = null;
   toAccountId: number | null = null;
+  toAccountNumber = '';
   amount: number | null = null;
   description = '';
   busy = false;
@@ -91,14 +97,16 @@ export class TransferComponent implements OnInit {
 
   get valid(): boolean {
     if (!this.fromAccountId || !this.amount || this.amount <= 0) { return false; }
-    return this.mode !== 'transfer' || !!this.toAccountId;
+    if (this.mode === 'transfer') { return !!this.toAccountId; }
+    if (this.mode === 'toAccount') { return this.toAccountNumber.trim().length > 0; }
+    return true;
   }
 
   ngOnInit() {
     this.reload();
   }
 
-  setMode(m: 'transfer' | 'deposit' | 'withdraw') {
+  setMode(m: 'transfer' | 'deposit' | 'withdraw' | 'toAccount') {
     this.mode = m;
     this.doneMsg = '';
     this.error = '';
@@ -122,11 +130,13 @@ export class TransferComponent implements OnInit {
       ? this.banking.deposit(this.fromAccountId!, amount, this.description, key)
       : this.mode === 'withdraw'
         ? this.banking.withdraw(this.fromAccountId!, amount, this.description, key)
-        : this.banking.transfer(this.fromAccountId!, this.toAccountId!, amount, this.description, key);
+        : this.mode === 'toAccount'
+          ? this.banking.transferToAccount(this.fromAccountId!, this.toAccountNumber.trim(), amount, this.description, key)
+          : this.banking.transfer(this.fromAccountId!, this.toAccountId!, amount, this.description, key);
     op.subscribe({
       next: () => {
         this.busy = false;
-        this.doneMsg = this.mode === 'transfer' ? 'transfer.sent' : 'transfer.done';
+        this.doneMsg = this.mode === 'transfer' || this.mode === 'toAccount' ? 'transfer.sent' : 'transfer.done';
         this.amount = null;
         this.description = '';
         this.reload();
