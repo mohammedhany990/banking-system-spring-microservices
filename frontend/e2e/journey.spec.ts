@@ -11,6 +11,20 @@ const USER = {
 };
 const ADMIN = { username: 'admin', password: process.env.ADMIN_PASSWORD || 'ci-admin-secret-0123456789' };
 
+// The bank judges "today" on its own calendar (banking.bank-zone, Africa/Cairo unless the stack
+// says otherwise), not on the runner's UTC clock. A date this journey sends has to be worked out
+// the same way, or a first execution date picked as today is already yesterday at the bank.
+const BANK_ZONE = process.env.BANK_ZONE || 'Africa/Cairo';
+
+function bankDate(offsetDays = 0): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: BANK_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: string) => Number(parts.find(p => p.type === type)?.value);
+  return new Date(Date.UTC(part('year'), part('month') - 1, part('day') + offsetDays))
+    .toISOString().slice(0, 10);
+}
+
 function base32ToBuffer(input: string): Buffer {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const clean = input.replace(/=+$/, '').toUpperCase();
@@ -745,7 +759,7 @@ test('complete banking journey', async ({ page }) => {
   // 8c. With nothing unread left, the badge goes away on the next move
   await expect(unreadBadge).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Standing orders' })).toBeVisible();
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const tomorrow = bankDate(1);
   await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
   await page.getByLabel('Amount').fill('25');
   await page.getByLabel('Frequency').selectOption('WEEKLY');
@@ -773,7 +787,7 @@ test('complete banking journey', async ({ page }) => {
   expect((await badDestination.json()).code).toBe('TRANSACTION_INVALID');
 
   // A run that cannot pay keeps the order and says why on the card, and the customer is told.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = bankDate(0);
   await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
   await page.getByLabel('Amount').fill('1000');
   await page.getByLabel('Frequency').selectOption('MONTHLY');

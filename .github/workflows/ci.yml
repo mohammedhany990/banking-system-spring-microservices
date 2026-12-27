@@ -136,11 +136,25 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Prove the migrations adopted existing data
         run: bash db/migration-proof-assert.sh
-      - name: Prove the metrics endpoint answers through the gateway
+      - name: Prove the developer endpoints are closed at the edge
         run: |
+          expect() {
+            got=$(curl -s -o /dev/null -w "%{http_code}" "$1")
+            echo "$2 -> HTTP $got"
+            if [ "$got" != "$3" ]; then echo "FAIL expected $3"; exit 1; fi
+          }
+          expect http://localhost:8888/account-service/actuator/prometheus "prometheus through the gateway" 404
+          expect http://localhost:8888/account-service/v3/api-docs "api docs through the gateway" 404
+          expect http://localhost:8888/account-service/swagger-ui/index.html "swagger ui through the gateway" 404
+          expect http://localhost:8888/account-service/actuator/health "health through the gateway" 200
+      - name: Prove the metrics endpoint answers inside the network
+        run: |
+          scrape() {
+            docker compose exec -T account bash -c 'exec 3<>/dev/tcp/localhost/8082 && printf "GET /actuator/prometheus HTTP/1.0\r\n\r\n" >&3 && cat <&3'
+          }
           ok=0
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8888/account-service/actuator/prometheus -o metrics.txt; then ok=1; break; fi
+            if scrape > metrics.txt 2>/dev/null && grep -q '^jvm_memory_used_bytes' metrics.txt; then ok=1; break; fi
             echo "attempt $i: metrics not answering yet"; sleep 5
           done
           [ "$ok" = "1" ]
@@ -181,7 +195,7 @@ jobs:
           # A call that must fail, so there is a failure to count.
           curl -s -o /dev/null -H "Authorization: Bearer $token" \
             http://localhost:8888/account-service/api/v1/accounts/99999999
-          curl -s http://localhost:8888/account-service/actuator/prometheus -o metrics.txt
+          docker compose exec -T account bash -c 'exec 3<>/dev/tcp/localhost/8082 && printf "GET /actuator/prometheus HTTP/1.0\r\n\r\n" >&3 && cat <&3' > metrics.txt
           grep -q '^bank_api_failures_total' metrics.txt || { echo "FAIL no failure counter"; exit 1; }
           echo "ok   failures counted by code"
           grep '^bank_api_failures_total' metrics.txt | head -3 || true
