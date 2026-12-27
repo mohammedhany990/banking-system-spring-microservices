@@ -46,6 +46,12 @@ public class BankAccountFailureAdvice {
                 .body(ApiResponse.failed("MALFORMED_REQUEST", "The request body could not be read"));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiResponse<Void>> onInvalidArgument(IllegalArgumentException exception) {
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.failed("REQUEST_INVALID", exception.getMessage()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> onUnexpected(Exception exception) {
         log.error("Unhandled failure", exception);

@@ -54,6 +54,12 @@ public class UserFailureAdvice {
                 .body(ApiResponse.failed("INVALID_CREDENTIALS", "Wrong username or password"));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiResponse<Void>> onInvalidArgument(IllegalArgumentException exception) {
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.failed("REQUEST_INVALID", exception.getMessage()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> onUnexpected(Exception exception) {
         log.error("Unhandled failure", exception);

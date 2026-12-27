@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.user.entity.RefreshToken;
+import com.bankingsystem.user.exception.InvalidRefreshTokenException;
+import com.bankingsystem.user.exception.RefreshTokenReuseException;
 import com.bankingsystem.user.entity.User;
 import com.bankingsystem.user.repository.RefreshTokenRepo;
 
@@ -23,6 +25,7 @@ public class RefreshTokenService {
     private static final long REFRESH_TOKEN_DAYS = 30;
 
     private final RefreshTokenRepo refreshTokenRepo;
+    private final RefreshTokenRevoker refreshTokenRevoker;
     private final SecureRandom random = new SecureRandom();
 
     public record IssuedToken(String rawToken, RefreshToken entity) {
@@ -45,14 +48,16 @@ public class RefreshTokenService {
     @Transactional
     public IssuedToken rotate(String rawToken) {
         RefreshToken existing = refreshTokenRepo.findByTokenHash(hash(rawToken))
-                .orElseThrow(() -> new IllegalArgumentException("Invalid refresh token"));
+                .orElseThrow(InvalidRefreshTokenException::new);
 
         if (existing.isRevoked()) {
-            refreshTokenRepo.revokeAllForUser(existing.getUser());
-            throw new IllegalArgumentException("Refresh token reuse detected; all sessions revoked");
+            // A token that was already rotated came back. End every session on this account,
+            // in its own transaction so the revocation survives the throw below.
+            refreshTokenRevoker.revokeEverySessionOf(existing.getUser().getId());
+            throw new RefreshTokenReuseException();
         }
         if (existing.getExpiresAt().isBefore(Instant.now())) {
-            throw new IllegalArgumentException("Refresh token expired");
+            throw new InvalidRefreshTokenException();
         }
 
         IssuedToken next = issue(existing.getUser());
