@@ -51,8 +51,12 @@ Every image below was captured by the Playwright journey that runs in CI against
 - Bill payment with a biller catalog (electricity, water, internet, mobile)
 
 **Cards**
-- Issue Visa / Mastercard / Meeza debit, credit or payroll cards (Luhn-valid numbers)
-- Freeze/unfreeze, per-card spending limit, permanent block
+- Issue Visa / Mastercard / Meeza debit, credit or payroll cards (Luhn-valid numbers, reserved demo prefix)
+- One authorisation point for every card payment: status, expiry, international use, then the per-payment and per-day/week/month limits, all decided on the server
+- International use is a stored switch, off by default: a foreign-currency payment is refused in code, not hidden on a screen
+- Freeze, unfreeze, replace, report lost and cancel, each writing an audit entry
+- PIN stored as a salted PBKDF2 hash, never returned by any endpoint, changed only with the current PIN and locked after three wrong tries
+- Activity list of every payment attempt, declines included
 - Card numbers masked in API responses, CVV never stored
 
 **Loans**
@@ -230,3 +234,4 @@ docs/             Work log and documentation
 - Standing orders run on an hourly schedule (not real-time).
 - Billers are a static demo catalog; no real payment network is integrated.
 - Email delivery requires a real SMTP account via the `MAIL_*` variables; locally, Mailhog captures everything.
+- The card screen carries a demo "try a payment" panel. A customer never authorises their own card payment, and no real payment network is integrated; the panel exists so the international-use and limit rules can be seen refusing and approving real server responses instead of being taken on trust.

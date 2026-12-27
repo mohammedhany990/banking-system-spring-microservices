@@ -88,7 +88,24 @@ export interface BankCard {
   cardType: string;
   status: string;
   accountId: number;
-  spendingLimit: number | null;
+  perTransactionLimit: number | null;
+  periodLimit: number | null;
+  periodType: string;
+  internationalEnabled: boolean;
+  pinSet: boolean;
+}
+
+export interface CardAuthorisation {
+  id: number;
+  merchant: string;
+  amount: number;
+  currency: string;
+  exchangeRate: number;
+  amountInEgp: number;
+  outcome: string;
+  declineCode: string | null;
+  reference: string;
+  occurredAt: string;
 }
 
 export interface Loan {
@@ -266,8 +283,35 @@ export class BankingService {
     return this.api.put<void>(`/card-service/api/v1/cards/${id}/block`, {});
   }
 
-  setCardLimit(id: number, spendingLimit: number): Observable<BankCard> {
-    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/limit`, { spendingLimit });
+  setCardInternational(id: number, enabled: boolean): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/international`, { enabled });
+  }
+
+  setCardLimits(id: number, perTransactionLimit: number | null, periodLimit: number | null,
+      periodType: string): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/limits`,
+      { perTransactionLimit, periodLimit, periodType });
+  }
+
+  changeCardPin(id: number, currentPin: string | null, newPin: string): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/pin`, { currentPin, newPin });
+  }
+
+  replaceCard(id: number): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/replace`, {});
+  }
+
+  cancelCard(id: number): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/cancel`, {});
+  }
+
+  authoriseCardPayment(id: number, amount: number, currency: string, merchant: string): Observable<CardAuthorisation> {
+    return this.api.post<CardAuthorisation>(`/card-service/api/v1/cards/${id}/authorisations`,
+      { amount, currency, merchant });
+  }
+
+  cardAuthorisations(id: number): Observable<CardAuthorisation[]> {
+    return this.api.get<CardAuthorisation[]>(`/card-service/api/v1/cards/${id}/authorisations`);
   }
 
   getMyLoans(customerId: number): Observable<Loan[]> {

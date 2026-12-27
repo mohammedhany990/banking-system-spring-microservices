@@ -1,6 +1,8 @@
 package com.bankingsystem.card.entity;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -35,7 +37,27 @@ public class Card {
 
     private LocalDate expiryDate;
 
-    private java.math.BigDecimal spendingLimit;
+    @Column(name = "per_transaction_limit")
+    private BigDecimal perTransactionLimit;
+
+    @Column(name = "period_limit")
+    private BigDecimal periodLimit;
+
+    @Column(name = "period_type", nullable = false, length = 16)
+    @Enumerated(EnumType.STRING)
+    private LimitPeriod periodType;
+
+    @Column(name = "international_enabled", nullable = false)
+    private boolean internationalEnabled;
+
+    @Column(name = "pin_hash")
+    private String pinHash;
+
+    @Column(name = "pin_attempts", nullable = false)
+    private int pinAttempts;
+
+    @Column(name = "pin_locked_until")
+    private LocalDateTime pinLockedUntil;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
@@ -47,9 +69,8 @@ public class Card {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private CardStatus status = CardStatus.ACTIVE;
+    private CardStatus status;
 
     @Column(name = "account_id", nullable = false)
     private Long accountId;
-
 }
