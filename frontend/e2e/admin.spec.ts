@@ -111,10 +111,15 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   // The audit screen has both actions, with who did it and why.
   await page.locator('.admin-nav a', { hasText: 'Audit log' }).click();
   await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
-  await expect(page.locator('tbody tr', { hasText: APPROVAL_REASON })).toHaveCount(1);
-  await expect(page.locator('tbody tr', { hasText: FREEZE_REASON })).toHaveCount(1);
-  await expect(page.locator('tbody tr', { hasText: 'Account opening approved' }).first()).toBeVisible();
-  await expect(page.locator('tbody tr', { hasText: 'Customer frozen' }).first()).toBeVisible();
+  // One entry per action, and the reason sits on the entry the action produced. Freezing also
+  // freezes the accounts, which is its own recorded action, so the reason appears on both.
+  const approvedEntry = page.locator('tbody tr', { hasText: 'Account opening approved' });
+  await expect(approvedEntry).toHaveCount(1);
+  await expect(approvedEntry).toContainText(APPROVAL_REASON);
+  const frozenEntry = page.locator('tbody tr', { hasText: 'Customer frozen' });
+  await expect(frozenEntry).toHaveCount(1);
+  await expect(frozenEntry).toContainText(FREEZE_REASON);
+  await expect(page.locator('tbody tr', { hasText: 'Accounts frozen' }).first()).toBeVisible();
   await shot(page, 'adm-05-audit');
 
   // A customer cannot reach the admin area at all.
