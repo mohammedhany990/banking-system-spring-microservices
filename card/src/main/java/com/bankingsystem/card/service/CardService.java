@@ -28,7 +28,7 @@ import com.bankingsystem.card.exception.CardNotFoundException;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.card.helper.CallerIdentity;
 import com.bankingsystem.card.helper.CardMapper;
-import com.bankingsystem.card.helper.CardUtils;
+import com.bankingsystem.card.issuing.CardNumberGenerator;
 import com.bankingsystem.card.repository.CardRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -52,7 +52,7 @@ public class CardService {
         CallerIdentity.requireOwnership(bankAccount.getCustomerId());
         CustomerDto customer = getCustomerOrThrow(bankAccount.getCustomerId());
 
-        Card card = CardUtils.generateCard(
+        Card card = CardNumberGenerator.issue(
                 cardRequestDto.getAccountId(),
                 cardRequestDto.getCardType(),
                 cardRequestDto.getCardNetwork(),
@@ -159,7 +159,7 @@ public class CardService {
         Card oldCard = findOrThrow(oldCardId);
         requireCardOwnership(oldCard);
 
-        Card newCard = CardUtils.generateCard(
+        Card newCard = CardNumberGenerator.issue(
                 oldCard.getAccountId(),
                 oldCard.getCardType(),
                 oldCard.getCardNetwork(),
