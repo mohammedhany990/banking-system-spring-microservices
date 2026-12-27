@@ -401,6 +401,29 @@ test('complete banking journey', async ({ page }) => {
     await other.dispose();
   }
 
+  // 5i. A customer cannot put a notification in front of another customer
+  {
+    const api = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
+    const myToken = await page.evaluate(() => localStorage.getItem('accessToken'));
+    const me = Number(await page.evaluate(() => localStorage.getItem('customerId')));
+    const body = (customerId: number, title: string) => ({
+      customerId, customerEmail: 'someone@example.com', title, message: title, type: 'GENERAL'
+    });
+    const mine = await api.post('/notification-service/api/v1/notifications', {
+      headers: { Authorization: `Bearer ${myToken}` }, data: body(me, 'Mine to keep')
+    });
+    expect(mine.status()).toBe(201);
+    const someoneElse = await api.post('/notification-service/api/v1/notifications', {
+      headers: { Authorization: `Bearer ${myToken}` }, data: body(me + 1, 'Not mine to send')
+    });
+    expect(someoneElse.status()).toBe(403);
+    const anonymous = await api.post('/notification-service/api/v1/notifications', {
+      data: body(me, 'Not signed in')
+    });
+    expect([401, 403]).toContain(anonymous.status());
+    await api.dispose();
+  }
+
   // 6. Cards: issue and freeze
   await page.goto('/cards');
   await page.getByRole('button', { name: 'Submit' }).click();
