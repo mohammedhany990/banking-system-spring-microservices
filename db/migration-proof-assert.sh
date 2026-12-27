@@ -76,9 +76,15 @@ echo "Checking the transfer limits migration can be undone"
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d transaction -q < db/undo/V4__transfer_limits.sql
 expect "undo removes the direction column"  transaction "select count(*) from information_schema.columns where table_name = 'transactions' and column_name = 'direction'" 0
 expect "undo removes the limits table"      transaction "select count(*) from information_schema.tables where table_name = 'transfer_limits'" 0
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d transaction -q < transaction/src/main/resources/db/migration/V4__transfer_limits.sql
+# Undoing V4 drops a table and a column that later migrations add to, so every migration is
+# replayed in order afterwards. They are all written to be safe to run again; if one ever is not,
+# this line fails and says so instead of leaving the schema half a migration behind.
+for migration in transaction/src/main/resources/db/migration/V*.sql; do
+    docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d transaction -q < "$migration"
+done
 expect "and applying it again lands the same sender"     transaction "select count(*) from transactions where id = 900005 and direction = 'OUT'" 1
 expect "and applying it again lands the same receiver"   transaction "select count(*) from transactions where id = 900006 and direction = 'IN'" 1
+expect "and the later migrations are back"               transaction "select count(*) from information_schema.columns where table_name = 'transfer_limits' and column_name = 'confirm_transfers'" 1
 
 echo "Checking every IBAN check digit"
 ibans="$(docker compose exec -T postgres psql -U "$DB_USER" -d bankaccount -tAc "select iban from accounts")"
