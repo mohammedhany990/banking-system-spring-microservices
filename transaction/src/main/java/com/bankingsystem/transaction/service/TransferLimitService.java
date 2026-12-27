@@ -17,6 +17,7 @@ import com.bankingsystem.transaction.repository.TransactionRepository;
 import com.bankingsystem.transaction.repository.TransferLimitRepository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * A customer's own transfer ceilings, and the check that makes them real. The check runs in this
@@ -25,6 +26,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class TransferLimitService {
 
     private final TransferLimitRepository transferLimitRepository;
@@ -35,6 +37,8 @@ public class TransferLimitService {
         Long customerId = requireCustomer();
         TransferLimit limit = transferLimitRepository.findByCustomerId(customerId).orElse(null);
         BigDecimal daily = limit == null ? null : limit.getDailyLimit();
+        log.info("Transfer limits read for customer {}: daily {} monthly {}", customerId, daily,
+                limit == null ? null : limit.getMonthlyLimit());
         BigDecimal monthly = limit == null ? null : limit.getMonthlyLimit();
         LocalDate today = LocalDate.now();
         List<Long> accountIds = customerAccounts.idsOf(customerId);
@@ -65,7 +69,9 @@ public class TransferLimitService {
         limit.setMonthlyLimit(monthlyLimit);
         limit.setConfirmTransfers(confirmTransfers);
         limit.setUpdatedAt(LocalDateTime.now());
-        transferLimitRepository.save(limit);
+        TransferLimit saved = transferLimitRepository.saveAndFlush(limit);
+        log.info("Transfer limits for customer {} saved as daily {} monthly {} confirm {}",
+                customerId, saved.getDailyLimit(), saved.getMonthlyLimit(), saved.isConfirmTransfers());
         return view();
     }
 

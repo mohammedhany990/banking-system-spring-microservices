@@ -166,6 +166,11 @@ test.beforeAll(async () => {
 });
 
 test('complete banking journey', async ({ page }) => {
+  page.on('request', request => {
+    if (request.url().includes('/transfer-limits')) {
+      console.log('limits ' + request.method() + ' ' + (request.postData() ?? ''));
+    }
+  });
   // 1. Register and land on the dashboard
   await page.goto('/register');
   await page.getByLabel('Full name').fill(USER.fullName);
