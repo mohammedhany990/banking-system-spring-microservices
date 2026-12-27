@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.bankingsystem.user.exception.PasswordResetCodeException;
 import com.bankingsystem.user.exception.TotpRequiredException;
 import com.bankingsystem.user.helper.ApiResponse;
 
@@ -27,6 +28,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.<Void>builder()
                 .success(false)
                 .message("Invalid username or password")
+                .build());
+    }
+
+    @ExceptionHandler(PasswordResetCodeException.class)
+    public ResponseEntity<ApiResponse<Void>> handlePasswordResetCode(PasswordResetCodeException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponse.<Void>builder()
+                .success(false)
+                .message(PasswordResetCodeException.MESSAGE)
                 .build());
     }
 

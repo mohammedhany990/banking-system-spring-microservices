@@ -38,8 +38,35 @@ function totpCode(secret: string): string {
   return code.toString().padStart(6, '0');
 }
 
+async function setLanguage(page: Page, language: 'العربية' | 'English') {
+  const languageButton = page.getByRole('button', { name: language, exact: true });
+  if (await languageButton.isVisible()) {
+    await languageButton.click();
+    return;
+  }
+  const menuButton = page.locator('.menu-btn');
+  await menuButton.click();
+  await page.getByRole('button', { name: language, exact: true }).click();
+  await menuButton.click();
+}
+
 async function shot(page: Page, name: string) {
+  const currentLanguage = await page.locator('html').getAttribute('lang');
+  if (currentLanguage === 'ar') {
+    await page.screenshot({ path: `e2e/screenshots/${name}-ar.png`, fullPage: true });
+    await setLanguage(page, 'English');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await page.screenshot({ path: `e2e/screenshots/${name}.png`, fullPage: true });
+    await setLanguage(page, 'العربية');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    return;
+  }
   await page.screenshot({ path: `e2e/screenshots/${name}.png`, fullPage: true });
+  await setLanguage(page, 'العربية');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.screenshot({ path: `e2e/screenshots/${name}-ar.png`, fullPage: true });
+  await setLanguage(page, 'English');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 }
 
 async function expectNoHorizontalScroll(page: Page) {

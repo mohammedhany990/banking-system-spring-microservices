@@ -27,10 +27,13 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     private static final List<String> OPEN_PREFIXES = List.of(
             "/user-service/api/v1/auth/register",
             "/user-service/api/v1/auth/login",
-            "/user-service/api/v1/auth/refresh",
+            "/user-service/api/v1/auth/forgot-password",
+            "/user-service/api/v1/auth/reset-password",
             "/api/v1/auth/register",
             "/api/v1/auth/login",
-            "/api/v1/auth/refresh");
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/forgot-password",
+            "/api/v1/auth/reset-password");
 
     private final SecretKey key;
 

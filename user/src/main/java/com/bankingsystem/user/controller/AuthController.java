@@ -1,5 +1,6 @@
 package com.bankingsystem.user.controller;
 
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -10,26 +11,34 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.user.dto.ChangePasswordRequest;
+import com.bankingsystem.user.dto.ForgotPasswordRequest;
 import com.bankingsystem.user.dto.LoginRequest;
 import com.bankingsystem.user.dto.LoginResponse;
 import com.bankingsystem.user.dto.RefreshRequest;
 import com.bankingsystem.user.dto.RegisterRequest;
+import com.bankingsystem.user.dto.ResetPasswordRequest;
 import com.bankingsystem.user.dto.TotpCodeRequest;
 import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.User;
 import com.bankingsystem.user.helper.ApiResponse;
+import com.bankingsystem.user.service.PasswordResetEmailDispatcher;
+import com.bankingsystem.user.service.PasswordResetService;
 import com.bankingsystem.user.service.UserService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
+@Slf4j
 public class AuthController {
 
     private final UserService userService;
+    private final PasswordResetEmailDispatcher passwordResetEmailDispatcher;
+    private final PasswordResetService passwordResetService;
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<UserResponse>> register(@Valid @RequestBody RegisterRequest request) {
@@ -37,6 +46,28 @@ public class AuthController {
                 .success(true)
                 .message("User registered successfully")
                 .data(userService.register(request))
+                .build());
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        try {
+            passwordResetEmailDispatcher.dispatchResetCodeForEmail(request.getEmail());
+        } catch (TaskRejectedException ex) {
+            log.warn("Password reset request could not be queued");
+        }
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.<Void>builder()
+                .success(true)
+                .message("If an account with that email exists, a reset code has been sent.")
+                .build());
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request.getEmail(), request.getCode(), request.getNewPassword());
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message("Password reset successfully.")
                 .build());
     }
 

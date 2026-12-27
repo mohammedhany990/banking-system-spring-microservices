@@ -3,11 +3,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { TranslatePipe } from '../../core/translate.pipe';
+import { TranslateService } from '../../core/translate.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe],
   template: `
   <div class="auth-page">
     <div class="auth-showcase">
@@ -17,33 +19,37 @@ import { AuthService } from '../../core/auth.service';
         </span>
         <span class="auth-wordmark">Hany Bank</span>
       </div>
-      <h1 class="auth-headline">Banking that feels effortless.</h1>
-      <p class="auth-tagline">Accounts, transfers, cards and loans in one clean dashboard. A demo platform built on Spring microservices.</p>
+      <h1 class="auth-headline">{{ 'auth.login.heroTitle' | t }}</h1>
+      <p class="auth-tagline">{{ 'auth.login.heroTagline' | t }}</p>
       <ul class="auth-features">
-        <li><span class="tick" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>Instant transfers and bill pay</li>
-        <li><span class="tick" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>Cards you can freeze in one tap</li>
-        <li><span class="tick" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>Two-factor authentication built in</li>
+        <li><span class="tick" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>{{ 'auth.login.featureTransfers' | t }}</li>
+        <li><span class="tick" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>{{ 'auth.login.featureCards' | t }}</li>
+        <li><span class="tick" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>{{ 'auth.login.featureSecurity' | t }}</li>
       </ul>
+      <div class="auth-language">
+        <button type="button" class="lang-btn" (click)="translate.toggle()" [attr.aria-label]="(translate.lang === 'en' ? 'auth.language.toArabic' : 'auth.language.toEnglish') | t">{{ translate.lang === 'en' ? 'العربية' : 'English' }}</button>
+      </div>
     </div>
     <div class="auth-side">
       <div class="auth-card">
-        <h1>Welcome back</h1>
-        <p class="muted">Sign in to your account</p>
+        <h1>{{ 'auth.login.title' | t }}</h1>
+        <p class="muted">{{ 'auth.login.subtitle' | t }}</p>
         <form (ngSubmit)="submit()">
-          <label>Username
+          <label>{{ 'auth.username' | t }}
             <input [(ngModel)]="username" name="username" required autocomplete="username">
           </label>
-          <label>Password
+          <label>{{ 'auth.password' | t }}
             <input [(ngModel)]="password" name="password" type="password" required autocomplete="current-password">
           </label>
-          <label *ngIf="needsTotp">Authenticator code
-            <input [(ngModel)]="totpCode" name="totpCode" inputmode="numeric" maxlength="6" placeholder="6-digit code">
+          <label *ngIf="needsTotp">{{ 'auth.login.totp' | t }}
+            <input [(ngModel)]="totpCode" name="totpCode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
           </label>
-          <div class="info" *ngIf="needsTotp && !error">Enter the 6-digit code from your authenticator app.</div>
-          <div class="error" *ngIf="error">{{ error }}</div>
-          <button type="submit" [disabled]="loading">{{ loading ? 'Signing in…' : 'Sign in' }}</button>
+          <div class="info" *ngIf="needsTotp && !errorKey">{{ 'auth.login.totpHint' | t }}</div>
+          <div class="error" *ngIf="errorKey">{{ errorKey | t }}</div>
+          <button type="submit" [disabled]="loading">{{ loading ? ('auth.login.loading' | t) : ('auth.login.submit' | t) }}</button>
         </form>
-        <p class="muted center">No account? <a routerLink="/register">Create one</a></p>
+        <p class="muted center"><a routerLink="/forgot-password">{{ 'auth.forgotPassword' | t }}</a></p>
+        <p class="muted center">{{ 'auth.login.noAccount' | t }} <a routerLink="/register">{{ 'auth.login.createAccount' | t }}</a></p>
       </div>
     </div>
   </div>`
@@ -51,27 +57,32 @@ import { AuthService } from '../../core/auth.service';
 export class LoginComponent {
   private auth = inject(AuthService);
   private router = inject(Router);
+  translate = inject(TranslateService);
 
   username = '';
   password = '';
   totpCode = '';
   needsTotp = false;
   loading = false;
-  error = '';
+  errorKey = '';
 
   submit() {
     this.loading = true;
-    this.error = '';
+    this.errorKey = '';
     this.auth.login(this.username, this.password, this.totpCode || undefined).subscribe({
       next: () => this.router.navigate(['/']),
       error: err => {
         this.loading = false;
-        const msg = err?.error?.message || '';
-        if (msg === 'TOTP_REQUIRED') {
+        const message = err?.error?.message || '';
+        if (message === 'TOTP_REQUIRED') {
           this.needsTotp = true;
-          this.error = '';
+          this.errorKey = '';
+        } else if (message === 'Invalid authenticator code') {
+          this.errorKey = 'auth.login.totpError';
+        } else if (message === 'Invalid username or password') {
+          this.errorKey = 'auth.login.credentialsError';
         } else {
-          this.error = msg || 'Login failed. Check your credentials.';
+          this.errorKey = 'auth.login.error';
         }
       }
     });
