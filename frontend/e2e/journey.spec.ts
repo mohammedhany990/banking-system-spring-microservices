@@ -173,7 +173,7 @@ test('complete banking journey', async ({ page }) => {
   // 5. Account history and CSV download from the account page
   await page.goto('/accounts');
   await page.locator('.acct-link').first().click();
-  await expect(page.getByRole('heading', { name: /SAVINGS/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /savings/i })).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toBeVisible();
   await shot(page, '06-account-history');
   const [download] = await Promise.all([
@@ -188,7 +188,7 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('Card issued.')).toBeVisible();
   await expect(page.locator('.bank-card').first()).toBeVisible();
   await page.getByRole('button', { name: 'Freeze' }).first().click();
-  await expect(page.locator('.bank-card .badge', { hasText: 'FROZEN' }).first()).toBeVisible();
+  await expect(page.locator('.bank-card .badge', { hasText: 'Frozen' }).first()).toBeVisible();
   await shot(page, '07-cards-frozen');
 
   // 7. Loans: calculator and application
@@ -240,7 +240,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Pay bill' }).click();
   await expect(page.getByText('Bill paid.')).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toContainText('INV-1001');
-  await expect(page.locator('.table tbody tr').first()).toContainText('SUCCESS');
+  await expect(page.locator('.table tbody tr').first()).toContainText('Completed');
   await shot(page, '11-bills');
 
   // 11. Statements page: pick an account and download the CSV
@@ -292,12 +292,12 @@ test('complete banking journey', async ({ page }) => {
   await signOut(page);
   await signIn(page, USER.username, USER.password, secret);
   await page.goto('/loans');
-  const approvedLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'APPROVED' });
+  const approvedLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Approved' });
   await expect(approvedLoan).toBeVisible();
   await approvedLoan.getByRole('button', { name: 'Repayment schedule' }).click();
   await expect(approvedLoan.locator('.table tbody tr')).toHaveCount(12);
   await expect(approvedLoan.locator('.table tbody tr').first()).toContainText(/\d+\.\d{2}/);
-  await expect(approvedLoan.locator('.table tbody tr').first()).toContainText('PENDING');
+  await expect(approvedLoan.locator('.table tbody tr').first()).toContainText('Under review');
   await shot(page, '16-loan-schedule');
 
   // 16. Dark theme across the inner pages
