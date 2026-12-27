@@ -13,6 +13,12 @@ public class CardUtils {
 
     private static final SecureRandom random = new SecureRandom();
 
+    private static final String VISA_TEST_BIN = "411111";
+    private static final String MASTERCARD_TEST_BIN = "555555";
+    private static final String AMEX_TEST_BIN = "378282";
+    private static final String DISCOVER_TEST_BIN = "601111";
+    private static final String MEEZA_TEST_BIN = "999999";
+
 
     public static Card generateCard(Long accountId, CardType type, CardNetwork network, String holderName) {
         return Card.builder()
@@ -46,12 +52,12 @@ public class CardUtils {
 
     private static String getNetworkPrefix(CardNetwork network) {
         switch (network) {
-            case VISA: return "4";
-            case MASTERCARD: return "53";
-            case AMEX: return "37";
-            case DISCOVER: return "6";
-            case MEEZA: return "50"; 
-            default: return "4"; 
+            case VISA: return VISA_TEST_BIN;
+            case MASTERCARD: return MASTERCARD_TEST_BIN;
+            case AMEX: return AMEX_TEST_BIN;
+            case DISCOVER: return DISCOVER_TEST_BIN;
+            case MEEZA: return MEEZA_TEST_BIN;
+            default: return VISA_TEST_BIN;
         }
     }
 

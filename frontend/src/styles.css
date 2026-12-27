@@ -568,6 +568,7 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 }
 .bc-number { font-size: 1.22rem; letter-spacing: .12em; margin: 14px 0 12px; font-weight: 600; font-feature-settings: 'tnum' 1; }
 .bc-meta { display: flex; justify-content: space-between; font-size: .84rem; opacity: .92; }
+.bc-demo { margin-top: 6px; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: #ffe7a3; opacity: .95; }
 .bc-meta.muted { color: #d9e0f5; opacity: 1; margin-top: 4px; }
 .bc-actions { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
 .bc-actions button { width: auto; padding: 8px 16px; font-size: .85rem; }

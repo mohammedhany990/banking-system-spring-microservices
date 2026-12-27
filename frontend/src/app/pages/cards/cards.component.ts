@@ -49,7 +49,8 @@ import { TranslatePipe } from '../../core/translate.pipe';
         <span class="badge" [class.off]="c.status !== 'ACTIVE'">{{ c.status }}</span>
       </div>
       <div class="bc-chip" aria-hidden="true"></div>
-      <div class="bc-number">{{ c.cardNumber }}</div>
+      <div class="bc-number" dir="ltr">{{ c.cardNumber }}</div>
+      <div class="bc-demo">{{ 'cards.demo' | t }}</div>
       <div class="bc-meta">
         <span>{{ c.cardHolderName }}</span>
         <span>{{ c.expiryDate | date:'MM/yy' }}</span>
