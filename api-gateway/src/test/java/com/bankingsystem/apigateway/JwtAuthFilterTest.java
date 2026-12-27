@@ -24,7 +24,7 @@ class JwtAuthFilterTest {
 
     private static final String SECRET = "test-secret-key-0123456789abcdef0123456789";
 
-    private final JwtAuthFilter filter = new JwtAuthFilter(SECRET, true);
+    private final JwtAuthFilter filter = new JwtAuthFilter(SECRET);
 
     @Test
     void aPublicPathIsCarriedWithoutAToken() {
@@ -55,6 +55,46 @@ class JwtAuthFilterTest {
         assertThat(call("/actuator/info").status).isNull();
         assertThat(call("/actuator/env").status).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(call("/actuator/health-details").status).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void theApiDocumentationAndTheMetricsScrapeAreNotOpenToAnAnonymousCaller() {
+        assertThat(call("/account-service/v3/api-docs").status).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(call("/user-service/swagger-ui/index.html").status).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(call("/account-service/actuator/prometheus").status).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(call("/actuator/prometheus").status).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void aDeveloperEndpointTheExposureFilterSwitchedOnIsCarriedWithoutAToken() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/account-service/v3/api-docs").build());
+        exchange.getAttributes().put(EdgeExposureFilter.DEVELOPER_ENDPOINT, Boolean.TRUE);
+        AtomicBoolean reached = new AtomicBoolean(false);
+
+        filter.filter(exchange, filtered -> {
+            reached.set(true);
+            return Mono.empty();
+        }).block();
+
+        assertThat(reached).isTrue();
+    }
+
+    @Test
+    void theTwoFiltersTogetherKeepTheDocumentationClosedByDefault() {
+        EdgeExposureFilter exposure = new EdgeExposureFilter(false, false);
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/account-service/v3/api-docs").build());
+        AtomicBoolean reached = new AtomicBoolean(false);
+        GatewayFilterChain downstream = filtered -> {
+            reached.set(true);
+            return Mono.empty();
+        };
+
+        exposure.filter(exchange, exposed -> filter.filter(exposed, downstream)).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(reached).isFalse();
     }
 
     @Test

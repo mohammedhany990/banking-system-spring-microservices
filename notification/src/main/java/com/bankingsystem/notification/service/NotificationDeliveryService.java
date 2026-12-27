@@ -5,6 +5,7 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import com.bankingsystem.notification.dto.NotificationDto;
 
@@ -22,6 +23,12 @@ public class NotificationDeliveryService {
 
     @Value("${notification.email-enabled:false}")
     private boolean emailEnabled;
+
+    @Value("${notification.mail-from:}")
+    private String mailFrom;
+
+    @Value("${spring.mail.username:}")
+    private String mailUsername;
 
     public boolean isEmailEnabled() {
         return emailEnabled;
@@ -41,6 +48,10 @@ public class NotificationDeliveryService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(notificationDto.getCustomerEmail());
+            String from = StringUtils.hasText(mailFrom) ? mailFrom : mailUsername;
+            if (StringUtils.hasText(from)) {
+                helper.setFrom(from);
+            }
             boolean codeEmail = notificationDto.getType() == com.bankingsystem.notification.entity.NotificationType.PASSWORD_RESET
                     || notificationDto.getType() == com.bankingsystem.notification.entity.NotificationType.TRANSFER_CODE;
             helper.setSubject(notificationDto.getType() == com.bankingsystem.notification.entity.NotificationType.PASSWORD_RESET

@@ -1,7 +1,60 @@
 # Hany Bank - full local stack.
-# Copy .env.example to .env and adjust secrets before running: cp .env.example .env
-# docker compose reads .env automatically; every value below has a safe local default.
+# No .env is needed: on the first start the stack generates the secrets it cannot ship with and
+# keeps them in the banking-secrets volume. Copy .env.example to .env only to set values yourself.
 services:
+  # Generates the secrets the bank cannot publish: the JWT signing secret every service verifies
+  # with, the token one service presents when it calls another on the bank's own business, and the
+  # token a service presents when it asks the notification service to send an email. They live in a volume so a restart keeps the tokens already issued, and a value
+  # supplied through .env is used instead of a generated one. A value that this repository
+  # publishes is refused: a secret everyone can read lets anyone sign a token as an administrator.
+  secrets-init:
+    image: alpine:3.20
+    container_name: banking-secrets
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+      INTERNAL_NOTIFICATION_TOKEN: ${INTERNAL_NOTIFICATION_TOKEN:-}
+      PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
+    volumes:
+      - banking-secrets:/run/banking-secrets
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        dir=/run/banking-secrets
+        mkdir -p "$$dir"
+        keep_or_make() {
+          name="$$1"
+          supplied="$$2"
+          path="$$dir/$$name"
+          if [ -n "$$supplied" ]; then
+            case "$$supplied" in
+              change-me*|banking-dev-mode-insecure-*|banking-internal-dev-token|local-internal-notification-token)
+                echo "$$name: refusing a value this repository publishes" >&2
+                exit 1
+                ;;
+            esac
+            if [ "$${#supplied}" -lt 32 ]; then
+              echo "$$name: shorter than 32 characters, which is not enough for a secret" >&2
+              exit 1
+            fi
+            printf '%s' "$$supplied" > "$$path"
+            echo "$$name: using the value supplied in the environment"
+          elif [ -s "$$path" ] && [ "$$(wc -c < "$$path")" -ge 32 ]; then
+            echo "$$name: keeping the secret generated on an earlier start"
+          else
+            tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 64 > "$$path"
+            echo "$$name: generated a new secret"
+          fi
+          chmod 600 "$$path"
+        }
+        keep_or_make jwt_secret "$${JWT_SECRET:-}"
+        keep_or_make internal_service_token "$${INTERNAL_SERVICE_TOKEN:-}"
+        keep_or_make internal_notification_token "$${INTERNAL_NOTIFICATION_TOKEN:-$${PASSWORD_RESET_NOTIFICATION_TOKEN:-}}"
+        ls -l "$$dir"
+    networks:
+      - banking
+
   postgres:
     image: postgres:16
     container_name: banking-postgres
@@ -12,7 +65,9 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
-      - "5432:5432"
+      # On the loopback interface only: a database client on this machine can still reach it,
+      # and nothing on the network can.
+      - "127.0.0.1:5432:5432"
     networks:
       - banking
     healthcheck:
@@ -29,7 +84,7 @@ services:
     container_name: banking-zipkin
     profiles: ["tracing"]
     ports:
-      - "9411:9411"
+      - "127.0.0.1:9411:9411"
     networks:
       - banking
     restart: unless-stopped
@@ -41,8 +96,8 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-banking}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-banking}
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     networks:
       - banking
     restart: unless-stopped
@@ -68,7 +123,7 @@ services:
     image: mailhog/mailhog
     container_name: banking-mailhog
     ports:
-      - "8025:8025"
+      - "127.0.0.1:8025:8025"
     networks:
       - banking
     restart: unless-stopped
@@ -79,7 +134,7 @@ services:
       dockerfile: eureka-server/Dockerfile
     container_name: banking-eureka
     ports:
-      - "8761:8761"
+      - "127.0.0.1:8761:8761"
     networks:
       - banking
     restart: unless-stopped
@@ -95,7 +150,7 @@ services:
     volumes:
       - ./config-repo:/config-repo:ro
     ports:
-      - "8889:8889"
+      - "127.0.0.1:8889:8889"
     depends_on:
       eureka-server:
         condition: service_started
@@ -109,6 +164,9 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  # The one service a browser may reach, next to the frontend and the mail UI. It is the edge:
+  # it verifies the token on every call and removes the headers that let a caller claim to be the
+  # bank itself, so a service reached any other way cannot be reached at all.
   api-gateway:
     build:
       context: .
@@ -118,11 +176,17 @@ services:
       CONFIG_SERVER_URL: http://config-server:8889
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:-}
-      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+      BANKING_SECRETS_DIR: /run/banking-secrets
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4200}
+      AUTH_RATE_LIMIT_REQUESTS: ${AUTH_RATE_LIMIT_REQUESTS:-100}
+      AUTH_RATE_LIMIT_WINDOW: ${AUTH_RATE_LIMIT_WINDOW:-PT1M}
+    volumes:
+      - banking-secrets:/run/banking-secrets:ro
     ports:
       - "8888:8888"
     depends_on:
+      secrets-init:
+        condition: service_completed_successfully
       eureka-server:
         condition: service_started
       config-server:
@@ -143,26 +207,38 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-banking}
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:-}
-      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+      # Where the secrets compose generated on first start are read from when the environment
+      # above is empty. Every service verifies tokens itself, so every service needs them.
+      BANKING_SECRETS_DIR: /run/banking-secrets
       # What one service presents when it calls another on the bank's own business, with no
       # customer behind it: a scheduled standing order, or registration before sign-in.
-      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-banking-internal-dev-token}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
       # Spans are exported only when the tracing profile is on: TRACING_EXPORT=true with
       # --profile tracing. Off by default so a normal start pays nothing for a collector.
       TRACING_EXPORT: ${TRACING_EXPORT:-false}
       ZIPKIN_ENDPOINT: ${ZIPKIN_ENDPOINT:-http://zipkin:9411/api/v2/spans}
       # The token a service presents when it asks the notification service to email a code.
-      # A real deployment sets its own; the default is what makes a local run work.
-      INTERNAL_NOTIFICATION_TOKEN: ${INTERNAL_NOTIFICATION_TOKEN:-${PASSWORD_RESET_NOTIFICATION_TOKEN:-local-internal-notification-token}}
+      # Generated on first start like the other two; a real deployment sets its own.
+      INTERNAL_NOTIFICATION_TOKEN: ${INTERNAL_NOTIFICATION_TOKEN:-${PASSWORD_RESET_NOTIFICATION_TOKEN:-}}
+      # The bank's own clock. A day turns over at midnight in Cairo, not where the container
+      # happens to run: the daily transfer ceiling, the transfers dated today and the card limits
+      # are all counted in it, and a timestamp written without a zone is written in it.
+      TZ: ${TZ:-Africa/Cairo}
+    volumes: &service-secrets
+      - banking-secrets:/run/banking-secrets:ro
     depends_on: &service-deps
+      secrets-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       eureka-server:
         condition: service_started
       config-server:
         condition: service_healthy
-    ports:
-      - "8081:8081"
+    # Every service keeps its port inside the bank's own network. Only the gateway, the frontend
+    # and the mail UI are published, because only those are ever opened from a browser.
+    expose:
+      - "8081"
     networks:
       - banking
     restart: unless-stopped
@@ -173,9 +249,10 @@ services:
       dockerfile: account/Dockerfile
     container_name: banking-account
     environment: *service-env
+    volumes: *service-secrets
     depends_on: *service-deps
-    ports:
-      - "8082:8082"
+    expose:
+      - "8082"
     networks:
       - banking
     restart: unless-stopped
@@ -186,9 +263,10 @@ services:
       dockerfile: transaction/Dockerfile
     container_name: banking-transaction
     environment: *service-env
+    volumes: *service-secrets
     depends_on: *service-deps
-    ports:
-      - "8083:8083"
+    expose:
+      - "8083"
     networks:
       - banking
     restart: unless-stopped
@@ -199,9 +277,10 @@ services:
       dockerfile: card/Dockerfile
     container_name: banking-card
     environment: *service-env
+    volumes: *service-secrets
     depends_on: *service-deps
-    ports:
-      - "8085:8085"
+    expose:
+      - "8085"
     networks:
       - banking
     restart: unless-stopped
@@ -212,9 +291,10 @@ services:
       dockerfile: loan/Dockerfile
     container_name: banking-loan
     environment: *service-env
+    volumes: *service-secrets
     depends_on: *service-deps
-    ports:
-      - "8084:8084"
+    expose:
+      - "8084"
     networks:
       - banking
     restart: unless-stopped
@@ -240,7 +320,11 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_AUTH: ${MAIL_AUTH:-false}
       MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-}
+    volumes: *service-secrets
     depends_on:
+      secrets-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       rabbitmq:
@@ -249,8 +333,8 @@ services:
         condition: service_started
       config-server:
         condition: service_healthy
-    ports:
-      - "8086:8086"
+    expose:
+      - "8086"
     networks:
       - banking
     restart: unless-stopped
@@ -267,15 +351,26 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-banking}
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:-}
-      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-banking-internal-dev-token}
+      BANKING_SECRETS_DIR: /run/banking-secrets
+      # The demo administrator, created on the first start unless the role already exists.
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@admin.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-12345678}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
       JWT_ACCESS_TOKEN_MS: ${JWT_ACCESS_TOKEN_MS:-900000}
       PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-banking}
+      LOGIN_PASSWORD_ATTEMPTS: ${LOGIN_PASSWORD_ATTEMPTS:-5}
+      LOGIN_PASSWORD_WINDOW: ${LOGIN_PASSWORD_WINDOW:-PT15M}
+      LOGIN_NETWORK_ATTEMPTS: ${LOGIN_NETWORK_ATTEMPTS:-30}
+      LOGIN_TOTP_ATTEMPTS: ${LOGIN_TOTP_ATTEMPTS:-5}
+      LOGIN_TOTP_WINDOW: ${LOGIN_TOTP_WINDOW:-PT15M}
+    volumes: *service-secrets
     depends_on:
+      secrets-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       eureka-server:
@@ -288,8 +383,8 @@ services:
         condition: service_started
       redis:
         condition: service_healthy
-    ports:
-      - "8087:8087"
+    expose:
+      - "8087"
     networks:
       - banking
     restart: unless-stopped
@@ -314,3 +409,4 @@ networks:
 volumes:
   postgres-data:
   redis-data:
+  banking-secrets:

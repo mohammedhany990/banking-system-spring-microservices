@@ -37,6 +37,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     List<Transaction> findByAccountIdAndTransactionDateBetweenOrderByTransactionDateAsc(Long accountId,
             LocalDateTime from, LocalDateTime to);
 
+    /** The whole ledger in the order it happened, which is the order a statement is read in. */
+    List<Transaction> findByAccountIdOrderByTransactionDateAscIdAsc(Long accountId);
+
+    /** A request this customer already made, which is what makes a retry safe. */
     Optional<Transaction> findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
 
     /** What these accounts sent out in a period, so a transfer ceiling can be measured against it. */

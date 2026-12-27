@@ -25,17 +25,21 @@ public class TotpService {
         return base32Encode(bytes);
     }
 
-    public boolean verifyCode(String secret, String code) {
+    public long matchedStep(String secret, String code) {
         if (secret == null || code == null || !code.matches("\\d{6}")) {
-            return false;
+            return -1;
         }
         long counter = Instant.now().getEpochSecond() / TIME_STEP_SECONDS;
         for (long i = -VERIFICATION_WINDOW; i <= VERIFICATION_WINDOW; i++) {
             if (generateCode(secret, counter + i).equals(code)) {
-                return true;
+                return counter + i;
             }
         }
-        return false;
+        return -1;
+    }
+
+    public boolean verifyCode(String secret, String code) {
+        return matchedStep(secret, code) >= 0;
     }
 
     public String buildOtpAuthUrl(String issuer, String accountName, String secret) {

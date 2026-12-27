@@ -22,6 +22,8 @@ export interface TransactionItem {
   amount: number;
   balanceAfterTransaction: number;
   transactionType: string;
+  /** IN for money that arrived, OUT for money that left: the sign of the row, whatever its type. */
+  direction: string | null;
   transactionStatus: string;
   transactionDate: string;
   referenceNumber: string;
@@ -29,6 +31,34 @@ export interface TransactionItem {
   accountNumber: string;
   success: boolean;
   message: string;
+}
+
+export interface StatementLine {
+  date: string;
+  reference: string;
+  type: string;
+  status: string;
+  direction: string;
+  description: string | null;
+  relatedAccountId: number | null;
+  amount: number;
+  signedAmount: number;
+  balance: number;
+}
+
+export interface AccountStatement {
+  accountId: number;
+  accountNumber: string;
+  from: string;
+  to: string;
+  openingBalance: number;
+  closingBalance: number;
+  currentBalance: number;
+  totalRows: number;
+  returnedRows: number;
+  truncated: boolean;
+  rowLimit: number;
+  rows: StatementLine[];
 }
 
 export interface Page<T> {
@@ -104,13 +134,18 @@ export interface StandingOrder {
   customerId: number;
   fromAccountId: number;
   toAccountId: number;
+  toAccountNumber: string;
+  toAccountName: string;
   amount: number;
   description: string;
   frequency: string;
   nextExecutionDate: string;
+  scheduledDay: number | null;
   lastExecutedDate: string | null;
   active: boolean;
   failureCount: number;
+  lastFailureReason: string | null;
+  lastFailureAt: string | null;
 }
 
 export interface Billers {
@@ -326,6 +361,15 @@ export class BankingService {
     return this.api.get<Page<TransactionItem>>(`/transaction-service/api/v1/transactions/account/${accountId}`, params);
   }
 
+  accountStatement(accountId: number, from: string | null, to: string | null,
+      limit = 500): Observable<AccountStatement> {
+    const params: Record<string, string | number> = { limit };
+    if (from) { params['from'] = from; }
+    if (to) { params['to'] = to; }
+    return this.api.get<AccountStatement>(
+      `/transaction-service/api/v1/transactions/account/${accountId}/statement-detail`, params);
+  }
+
   statementCsv(accountId: number, from: string | null, to: string | null): Observable<string> {
     const params: Record<string, string> = {};
     if (from) { params['from'] = from; }
@@ -388,10 +432,10 @@ export class BankingService {
     return this.api.get<StandingOrder[]>('/transaction-service/api/v1/standing-orders');
   }
 
-  createStandingOrder(fromAccountId: number, toAccountId: number, amount: number, description: string,
-      frequency: string, firstExecutionDate: string): Observable<StandingOrder> {
+  createStandingOrder(fromAccountId: number, toAccountId: number | null, toAccountNumber: string,
+      amount: number, description: string, frequency: string, firstExecutionDate: string): Observable<StandingOrder> {
     return this.api.post<StandingOrder>('/transaction-service/api/v1/standing-orders',
-      { fromAccountId, toAccountId, amount, description, frequency, firstExecutionDate });
+      { fromAccountId, toAccountId, toAccountNumber, amount, description, frequency, firstExecutionDate });
   }
 
   cancelStandingOrder(id: number): Observable<void> {

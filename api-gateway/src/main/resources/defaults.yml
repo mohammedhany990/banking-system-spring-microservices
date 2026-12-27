@@ -11,11 +11,58 @@ spring:
             allowed-origins: ${ALLOWED_ORIGINS:http://localhost:4200}
             allowed-methods: '*'
             allowed-headers: '*'
+      # Routes name the service they call, so a registration in the registry cannot put a new
+      # address behind an existing name: whoever registers as account-service still receives
+      # nothing, because the gateway never asks the registry where account-service is. The
+      # locator that built routes out of the registry is what made that possible, so it is off.
+      # Each URI is a compose service name; a run outside compose overrides the four below with
+      # the localhost ports (USER_SERVICE_URI=http://localhost:8087, and so on).
       discovery:
         locator:
-          enabled: true
-          lower-case-service-id: true
-          remove-prefix: true
+          enabled: false
+      routes:
+        - id: user-service
+          uri: ${USER_SERVICE_URI:http://user:8087}
+          predicates:
+            - Path=/user-service/**
+          filters:
+            - StripPrefix=1
+        - id: customer-service
+          uri: ${CUSTOMER_SERVICE_URI:http://customer:8081}
+          predicates:
+            - Path=/customer-service/**
+          filters:
+            - StripPrefix=1
+        - id: account-service
+          uri: ${ACCOUNT_SERVICE_URI:http://account:8082}
+          predicates:
+            - Path=/account-service/**
+          filters:
+            - StripPrefix=1
+        - id: transaction-service
+          uri: ${TRANSACTION_SERVICE_URI:http://transaction:8083}
+          predicates:
+            - Path=/transaction-service/**
+          filters:
+            - StripPrefix=1
+        - id: card-service
+          uri: ${CARD_SERVICE_URI:http://card:8085}
+          predicates:
+            - Path=/card-service/**
+          filters:
+            - StripPrefix=1
+        - id: loan-service
+          uri: ${LOAN_SERVICE_URI:http://loan:8084}
+          predicates:
+            - Path=/loan-service/**
+          filters:
+            - StripPrefix=1
+        - id: notification-service
+          uri: ${NOTIFICATION_SERVICE_URI:http://notification:8086}
+          predicates:
+            - Path=/notification-service/**
+          filters:
+            - StripPrefix=1
 
 eureka:
   client:
@@ -29,4 +76,10 @@ jwt:
   secret: ${JWT_SECRET:}
 
 banking:
-  dev-mode: ${BANKING_DEV_MODE:false}
+  edge:
+    # Swagger and the metrics scrape are off at the edge unless a local run says otherwise.
+    docs-enabled: ${BANKING_DOCS_ENABLED:false}
+    metrics-enabled: ${BANKING_METRICS_ENABLED:false}
+    # The only peers whose X-Real-IP is believed: the front-end nginx container, and a proxy on
+    # the same private network. A caller outside these ranges is recorded as its own address.
+    trusted-proxies: ${BANKING_TRUSTED_PROXIES:127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}

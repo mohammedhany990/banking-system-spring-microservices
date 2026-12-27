@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.bankingsystem.customer.client.NotificationClient;
 import com.bankingsystem.customer.dto.CustomerDto;
 import com.bankingsystem.customer.entity.Customer;
+import com.bankingsystem.customer.exception.DetailsChangeRequiresReviewException;
 import com.bankingsystem.customer.exception.ForbiddenRequestException;
 import com.bankingsystem.customer.helper.CustomerMapper;
 import com.bankingsystem.customer.repository.CustomerRepository;
@@ -144,6 +146,60 @@ class CustomerServiceAccessTest {
         verify(customerRepository).save(org.mockito.ArgumentMatchers.argThat(saved -> CUSTOMER.equals(saved.getId())
                 && saved == existing));
         assertEquals("journey@example.com", existing.getEmail());
+    }
+
+    @Test
+    void aCustomerCannotWriteTheFieldsTheReviewFlowExistsFor() {
+        signedInAsCustomer();
+        Customer existing = customer(CUSTOMER);
+        when(customerRepository.findById(CUSTOMER)).thenReturn(Optional.of(existing));
+
+        CustomerDto sent = dto("somewhere-else@example.com");
+        assertThrows(DetailsChangeRequiresReviewException.class, () -> service.updateCustomer(CUSTOMER, sent));
+        assertEquals("journey@example.com", existing.getEmail());
+        verify(customerRepository, never()).save(any());
+    }
+
+    @Test
+    void aCustomerCannotWriteTheirOwnSignInNameEither() {
+        signedInAsCustomer();
+        Customer existing = customer(CUSTOMER);
+        when(customerRepository.findById(CUSTOMER)).thenReturn(Optional.of(existing));
+
+        CustomerDto sent = dto("journey@example.com");
+        sent.setUsername("someone-else");
+        assertThrows(DetailsChangeRequiresReviewException.class, () -> service.updateCustomer(CUSTOMER, sent));
+    }
+
+    @Test
+    void aCustomerCanStillCorrectTheirOwnName() {
+        signedInAsCustomer();
+        Customer existing = customer(CUSTOMER);
+        when(customerRepository.findById(CUSTOMER)).thenReturn(Optional.of(existing));
+        when(customerRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(customerMapper.toDto(any())).thenReturn(dto("journey@example.com"));
+
+        CustomerDto sent = dto("journey@example.com");
+        sent.setFirstName("Renamed");
+        service.updateCustomer(CUSTOMER, sent);
+
+        assertEquals("Renamed", existing.getFirstName());
+    }
+
+    @Test
+    void theApprovedChangeStillWritesTheRecordBecauseItIsTheBankThatWritesIt() {
+        signedInAsTheBank();
+        Customer existing = customer(CUSTOMER);
+        existing.setAddress("Old address");
+        when(customerRepository.findById(CUSTOMER)).thenReturn(Optional.of(existing));
+        when(customerRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(customerMapper.toDto(any())).thenReturn(dto("journey@example.com"));
+
+        CustomerDto sent = dto("journey@example.com");
+        sent.setAddress("New address");
+        service.updateCustomer(CUSTOMER, sent);
+
+        assertEquals("New address", existing.getAddress());
     }
 
     @Test
