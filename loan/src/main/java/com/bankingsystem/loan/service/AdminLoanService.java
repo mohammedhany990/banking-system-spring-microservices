@@ -38,14 +38,12 @@ public class AdminLoanService {
     @Transactional
     public LoanDto decide(Long loanId, boolean approved, String reason) {
         CallerIdentity.requireAdmin();
-        if (reason == null || reason.isBlank()) {
-            throw new LoanValidationException("A reason is required for the decision");
-        }
+        String recordedReason = reason == null || reason.isBlank() ? null : reason.trim();
         LoanDto loan = approved ? loanService.approveLoan(loanId) : loanService.rejectLoan(loanId);
         loanAuditTrail.record(loanId, loan.getCustomerId(),
                 approved ? "LOAN_APPROVED" : "LOAN_REJECTED",
                 (approved ? "Approved loan " : "Rejected loan ") + loanId + " for " + loan.getAmount(),
-                reason);
+                recordedReason);
         return loan;
     }
 }

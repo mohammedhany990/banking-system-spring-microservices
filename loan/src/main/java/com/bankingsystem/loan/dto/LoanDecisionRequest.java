@@ -1,6 +1,5 @@
 package com.bankingsystem.loan.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,6 +15,6 @@ public class LoanDecisionRequest {
     @NotNull
     private Boolean approved;
 
-    @NotBlank(message = "A reason is required for the decision")
+    /** Optional: a loan decision on an existing relationship does not need a paragraph. */
     private String reason;
 }
