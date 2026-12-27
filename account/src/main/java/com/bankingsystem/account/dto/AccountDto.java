@@ -28,4 +28,8 @@ public class AccountDto {
     private AccountType accountType;
 
     private boolean active;
+
+    private String openingStatus;
+
+    private String decisionReason;
 }

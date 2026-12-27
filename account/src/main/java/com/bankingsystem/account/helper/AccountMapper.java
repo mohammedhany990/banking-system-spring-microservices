@@ -23,6 +23,8 @@ public class AccountMapper {
                 .balance(bankAccount.getBalance() != null ? bankAccount.getBalance() : BigDecimal.ZERO)
                 .accountType(bankAccount.getAccountType())
                 .active(bankAccount.isActive())
+                .openingStatus(bankAccount.getOpeningStatus() == null ? null : bankAccount.getOpeningStatus().name())
+                .decisionReason(bankAccount.getDecisionReason())
                 .build();
     }
 

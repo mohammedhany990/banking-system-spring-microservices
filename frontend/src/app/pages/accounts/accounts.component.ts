@@ -42,6 +42,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       </div>
       <div class="row-actions">
         <span class="badge" [class.off]="!a.active">{{ (a.active ? 'accounts.active' : 'accounts.inactive') | t }}</span>
+        <span class="badge" *ngIf="a.openingStatus && a.openingStatus !== 'OPEN'"
+              [class.off]="a.openingStatus === 'REJECTED'">{{ a.openingStatus | label:'openingStatus' }}</span>
         <button class="link" (click)="toggle(a)">{{ (a.active ? 'accounts.deactivate' : 'accounts.activate') | t }}</button>
       </div>
     </div>

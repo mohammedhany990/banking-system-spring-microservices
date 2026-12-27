@@ -6,6 +6,7 @@ import com.bankingsystem.account.dto.AccountDto;
 import com.bankingsystem.account.dto.CreateAccountRequest;
 import com.bankingsystem.account.dto.CreateNotificationDto;
 import com.bankingsystem.account.dto.CustomerDto;
+import com.bankingsystem.account.entity.AccountOpeningStatus;
 import com.bankingsystem.account.entity.AccountType;
 import com.bankingsystem.account.entity.Account;
 import com.bankingsystem.account.exception.AccountAlreadyExistsException;
@@ -20,6 +21,7 @@ import com.bankingsystem.account.repository.AccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,11 @@ import java.util.Optional;
 @RequiredArgsConstructor
 @Slf4j
 public class AccountService {
+
+    /** Off until the admin queue exists; the flag is what turns opening into a review. */
+    @Value("${banking.account-opening.requires-review:false}")
+    private boolean requiresReview;
+
 
     private static final String NOTIFICATION_ACCOUNT_CREATED =
             "Hello {0}, your account has been successfully created. Enjoy our services!\n\nYour Bank Account Number: {1}\nYour Balance: {2}";
@@ -68,6 +75,9 @@ public class AccountService {
 
         Account bankAccount = bankAccountMapper.toEntity(dto);
         bankAccount.setActive(true);
+        bankAccount.setOpeningStatus(requiresReview
+                ? AccountOpeningStatus.PENDING_REVIEW
+                : AccountOpeningStatus.OPEN);
         String accountNumber = accountNumberGenerator.accountNumberFor(
                 dto.getAccountType(), bankAccountRepository.nextAccountNumberSequence());
         bankAccount.setAccountNumber(accountNumber);

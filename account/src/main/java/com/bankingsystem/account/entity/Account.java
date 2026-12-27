@@ -1,6 +1,7 @@
 package com.bankingsystem.account.entity;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -45,4 +46,17 @@ public class Account {
     private AccountType accountType;
 
     private boolean active;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "opening_status", nullable = false)
+    private AccountOpeningStatus openingStatus;
+
+    @Column(name = "decision_reason")
+    private String decisionReason;
+
+    @Column(name = "decided_by")
+    private String decidedBy;
+
+    @Column(name = "decided_at")
+    private LocalDateTime decidedAt;
 }
