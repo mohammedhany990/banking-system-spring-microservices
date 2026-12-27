@@ -72,7 +72,7 @@ public enum EmailMessage {
         switch (this) {
             case TRANSFER_CODE:
                 return ar
-                        ? "تأكيد تحويل بمبلغ " + EmailText.plain(EmailText.value(params, AMOUNT))
+                        ? "تأكيد تحويل بمبلغ " + EmailText.isolated(EmailText.value(params, AMOUNT))
                         : "Confirm your transfer of " + EmailText.plain(EmailText.value(params, AMOUNT));
             case PASSWORD_RESET:
                 return ar ? "إعادة تعيين كلمة المرور" : "Reset your Hany Bank password";
@@ -117,7 +117,7 @@ public enum EmailMessage {
                 break;
             case WELCOME:
                 paragraphs.add(ar
-                        ? "مرحبًا " + EmailText.plain(EmailText.value(params, NAME))
+                        ? "مرحبًا " + EmailText.isolatedText(EmailText.value(params, NAME))
                                 + "، تم إنشاء حسابك بنجاح. نتمنى لك تجربة موفقة مع خدماتنا."
                         : "Hello " + EmailText.plain(EmailText.value(params, NAME))
                                 + ", your account has been successfully created. Enjoy our services!");
@@ -219,7 +219,7 @@ public enum EmailMessage {
 
     private String locationAr(Map<String, String> params) {
         return EmailText.has(params, LOCATION)
-                ? " (قرابة " + EmailText.latin(EmailText.value(params, LOCATION)) + ")"
+                ? " في " + EmailText.isolated(EmailText.value(params, LOCATION))
                 : "";
     }
 

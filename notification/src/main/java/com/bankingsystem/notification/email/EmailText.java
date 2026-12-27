@@ -31,6 +31,30 @@ public final class EmailText {
         return "<span dir=\"ltr\" style=\"unicode-bidi:isolate\">" + escape(value) + "</span>";
     }
 
+    /**
+     * The same isolation as {@link #latin}, in plain text: for the subject line and the heading,
+     * which carry no markup. Without it an Arabic heading reads "EGP 1250.00" instead of
+     * "1250.00 EGP".
+     */
+    public static String isolated(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        return "\u2066" + value + "\u2069";
+    }
+
+    /**
+     * A value whose direction is not known when it is written: a customer's name, a place. The
+     * isolate takes its direction from the first strong character in the value, so an Arabic name
+     * stays Arabic and a Latin one stays Latin inside an Arabic sentence.
+     */
+    public static String isolatedText(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        return "\u2068" + value + "\u2069";
+    }
+
     public static String plain(String value) {
         return escape(value == null ? "" : value);
     }

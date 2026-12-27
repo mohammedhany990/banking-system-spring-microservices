@@ -114,6 +114,14 @@ class BankEmailTest {
     }
 
     @Test
+    void theArabicHeadingKeepsTheAmountReadingLeftToRight() {
+        String title = EmailMessage.TRANSFER_CODE.title(EmailLanguage.AR, params());
+        assertTrue(title.contains("\u2066" + AMOUNT + "\u2069"),
+                "the amount in the Arabic heading is not isolated, so it reads back to front");
+        assertTrue(title.contains("تأكيد تحويل"));
+    }
+
+    @Test
     void theArabicTitlesAreArabicAndTheEnglishOnesAreNot() {
         for (EmailMessage message : EmailMessage.values()) {
             if (message == EmailMessage.GENERIC) {
