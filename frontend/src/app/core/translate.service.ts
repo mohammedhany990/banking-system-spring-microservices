@@ -36,11 +36,13 @@ const EN: Record<string, string> = {
   // --- end Stage 3: scheduled transfers ---
   // --- Stage 3: transfer history (agent one) ---
   'transfers.history': 'Recent transfers',
+  'transfers.loadMore': 'Show older transfers',
   'direction.out': 'Sent',
   'direction.in': 'Received',
   // --- end Stage 3: transfer history ---
   // --- Stage 3: transfer code (agent one) ---
   'transfer.codeSent': 'We emailed you a code for this transfer. Type it here to send.',
+  'transfer.codeResend': 'Send a new code',
   'transfer.code': 'Code from the email',
   'error.transfer_confirmation_required': 'This transfer needs the code we emailed you.',
   'error.transfer_code_invalid': 'That code is not correct.',
@@ -544,11 +546,13 @@ const AR: Record<string, string> = {
   // --- end Stage 3: scheduled transfers ---
   // --- Stage 3: transfer history (agent one) ---
   'transfers.history': 'أحدث التحويلات',
+  'transfers.loadMore': 'اعرض تحويلات أقدم',
   'direction.out': 'مُرسل',
   'direction.in': 'مُستلم',
   // --- end Stage 3: transfer history ---
   // --- Stage 3: transfer code (agent one) ---
   'transfer.codeSent': 'أرسلنا إلى بريدك رمزاً لهذا التحويل. اكتبه هنا للإرسال.',
+  'transfer.codeResend': 'أرسل رمزًا جديدًا',
   'transfer.code': 'الرمز من البريد',
   'error.transfer_confirmation_required': 'هذا التحويل يحتاج الرمز الذي أرسلناه إلى بريدك.',
   'error.transfer_code_invalid': 'هذا الرمز غير صحيح.',
