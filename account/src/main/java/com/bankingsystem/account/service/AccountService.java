@@ -42,6 +42,8 @@ public class AccountService {
 
     private static final String NOTIFICATION_ACCOUNT_CREATED =
             "Hello {0}, your account has been successfully created. Enjoy our services!\n\nYour Bank Account Number: {1}\nYour Balance: {2}";
+    private static final String NOTIFICATION_ACCOUNT_UNDER_REVIEW =
+            "Hello {0}, we received your request for a {1} account. A member of our team is reviewing it and you will be told as soon as there is a decision.";
     private static final String NOTIFICATION_ACCOUNT_UPDATED =
             "Hello {0}, your bank account with number {1} has been updated successfully.";
     private static final String NOTIFICATION_ACCOUNT_CLOSED =
@@ -57,6 +59,20 @@ public class AccountService {
 
     @Transactional
     public AccountDto createAccount(CreateAccountRequest dto) {
+        return open(dto, requiresReview ? AccountOpeningStatus.PENDING_REVIEW : AccountOpeningStatus.OPEN);
+    }
+
+    /**
+     * A customer asking for another account. It always goes to a person: the bank decides, and
+     * until it does the account exists but cannot be used, because a decision that can be made
+     * after the money moved is not a decision.
+     */
+    @Transactional
+    public AccountDto requestOpening(CreateAccountRequest dto) {
+        return open(dto, AccountOpeningStatus.PENDING_REVIEW);
+    }
+
+    private AccountDto open(CreateAccountRequest dto, AccountOpeningStatus status) {
         if (dto.getBalance().compareTo(BigDecimal.ZERO) < 0) {
             throw new InvalidAccountOperationException("Initial balance cannot be negative");
         }
@@ -74,10 +90,14 @@ public class AccountService {
         CustomerDto customer = getCustomerOrThrow(dto.getCustomerId());
 
         Account bankAccount = bankAccountMapper.toEntity(dto);
-        bankAccount.setActive(true);
-        bankAccount.setOpeningStatus(requiresReview
-                ? AccountOpeningStatus.PENDING_REVIEW
-                : AccountOpeningStatus.OPEN);
+        // The opening balance is the bank's decision, not the caller's. A customer opens an empty
+        // account and the money arrives through the bank's own deposit flow; only the bank itself,
+        // or an administrator, may open an account with money already in it.
+        if (!CallerIdentity.isAdmin() && !CallerIdentity.isService()) {
+            bankAccount.setBalance(BigDecimal.ZERO);
+        }
+        bankAccount.setOpeningStatus(status);
+        bankAccount.setActive(status == AccountOpeningStatus.OPEN);
         String accountNumber = accountNumberGenerator.accountNumberFor(
                 dto.getAccountType(), bankAccountRepository.nextAccountNumberSequence());
         bankAccount.setAccountNumber(accountNumber);
@@ -85,11 +105,18 @@ public class AccountService {
 
         Account savedAccount = bankAccountRepository.saveAndFlush(bankAccount);
 
-        notify(customer, "Welcome to Our Platform!", MessageFormat.format(
-                NOTIFICATION_ACCOUNT_CREATED,
-                customer.getUsername(),
-                savedAccount.getAccountNumber(),
-                savedAccount.getBalance()));
+        if (status == AccountOpeningStatus.OPEN) {
+            notify(customer, "Welcome to Our Platform!", MessageFormat.format(
+                    NOTIFICATION_ACCOUNT_CREATED,
+                    customer.getUsername(),
+                    savedAccount.getAccountNumber(),
+                    savedAccount.getBalance()));
+        } else {
+            notify(customer, "Account request received", MessageFormat.format(
+                    NOTIFICATION_ACCOUNT_UNDER_REVIEW,
+                    customer.getUsername(),
+                    savedAccount.getAccountType()));
+        }
 
         return bankAccountMapper.toDto(savedAccount);
     }
@@ -167,6 +194,12 @@ public class AccountService {
                 .build();
     }
 
+    /** Whose account this is, for the bank's own work. The customer-facing lookup does not say. */
+    @Transactional(readOnly = true)
+    public Long customerOf(Long id) {
+        return findOrThrow(id).getCustomerId();
+    }
+
     @Transactional(readOnly = true)
     public List<AccountDto> getAccountsByAccountNumber(String accountNumber) {
         if (accountNumber == null || accountNumber.trim().isEmpty()) {
@@ -211,12 +244,34 @@ public class AccountService {
     public AccountDto credit(Long id, BigDecimal amount) {
         validateAmount(amount);
         Account account = findOrThrow(id);
-        requireOpenForMoney(account);
-        int updated = bankAccountRepository.credit(id, amount);
-        if (updated == 0) {
-            throw whyMoneyCannotMove(findOrThrow(id));
+        // A customer does not create money, not even in their own account: money comes into an
+        // account from the bank's own flows, which arrive through creditAsBank. Only the bank, or
+        // an administrator acting as the bank, credits an account directly.
+        if (!CallerIdentity.isAdmin() && !CallerIdentity.isService()) {
+            throw new ForbiddenOperationException("Only the bank credits an account");
         }
-        return bankAccountMapper.toDto(findOrThrow(id));
+        return applyCredit(account, amount);
+    }
+
+    /**
+     * The receiving side of a transfer. The customer's own authorisation happened in the service
+     * that moved the money, and the receiving account belongs to someone else by design, so this
+     * one is reachable only with the bank's own credential.
+     */
+    @Transactional
+    public AccountDto creditAsBank(Long id, BigDecimal amount) {
+        validateAmount(amount);
+        Account account = findOrThrow(id);
+        return applyCredit(account, amount);
+    }
+
+    private AccountDto applyCredit(Account account, BigDecimal amount) {
+        requireOpenForMoney(account);
+        int updated = bankAccountRepository.credit(account.getId(), amount);
+        if (updated == 0) {
+            throw whyMoneyCannotMove(findOrThrow(account.getId()));
+        }
+        return bankAccountMapper.toDto(findOrThrow(account.getId()));
     }
 
     /**

@@ -54,7 +54,7 @@ public class CustomerService {
                             .customerEmail(customer.getEmail())
                             .title("Welcome to Our Platform!\n\n")
                             .type("GENERAL")
-                            .message("Hello " + customer.getUsername()
+                            .message("Hello " + customer.getFirstName()
                                     + ", your account has been successfully created. Enjoy our services!")
                             .build()
             );
@@ -79,7 +79,18 @@ public class CustomerService {
     }
 
     public CustomerDto getCustomerById(Long id) {
-        CallerIdentity.requireSelfOrBankWork(id);
+        return getCustomerById(id, false);
+    }
+
+    /**
+     * @param bankWork the caller presented the bank's own credential, so the record is read for the
+     *                 bank's work rather than for the customer it belongs to, as when a transfer
+     *                 has to tell the receiving customer their money arrived.
+     */
+    public CustomerDto getCustomerById(Long id, boolean bankWork) {
+        if (!bankWork) {
+            CallerIdentity.requireSelfOrBankWork(id);
+        }
 
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new CustomerNotFoundException("Customer not found with id: " + id));

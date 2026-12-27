@@ -1,0 +1,89 @@
+import { Component, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { AdminService, AdminAuditEntry } from '../core/admin.service';
+import { TranslatePipe } from '../core/translate.pipe';
+import { LocalDatePipe } from '../core/local-format.pipe';
+import { LabelPipe } from '../core/label.pipe';
+import { errorKey } from '../core/api-error';
+
+/** Every service's audit table, merged newest first, filterable by action and by who did it. */
+@Component({
+  selector: 'app-admin-audit',
+  standalone: true,
+  imports: [CommonModule, FormsModule, TranslatePipe, LocalDatePipe, LabelPipe],
+  template: `
+  <h1>{{ 'adm.audit.title' | t }}</h1>
+  <div class="panel">
+    <div class="filters">
+      <label>{{ 'adm.audit.action' | t }}
+        <input [(ngModel)]="eventType" name="eventType" [placeholder]="'adm.audit.actionHint' | t" (keyup.enter)="run(0)">
+      </label>
+      <label>{{ 'adm.audit.actor' | t }}
+        <input [(ngModel)]="actor" name="actor" [placeholder]="'adm.audit.actorHint' | t" (keyup.enter)="run(0)">
+      </label>
+    </div>
+    <button class="action" (click)="run(0)">{{ 'adm.audit.apply' | t }}</button>
+    <button class="action" (click)="clear()">{{ 'history.clear' | t }}</button>
+
+    <table class="table" *ngIf="entries.length > 0">
+      <thead><tr>
+        <th>{{ 'admin.when' | t }}</th><th>{{ 'adm.audit.source' | t }}</th><th>{{ 'adm.actor' | t }}</th>
+        <th>{{ 'admin.event' | t }}</th><th>{{ 'adm.details' | t }}</th><th>{{ 'adm.reason' | t }}</th>
+      </tr></thead>
+      <tbody>
+        <tr *ngFor="let e of entries">
+          <td>{{ e.occurredAt | localDate:'datetime' }}</td>
+          <td>{{ e.source }}</td>
+          <td>{{ e.actorUsername }}</td>
+          <td>{{ e.action | label:'audit' }}</td>
+          <td>{{ e.details }}</td>
+          <td class="muted">{{ e.reason || '—' }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted" *ngIf="entries.length === 0">{{ 'adm.audit.none' | t }}</p>
+    <div class="pager" *ngIf="pages > 1">
+      <button class="action" (click)="run(page - 1)" [disabled]="page === 0">‹</button>
+      <span class="muted">{{ page + 1 }} / {{ pages }}</span>
+      <button class="action" (click)="run(page + 1)" [disabled]="page + 1 >= pages">›</button>
+    </div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
+  </div>`,
+  styles: [`
+    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .pager { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  `]
+})
+export class AdminAuditComponent implements OnInit {
+  private admin = inject(AdminService);
+
+  entries: AdminAuditEntry[] = [];
+  eventType = '';
+  actor = '';
+  page = 0;
+  pages = 0;
+  error = '';
+
+  ngOnInit() {
+    this.run(0);
+  }
+
+  run(page: number) {
+    this.error = '';
+    this.admin.audit({ eventType: this.eventType.trim(), actor: this.actor.trim(), page, size: 25 }).subscribe({
+      next: result => {
+        this.entries = result.entries;
+        this.page = result.number;
+        this.pages = result.totalPages;
+      },
+      error: e => this.error = errorKey(e)
+    });
+  }
+
+  clear() {
+    this.eventType = '';
+    this.actor = '';
+    this.run(0);
+  }
+}

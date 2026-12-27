@@ -11,11 +11,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.customer.dto.CustomerDto;
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.security.InternalCall;
+import com.bankingsystem.security.InternalCallToken;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 public class CustomerController {
 
     private final CustomerService customerService;
+    private final InternalCallToken internalCallToken;
 
     @PostMapping
     public ResponseEntity<ApiResponse<CustomerDto>> createCustomer(@RequestBody CustomerDto customerDto) {
@@ -47,9 +51,14 @@ public class CustomerController {
                 .build());
     }
 
+    /**
+     * One customer's record. A customer reads their own; the bank reads any, when it presents its
+     * own credential, which is how a transfer tells the receiving customer their money arrived.
+     */
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<CustomerDto>> getCustomerById(@PathVariable Long id) {
-        CustomerDto customer = customerService.getCustomerById(id);
+    public ResponseEntity<ApiResponse<CustomerDto>> getCustomerById(@PathVariable Long id,
+            @RequestHeader(value = InternalCall.HEADER, required = false) String serviceToken) {
+        CustomerDto customer = customerService.getCustomerById(id, internalCallToken.matches(serviceToken));
         return ResponseEntity.ok(ApiResponse.<CustomerDto>builder()
                 .success(true)
                 .message("Customer retrieved successfully")

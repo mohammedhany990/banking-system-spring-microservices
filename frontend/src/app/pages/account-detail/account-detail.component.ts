@@ -34,6 +34,8 @@ import { errorKey } from '../../core/api-error';
             <option value="WITHDRAWAL">{{ 'txnType.withdraw' | t }}</option>
             <option value="TRANSFER">{{ 'txnType.transfer' | t }}</option>
             <option value="BILL_PAYMENT">{{ 'txnType.billPayment' | t }}</option>
+            <option value="LOAN_DISBURSEMENT">{{ 'txnType.loan_disbursement' | t }}</option>
+            <option value="LOAN_REPAYMENT">{{ 'txnType.loan_repayment' | t }}</option>
           </select>
         </label>
         <label>{{ 'history.fromAmount' | t }}<input type="number" min="0" step="0.01" [(ngModel)]="minAmount" (change)="loadPage(0)"></label>

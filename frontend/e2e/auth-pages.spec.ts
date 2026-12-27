@@ -62,3 +62,27 @@ test('forgot password is usable in English and Arabic before sign-in', async ({ 
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await capture(page, testInfo, 'forgot-password-complete-en');
 });
+
+test('an email longer than thirty characters can open an account and sign in with it', async ({ page }, testInfo) => {
+  // The owner's own address is 31 characters. A length limit that survived on the email field
+  // would refuse him while every short address in the suite kept passing.
+  const RUN = Date.now().toString(36);
+  const email = `long.address.check.${RUN}@example-bank-domain.com`;
+  const password = 'LongAddress!234';
+  expect(email.length).toBeGreaterThan(30);
+
+  await page.goto('/register');
+  await page.getByLabel('Full name').fill('Long Address');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await capture(page, testInfo, 'long-email-register');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
+});

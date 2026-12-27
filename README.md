@@ -108,9 +108,28 @@ To set your own values, copy `.env.example` to `.env` and fill them in. Two rule
 | `JWT_SECRET` | Signs and verifies every access token. Empty means generate one on first start. |
 | `INTERNAL_SERVICE_TOKEN` | The secret one service presents to another when it calls on the bank's own business. Empty means generate one. |
 | `INTERNAL_NOTIFICATION_TOKEN` | The secret a service presents when it asks the notification service to send an email. Empty means generate one. |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | The demo administrator seeded on first boot. The defaults are in `.env.example`. |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` | The administrator's login. The user service repairs the existing administrator to this on every boot. |
+| `ADMIN_PASSWORD` | Password of the administrator the user service seeds. The default is what this README documents and what the browser test signs in with. |
 | `REDIS_PASSWORD` | Redis, which holds the password-reset codes. |
 | `NOTIFICATION_EMAIL_ENABLED` | `true` by default, so mail goes to Mailhog. |
+| `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailhog locally). |
+| `ALLOWED_ORIGINS` | CORS origins on the gateway. |
+| `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL credentials. |
+
+### Accounts you can sign in with
+
+| Who | Sign in with | Password |
+|---|---|---|
+| Administrator (the back office at `/admin`) | `admin@admin.com` | `12345678` |
+| Customer | create one on `/register` | what you choose |
+
+A customer signs in with their email address and password; the sign-in screen asks for nothing else.
+There is no username to remember, and no separate username field on the registration form.
+
+The administrator is seeded by the user service and **repaired on every boot**: if an administrator
+already exists, that account is moved to the login above rather than a second administrator
+appearing beside it. Change `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` to seed a
+different one; the values above are the defaults, and they are what the browser test signs in with.
 
 Only three things answer on your machine: the app on 4200, the gateway on 8888, and the infrastructure on loopback addresses (`127.0.0.1`) so a database client can reach Postgres and nothing on the network can. The seven services publish no host ports at all; they are reachable by container name inside the compose network.
 
@@ -129,7 +148,7 @@ Once it is up:
 
 Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves the computer.
 
-There is one seeded account, the demo administrator: sign in as `admin` with the password `12345678`, and its email address is `admin@admin.com`. Both values come from compose (`ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`) and can be changed in `.env` before the first start; once an administrator exists, the seeder leaves it alone. Started outside compose with no `ADMIN_PASSWORD`, the user service seeds no administrator at all. No customer is seeded; register one from the app and open an account.
+There is one seeded account, the demo administrator: sign in with the email `admin@admin.com` and the password `12345678`. Sign-in takes an email address, never a username. The user service creates the administrator on first boot and repairs it to the configured values on every later boot, so changing `ADMIN_EMAIL` or `ADMIN_PASSWORD` in `.env` takes effect at the next start, unless another account already holds that address. No customer is seeded; register one from the app and open an account.
 
 ## Features
 
@@ -175,9 +194,14 @@ There is one seeded account, the demo administrator: sign in as `admin` with the
 
 **Loans**
 
-- Annuity calculator, exact to the piaster.
+- Four loan products, each carrying the amount range, the term range and the annual rate the bank sets. An application names a product and takes its rate: a rate sent in the request is ignored, so nobody can borrow at zero.
+- Annuity calculator, exact to the piaster, quoting at the bank's own rate for that amount and term.
 - Apply, then approve or reject as an administrator.
-- A repayment schedule is generated on approval.
+- Approval pays the loan out in the same step: the money is credited to the customer's account and a real transaction row is written for it, under an idempotency key, so a retry cannot pay twice.
+- A repayment schedule is generated on approval, one installment a month from the payout date.
+- The customer repays an installment from an account of their own. The money leaves that account, a repayment transaction is written, and the schedule records what was paid and when. An account that cannot cover the installment is refused before anything moves.
+- The status follows the installments: `ACTIVE` while the next one is still ahead, `OVERDUE` once one passes its due date, `PAID` when the last one is settled. Every read and a nightly sweep keep it true, and no endpoint can mark a loan paid by hand.
+- Only an application still under review can be cancelled. A loan that has been paid out can never be cancelled, so no installment is ever orphaned.
 
 **Service requests**
 
@@ -283,9 +307,9 @@ cd frontend && npm ci && npx ng build
 cd frontend && npx playwright test    # against a running stack
 ```
 
-The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the filter that keeps Swagger and the metrics scrape off the edge, the filter that decides the caller's address, the audit record's address parsing, the internal-call filter, TOTP against the RFC 6238 vector, JWT claim round-tripping, customer access rules, request references and the support ticket service.
+The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the loan product rules (the bank's rate, and which product covers which amount and term), the loan status policy (overdue, back to active, paid off), a paid installment reading as paid, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the filter that keeps Swagger and the metrics scrape off the edge, the filter that decides the caller's address, the audit record's address parsing, the internal-call filter, TOTP against the RFC 6238 vector, JWT claim round-tripping, customer access rules, request references and the support ticket service.
 
-The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application and admin approval with the repayment schedule, standing order, bill payment, cheque book and support ticket requests, notifications, 2FA enrolment and login, dark theme, Arabic RTL, and phone viewports.
+The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application at the bank's own rate, admin approval with the payout landing in the account, an installment repaid from the customer's account, standing order, bill payment, cheque book and support ticket requests, notifications, 2FA enrolment and login, dark theme, Arabic RTL, and phone viewports.
 
 ## Project layout
 

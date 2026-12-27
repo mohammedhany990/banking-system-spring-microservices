@@ -77,3 +77,16 @@ Rules that matter more than the screens:
 Account opening is designed for this from Stage 2 onwards: an account can be created in a
 pending state so that Stage 9 has something real to approve rather than a queue bolted on
 afterwards.
+
+## Debt recorded while landing stages 5 and 9
+
+- **Account opening review is not on the normal path yet.** A customer asking for an account
+  through `POST /api/v1/accounts/requests` always goes to the review queue and the account is
+  unusable until someone decides. The older `POST /api/v1/accounts` path still opens an account
+  immediately when `banking.account-opening.requires-review` is off, which is what the current
+  browser journey uses. Before the project is finished, the customer's own open-account form
+  should go through review too, and the old path should either be removed or kept only as a
+  seeded-data tool. Until then the queue is real but not the only way in.
+- **Card events are not in the admin audit view yet.** The admin audit screen merges the audit
+  tables of the user, account and loan services. The card service has no audit table on this
+  branch; when it gets one, adding it to `AuditTrail` is one client method and one source.

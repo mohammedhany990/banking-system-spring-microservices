@@ -18,6 +18,8 @@ public class CustomerMapper {
                 .phone(customer.getPhone())
                 .address(customer.getAddress())
                 .active(customer.isActive())
+                .status(customer.getStatus())
+                .statusReason(customer.getStatusReason())
                 .build();
     }
 
