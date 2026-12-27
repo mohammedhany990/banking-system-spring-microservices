@@ -11,7 +11,11 @@ COPY notification/pom.xml ./notification/pom.xml
 COPY api-gateway/pom.xml ./api-gateway/pom.xml
 COPY eureka-server/pom.xml ./eureka-server/pom.xml
 COPY config-server/pom.xml ./config-server/pom.xml
+COPY contract/pom.xml ./contract/pom.xml
+COPY security/pom.xml ./security/pom.xml
 COPY customer/src ./customer/src
+COPY contract/src ./contract/src
+COPY security/src ./security/src
 RUN mvn -q -B -pl customer -am -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
