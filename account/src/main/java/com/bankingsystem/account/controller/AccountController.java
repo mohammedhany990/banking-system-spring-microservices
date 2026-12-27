@@ -72,7 +72,7 @@ public class AccountController {
 
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<AccountDto>> updateAccount(@PathVariable Long id,
-            @RequestBody AccountDto bankAccountDto) {
+            @Valid @RequestBody AccountDto bankAccountDto) {
         AccountDto updatedAccount = bankAccountService.updateAccount(id, bankAccountDto);
         ApiResponse<AccountDto> response = ApiResponse.<AccountDto>builder()
                 .success(true)
