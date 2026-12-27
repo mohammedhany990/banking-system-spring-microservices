@@ -686,7 +686,8 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 .tx-amount, .amount-cell { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
 /* Statement sheet: a page you can hand to someone, printed or saved as PDF by the browser. */
-.statement-sheet { background: #fff; color: #16183a; border-radius: 14px; padding: 34px 38px; box-shadow: var(--shadow); }
+.statement-page { background: #fff; color: #16183a; border-radius: 14px; padding: 34px 38px; box-shadow: var(--shadow); margin-bottom: 18px; }
+.statement-page .statement-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .statement-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; border-bottom: 2px solid #e6e8f4; padding-bottom: 18px; }
 .statement-head h1 { margin: 0 0 4px; font-size: 1.5rem; }
 .statement-account { text-align: end; font-size: .92rem; line-height: 1.6; }
@@ -699,7 +700,9 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 
 @media print {
   .no-print, .sidebar, .topbar, .mobile-nav { display: none !important; }
-  .statement-sheet { box-shadow: none; border-radius: 0; padding: 0; }
+  .statement-page { box-shadow: none; border-radius: 0; padding: 0; margin: 0; }
+  .statement-page.page-break { break-after: page; page-break-after: always; }
+  .statement-table tr { break-inside: avoid; page-break-inside: avoid; }
   body { background: #fff; }
   .table th, .table td { border-color: #cfd3e6; }
 }

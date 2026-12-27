@@ -322,7 +322,10 @@ const EN: Record<string, string> = {
   'statements.allTime': 'All transactions to date',
   'statements.generatedOn': 'Generated',
   'statements.footNote': 'This statement is generated from the bank record and lists every transaction in the period above.',
-  'statements.savePdf': 'Save as PDF',
+  'statements.printSave': 'Print / Save as PDF',
+  'statements.runningBalance': 'Balance',
+  'statements.closingBalance': 'Current balance',
+  'statements.page': 'Page',
   'statements.openPdf': 'Statement',
 };
 
@@ -645,7 +648,10 @@ const AR: Record<string, string> = {
   'statements.allTime': 'كل المعاملات حتى تاريخه',
   'statements.generatedOn': 'صدر في',
   'statements.footNote': 'هذا الكشف صادر من سجلات البنك ويعرض كل معاملة في الفترة أعلاه.',
-  'statements.savePdf': 'حفظ كملف PDF',
+  'statements.printSave': 'طباعة أو حفظ كـ PDF',
+  'statements.runningBalance': 'الرصيد',
+  'statements.closingBalance': 'الرصيد الحالي',
+  'statements.page': 'صفحة',
   'statements.openPdf': 'كشف الحساب',
 };
 
