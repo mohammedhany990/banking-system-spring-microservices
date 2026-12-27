@@ -7,6 +7,8 @@ import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.bankingsystem.contract.ServiceSecret;
+
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -20,18 +22,9 @@ public class TokenVerifier {
 
     private final SecretKey key;
 
-    public TokenVerifier(
-            @Value("${jwt.secret:}") String secret,
-            @Value("${banking.dev-mode:false}") boolean devMode) {
-        String effective = secret == null ? "" : secret;
-        if (effective.length() < 32) {
-            if (!devMode) {
-                throw new IllegalStateException(
-                        "JWT_SECRET must be set and at least 32 characters. Set BANKING_DEV_MODE=true only for local development.");
-            }
-            effective = "banking-dev-mode-insecure-secret-key-0123456789abcdef";
-        }
-        this.key = Keys.hmacShaKeyFor(effective.getBytes(StandardCharsets.UTF_8));
+    public TokenVerifier(@Value("${jwt.secret:}") String secret) {
+        this.key = Keys.hmacShaKeyFor(
+                ServiceSecret.require("JWT_SECRET", secret, 32).getBytes(StandardCharsets.UTF_8));
     }
 
     public AuthenticatedCaller verify(String token) {
