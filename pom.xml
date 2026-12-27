@@ -17,6 +17,7 @@
 
 	<modules>
 		<module>contract</module>
+		<module>security</module>
 		<module>customer</module>
 		<module>bankaccount</module>
 		<module>transaction</module>

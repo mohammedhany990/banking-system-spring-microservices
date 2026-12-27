@@ -12,8 +12,7 @@ import feign.RequestInterceptor;
 @Configuration
 public class FeignHeaderPropagationConfig {
 
-    private static final List<String> FORWARDED = List.of(
-            "X-User-Name", "X-User-Id", "X-Customer-Id", "X-User-Role");
+    private static final List<String> FORWARDED = List.of("Authorization");
 
     @Bean
     public RequestInterceptor forwardedIdentityHeaders() {

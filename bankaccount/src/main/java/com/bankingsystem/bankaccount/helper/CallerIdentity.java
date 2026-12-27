@@ -1,31 +1,31 @@
 package com.bankingsystem.bankaccount.helper;
 
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
-
 import com.bankingsystem.bankaccount.exception.ForbiddenOperationException;
+import com.bankingsystem.security.AuthenticatedCaller;
+import com.bankingsystem.security.CallerContext;
 
-import jakarta.servlet.http.HttpServletRequest;
-
+/**
+ * Who is acting, read from the token this service verified. Nothing here reads a request
+ * header, because a header is only as trustworthy as the client that sent it.
+ */
 public final class CallerIdentity {
 
     private CallerIdentity() {
     }
 
     public static Long customerId() {
-        String value = header("X-Customer-Id");
-        if (value == null) {
-            return null;
-        }
-        try {
-            return Long.valueOf(value);
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        AuthenticatedCaller caller = CallerContext.current();
+        return caller == null ? null : caller.customerId();
+    }
+
+    public static String username() {
+        AuthenticatedCaller caller = CallerContext.current();
+        return caller == null ? null : caller.username();
     }
 
     public static boolean isAdmin() {
-        return "ADMIN".equals(header("X-User-Role"));
+        AuthenticatedCaller caller = CallerContext.current();
+        return caller != null && "ADMIN".equals(caller.role());
     }
 
     public static void requireOwnership(Long ownerCustomerId) {
@@ -38,12 +38,9 @@ public final class CallerIdentity {
         }
     }
 
-    private static String header(String name) {
-        var attributes = RequestContextHolder.getRequestAttributes();
-        if (attributes instanceof ServletRequestAttributes servlet) {
-            HttpServletRequest request = servlet.getRequest();
-            return request.getHeader(name);
+    public static void requireAdmin() {
+        if (!isAdmin()) {
+            throw new ForbiddenOperationException("Only administrators can do this");
         }
-        return null;
     }
 }

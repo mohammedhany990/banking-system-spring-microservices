@@ -78,19 +78,6 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
                     headers.remove("X-User-Id");
                     headers.remove("X-Customer-Id");
                     headers.remove("X-User-Role");
-                    headers.add("X-User-Name", claims.getSubject());
-                    Object uid = claims.get("uid");
-                    Object cid = claims.get("cid");
-                    Object role = claims.get("role");
-                    if (uid != null) {
-                        headers.add("X-User-Id", String.valueOf(uid));
-                    }
-                    if (cid != null) {
-                        headers.add("X-Customer-Id", String.valueOf(cid));
-                    }
-                    if (role != null) {
-                        headers.add("X-User-Role", String.valueOf(role));
-                    }
                 })
                 .build();
 
