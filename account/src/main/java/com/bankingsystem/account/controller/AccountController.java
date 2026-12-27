@@ -179,6 +179,25 @@ public class AccountController {
     }
 
     /**
+     * Whose account this is, for the bank's own work: the transaction service has to know who to
+     * notify when money lands, and the customer-facing lookup deliberately does not say.
+     */
+    @GetMapping("/{id}/internal-owner")
+    public ResponseEntity<ApiResponse<Long>> internalOwner(
+            @PathVariable Long id,
+            @RequestHeader(value = InternalCall.HEADER, required = false) String serviceToken) {
+        if (!internalCallToken.matches(serviceToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.<Long>failed("FORBIDDEN", "Only the bank asks whose account this is"));
+        }
+        return ResponseEntity.ok(ApiResponse.<Long>builder()
+                .success(true)
+                .message("Account owner")
+                .data(bankAccountService.customerOf(id))
+                .build());
+    }
+
+    /**
      * The receiving side of a transfer. It is not open to a customer: the receiving account is
      * someone else's by design, so the credential checked here is the bank's own, the same one
      * every service uses for the work it does with no customer behind it.

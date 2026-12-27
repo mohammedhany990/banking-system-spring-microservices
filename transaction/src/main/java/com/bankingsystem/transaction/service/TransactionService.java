@@ -198,7 +198,13 @@ public class TransactionService {
         }
 
         CustomerDto senderCustomer = getCustomerOrThrow(sender.getCustomerId());
-        CustomerDto receiverCustomer = getCustomerOrThrow(receiver.getCustomerId());
+        // An account looked up by its number comes back without its owner: the lookup a customer can
+        // make does not say whose account it is. The bank asks, with its own credential, because it
+        // has to tell that customer their money arrived.
+        Long receiverCustomerId = receiver.getCustomerId() != null
+                ? receiver.getCustomerId()
+                : ownerOf(receiver.getId());
+        CustomerDto receiverCustomer = getCustomerOrThrow(receiverCustomerId);
 
         // The ceiling and the row are decided together, before any money moves: the ceiling is
         // measured with the customer's own row locked, and the pending transfer is written to the
@@ -452,6 +458,14 @@ public class TransactionService {
         if (accountId == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new InvalidTransactionException("Account id and a positive amount are required");
         }
+    }
+
+    private Long ownerOf(Long accountId) {
+        ApiResponse<Long> owner = accountClient.internalOwner(accountId, internalCallToken.value());
+        if (owner == null || !owner.isSuccess() || owner.getData() == null) {
+            throw new IllegalStateException("The account service could not say whose account " + accountId + " is");
+        }
+        return owner.getData();
     }
 
     /** The row that was written before the money moved, marked with the outcome. */

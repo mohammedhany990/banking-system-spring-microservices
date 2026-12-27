@@ -173,6 +173,12 @@ public class AccountService {
                 .build();
     }
 
+    /** Whose account this is, for the bank's own work. The customer-facing lookup does not say. */
+    @Transactional(readOnly = true)
+    public Long customerOf(Long id) {
+        return findOrThrow(id).getCustomerId();
+    }
+
     @Transactional(readOnly = true)
     public List<AccountDto> getAccountsByAccountNumber(String accountNumber) {
         if (accountNumber == null || accountNumber.trim().isEmpty()) {
