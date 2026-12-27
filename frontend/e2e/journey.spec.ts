@@ -525,7 +525,15 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('Transfer limits saved.')).toBeVisible();
   const rentDate = new Date().toISOString().slice(0, 10);
   await page.goto('/transfer');
-  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
+  // Any account but the one the money leaves from: the account the screen picks first is not
+  // always the same one, so the destination is the first one whose number is not the sender's.
+  const fromText = await page.getByLabel('From').evaluate(select =>
+    (select as HTMLSelectElement).options[(select as HTMLSelectElement).selectedIndex].text);
+  const fromNumber = (fromText.match(/\d{17}/) ?? [''])[0];
+  const destinationTexts = await page.getByLabel('To').locator('option')
+    .evaluateAll(options => options.map(option => option.textContent ?? ''));
+  const otherAccount = destinationTexts.findIndex(text => !!text.trim() && !text.includes(fromNumber));
+  await page.getByLabel('To').selectOption({ index: otherAccount < 0 ? 0 : otherAccount });
   await page.getByLabel('Amount').fill('250000');
   await page.getByLabel('Description').fill('Rent beyond the balance');
   await page.getByLabel('Send later').check();
