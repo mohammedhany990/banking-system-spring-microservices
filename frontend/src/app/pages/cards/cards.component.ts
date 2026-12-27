@@ -298,11 +298,19 @@ export class CardsComponent implements OnInit {
   }
 
   freeze(id: number) {
-    this.banking.freezeCard(id).subscribe(() => this.reload());
+    this.clearActionError();
+    this.banking.freezeCard(id).subscribe({
+      next: () => this.reload(),
+      error: e => this.fail(id, e)
+    });
   }
 
   unfreeze(id: number) {
-    this.banking.unfreezeCard(id).subscribe(() => this.reload());
+    this.clearActionError();
+    this.banking.unfreezeCard(id).subscribe({
+      next: () => this.reload(),
+      error: e => this.fail(id, e)
+    });
   }
 
   toggleInternational(card: BankCard) {

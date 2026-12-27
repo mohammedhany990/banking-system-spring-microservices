@@ -3,6 +3,8 @@ package com.bankingsystem.security;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.bankingsystem.contract.ServiceSecret;
+
 /**
  * The secret one service presents to another when it calls on the bank's own business, with no
  * customer behind it.
@@ -17,12 +19,7 @@ public class InternalCallToken {
     private final String value;
 
     public InternalCallToken(@Value("${banking.internal-token:${INTERNAL_SERVICE_TOKEN:}}") String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalStateException("INTERNAL_SERVICE_TOKEN is not set. Every service needs it to "
-                    + "call another on the bank's own business, such as registration or a scheduled standing "
-                    + "order. Set it in the environment, or in .env for docker compose.");
-        }
-        this.value = value;
+        this.value = ServiceSecret.require("INTERNAL_SERVICE_TOKEN", value, 32);
     }
 
     public String value() {

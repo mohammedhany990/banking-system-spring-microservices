@@ -10,6 +10,11 @@ import { MoneyPipe, AccountNumberPipe, LocalDatePipe } from '../../core/local-fo
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
+/** How many rows the transfer history asks for at a time. */
+const TRANSFER_PAGE_SIZE = 10;
+/** Codes that mean the challenge on screen is finished and only a new one can be used. */
+const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expired'];
+
 @Component({
   selector: 'app-transfer',
   standalone: true,
@@ -58,6 +63,9 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <input inputmode="numeric" autocomplete="one-time-code" [(ngModel)]="transferCode">
     </label>
     <p class="muted" *ngIf="confirmation">{{ 'transfer.codeSent' | t }}</p>
+    <button class="link" *ngIf="confirmation" (click)="requestCode()" [disabled]="requestingCode">
+      {{ 'transfer.codeResend' | t }}
+    </button>
     <button (click)="submit()" [disabled]="busy || !valid">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="doneMsg">{{ doneMsg | t }}</div>
     <div class="error" *ngIf="error">{{ error | t }}</div>
@@ -113,6 +121,9 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <span class="badge" [class.off]="row.status !== 'COMPLETED'">{{ row.status | label:'txnStatus' }}</span>
     </div>
     <p class="muted" *ngIf="transfers.length === 0 && !transfersError">{{ 'common.none' | t }}</p>
+    <div class="pager" *ngIf="transferHasMore">
+      <button class="inline-btn" (click)="loadMoreTransfers()">{{ 'transfers.loadMore' | t }}</button>
+    </div>
   </div>`
 })
 export class TransferComponent implements OnInit {
@@ -127,8 +138,11 @@ export class TransferComponent implements OnInit {
   scheduled: ScheduledTransfer[] = [];
   confirmation: TransferConfirmation | null = null;
   transferCode = '';
+  requestingCode = false;
   transfers: TransferRow[] = [];
   transfersError = '';
+  transferPage = 0;
+  transferHasMore = false;
   sendLater = false;
   laterDate = '';
   scheduledMsg = '';
@@ -187,10 +201,25 @@ export class TransferComponent implements OnInit {
       next: list => this.scheduled = list,
       error: e => this.scheduledError = errorKey(e)
     });
-    this.banking.transfers().subscribe({
-      next: found => this.transfers = found.content,
+    this.transferPage = 0;
+    this.loadTransfers(false);
+  }
+
+  /** The history is a page at a time: the first one here, older ones on request. */
+  private loadTransfers(append: boolean) {
+    this.transfersError = '';
+    this.banking.transfers(this.transferPage, TRANSFER_PAGE_SIZE).subscribe({
+      next: found => {
+        this.transfers = append ? [...this.transfers, ...found.content] : found.content;
+        this.transferHasMore = found.number + 1 < found.totalPages;
+      },
       error: e => this.transfersError = errorKey(e)
     });
+  }
+
+  loadMoreTransfers() {
+    this.transferPage++;
+    this.loadTransfers(true);
   }
 
   submit() {
@@ -225,6 +254,13 @@ export class TransferComponent implements OnInit {
         this.error = errorKey(e);
         if (this.error === 'error.transfer_confirmation_required' && !this.confirmation) {
           this.requestCode();
+        } else if (DEAD_CODE_ERRORS.includes(this.error)) {
+          // The code on the screen can never be accepted again (it was used, it expired, or the
+          // transfer it was issued for changed). Ask for a new one instead of leaving every
+          // further submit answering "already used".
+          this.confirmation = null;
+          this.transferCode = '';
+          this.requestCode();
         }
       }
     });
@@ -237,15 +273,24 @@ export class TransferComponent implements OnInit {
   }
 
   /** Asks for the code the server says this transfer needs, and says where it went. */
-  private requestCode() {
+  requestCode() {
     const toAccountNumber = this.destinationNumber();
-    if (!this.fromAccountId || !toAccountNumber || !this.amount) {
+    if (!this.fromAccountId || !toAccountNumber || !this.amount || this.requestingCode) {
       return;
     }
+    this.requestingCode = true;
+    this.error = '';
     this.banking.requestTransferConfirmation(this.fromAccountId, toAccountNumber, Number(this.amount),
       this.description).subscribe({
-      next: confirmation => this.confirmation = confirmation,
-      error: e => this.error = errorKey(e)
+      next: confirmation => {
+        this.confirmation = confirmation;
+        this.transferCode = '';
+        this.requestingCode = false;
+      },
+      error: e => {
+        this.requestingCode = false;
+        this.error = errorKey(e);
+      }
     });
   }
 
@@ -325,7 +370,10 @@ export class TransferComponent implements OnInit {
   }
 
   removeBeneficiary(id: number) {
-    this.banking.deleteBeneficiary(id).subscribe(() =>
-      this.banking.listBeneficiaries().subscribe(b => this.beneficiaries = b));
+    this.benError = '';
+    this.banking.deleteBeneficiary(id).subscribe({
+      next: () => this.banking.listBeneficiaries().subscribe(b => this.beneficiaries = b),
+      error: e => this.benError = errorKey(e)
+    });
   }
 }

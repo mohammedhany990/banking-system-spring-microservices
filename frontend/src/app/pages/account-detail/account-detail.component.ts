@@ -55,7 +55,7 @@ import { errorKey } from '../../core/api-error';
           <tr *ngFor="let tx of page.content">
             <td>{{ tx.transactionDate | localDate:'datetime' }}</td>
             <td>{{ tx.transactionType | label:'txnType' }} · {{ tx.referenceNumber | acctNo }}</td>
-            <td [class.neg]="tx.transactionType !== 'DEPOSIT'"><span class="amount-cell">{{ tx.amount | money:(tx.transactionType === 'DEPOSIT' ? '+' : '-') }}</span></td>
+            <td [class.neg]="!isCredit(tx)"><span class="amount-cell">{{ tx.amount | money:(isCredit(tx) ? '+' : '-') }}</span></td>
             <td><span class="badge" [class.off]="tx.transactionStatus !== 'COMPLETED'">{{ tx.transactionStatus | label:'txnStatus' }}</span></td>
           </tr>
         </tbody>
@@ -112,6 +112,15 @@ export class AccountDetailComponent implements OnInit {
     this.maxAmount = null;
     this.search = '';
     this.loadPage(0);
+  }
+
+  /**
+   * The sign belongs to the direction the money moved, not to the type of the row: a received
+   * transfer is a TRANSFER that arrived, so it is money in. A row written before directions were
+   * recorded falls back to the type.
+   */
+  isCredit(tx: TransactionItem): boolean {
+    return tx.direction ? tx.direction === 'IN' : tx.transactionType === 'DEPOSIT';
   }
 
   downloadCsv() {

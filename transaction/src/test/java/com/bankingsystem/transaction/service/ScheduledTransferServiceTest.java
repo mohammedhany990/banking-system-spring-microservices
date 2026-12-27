@@ -1,26 +1,32 @@
 package com.bankingsystem.transaction.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.security.AuthenticatedCaller;
+import com.bankingsystem.security.CallerContext;
 import com.bankingsystem.transaction.client.CustomerClient;
 import com.bankingsystem.transaction.client.NotificationClient;
 import com.bankingsystem.transaction.dto.CreateNotificationDto;
@@ -28,35 +34,62 @@ import com.bankingsystem.transaction.dto.CustomerDto;
 import com.bankingsystem.transaction.dto.TransactionResponse;
 import com.bankingsystem.transaction.entity.ScheduledTransfer;
 import com.bankingsystem.transaction.exception.InsufficientBalanceException;
+import com.bankingsystem.transaction.exception.InvalidTransactionException;
+import com.bankingsystem.transaction.helper.BankClock;
 import com.bankingsystem.transaction.repository.ScheduledTransferRepository;
 
 /**
- * The defect behind these tests: a scheduled transfer that failed was marked failed and then
- * forgotten, so a rent payment that never went out said nothing to the customer.
+ * The bank day decides when a dated transfer is due, and a transfer that cannot go out must say
+ * so: the customer is told what happened and why, in words their screen can translate.
  */
-@ExtendWith(MockitoExtension.class)
 class ScheduledTransferServiceTest {
+
+    private static final ZoneId CAIRO = ZoneId.of("Africa/Cairo");
 
     private static final Long CUSTOMER = 7L;
 
-    @Mock
-    private ScheduledTransferRepository scheduledTransferRepository;
+    private final ScheduledTransferRepository scheduled = mock(ScheduledTransferRepository.class);
 
-    @Mock
-    private TransactionService transactionService;
+    private final TransactionService transactions = mock(TransactionService.class);
 
-    @Mock
-    private CustomerClient customerClient;
+    private final CustomerClient customers = mock(CustomerClient.class);
 
-    @Mock
-    private NotificationClient notificationClient;
+    private final NotificationClient notifications = mock(NotificationClient.class);
 
-    private ScheduledTransferService service;
+    private ScheduledTransferService serviceAt(String instant) {
+        return new ScheduledTransferService(scheduled, transactions,
+                new BankClock(Clock.fixed(Instant.parse(instant), ZoneOffset.UTC), CAIRO),
+                new FailedScheduledTransferNotifier(customers, notifications));
+    }
 
-    @BeforeEach
-    void setUp() {
-        service = new ScheduledTransferService(scheduledTransferRepository, transactionService,
-                new FailedScheduledTransferNotifier(customerClient, notificationClient));
+    private ScheduledTransferService serviceThatCanTellTheCustomer() {
+        return new ScheduledTransferService(scheduled, transactions,
+                new BankClock(Clock.system(CAIRO), CAIRO),
+                new FailedScheduledTransferNotifier(customers, notifications));
+    }
+
+    @Test
+    void aTransferDatedTodayIsDueJustAfterMidnightInCairo() {
+        when(scheduled.findByStatusAndExecuteOnLessThanEqual(any(), any())).thenReturn(List.of());
+
+        assertEquals(0, serviceAt("2026-02-28T22:30:00Z").executeDue());
+
+        ArgumentCaptor<LocalDate> due = ArgumentCaptor.forClass(LocalDate.class);
+        verify(scheduled).findByStatusAndExecuteOnLessThanEqual(eq(ScheduledTransfer.Status.SCHEDULED), due.capture());
+        assertEquals(LocalDate.of(2026, 3, 1), due.getValue());
+    }
+
+    @Test
+    void yesterdayInCairoCannotBeScheduledEvenWhileTheServerStillSaysYesterday() {
+        CallerContext.set(new AuthenticatedCaller("cismoke", 1L, 9L, "CUSTOMER"));
+        try {
+            ScheduledTransferService service = serviceAt("2026-02-28T22:30:00Z");
+
+            assertThrows(InvalidTransactionException.class, () -> service.create(1L, "1000000001",
+                    new BigDecimal("50.00"), "Rent", LocalDate.of(2026, 2, 28)));
+        } finally {
+            CallerContext.clear();
+        }
     }
 
     private ScheduledTransfer dueTransfer(long id) {
@@ -68,38 +101,38 @@ class ScheduledTransferServiceTest {
                 .toAccountNumber("202600000009")
                 .amount(new BigDecimal("75.00"))
                 .description("Rent share")
-                .executeOn(LocalDate.now())
+                .executeOn(LocalDate.now(CAIRO))
                 .status(ScheduledTransfer.Status.SCHEDULED)
                 .build();
     }
 
+    private void theTransfersDueAre(ScheduledTransfer... due) {
+        when(scheduled.findByStatusAndExecuteOnLessThanEqual(eq(ScheduledTransfer.Status.SCHEDULED), any()))
+                .thenReturn(List.of(due));
+    }
+
     private void theCustomerHasAnEmail() {
-        when(customerClient.getCustomerById(CUSTOMER)).thenReturn(ApiResponse.<CustomerDto>builder()
+        when(customers.getCustomerById(CUSTOMER)).thenReturn(ApiResponse.<CustomerDto>builder()
                 .success(true)
                 .data(CustomerDto.builder().id(CUSTOMER).firstName("Journey").email("journey@example.com").build())
                 .build());
-    }
-
-    private void theTransfersDueAre(ScheduledTransfer... due) {
-        when(scheduledTransferRepository.findByStatusAndExecuteOnLessThanEqual(
-                ScheduledTransfer.Status.SCHEDULED, LocalDate.now())).thenReturn(List.of(due));
     }
 
     @Test
     void aFailedTransferIsMarkedFailedAndTheCustomerIsToldWhy() {
         ScheduledTransfer due = dueTransfer(11L);
         theTransfersDueAre(due);
-        when(transactionService.executeScheduledTransfer(due))
+        when(transactions.executeScheduledTransfer(due))
                 .thenThrow(new InsufficientBalanceException("Insufficient balance"));
         theCustomerHasAnEmail();
 
-        assertEquals(0, service.executeDue());
+        assertEquals(0, serviceThatCanTellTheCustomer().executeDue());
 
         assertEquals(ScheduledTransfer.Status.FAILED, due.getStatus());
         assertEquals("INSUFFICIENT_FUNDS", due.getFailureReason());
         assertNull(due.getReferenceNumber());
         ArgumentCaptor<CreateNotificationDto> sent = ArgumentCaptor.forClass(CreateNotificationDto.class);
-        verify(notificationClient).createNotification(sent.capture());
+        verify(notifications).createNotification(sent.capture());
         assertEquals("SCHEDULED_TRANSFER_FAILED", sent.getValue().getType());
         assertEquals("INSUFFICIENT_FUNDS", sent.getValue().getReasonCode());
         assertEquals(CUSTOMER, sent.getValue().getCustomerId());
@@ -114,50 +147,51 @@ class ScheduledTransferServiceTest {
         ScheduledTransfer failing = dueTransfer(11L);
         ScheduledTransfer succeeding = dueTransfer(12L);
         theTransfersDueAre(failing, succeeding);
-        when(transactionService.executeScheduledTransfer(failing))
+        when(transactions.executeScheduledTransfer(failing))
                 .thenThrow(new InsufficientBalanceException("Insufficient balance"));
-        when(transactionService.executeScheduledTransfer(succeeding))
+        when(transactions.executeScheduledTransfer(succeeding))
                 .thenReturn(TransactionResponse.builder().referenceNumber("TXN-0000000001").build());
         theCustomerHasAnEmail();
 
-        assertEquals(1, service.executeDue());
+        assertEquals(1, serviceThatCanTellTheCustomer().executeDue());
 
         assertEquals(ScheduledTransfer.Status.EXECUTED, succeeding.getStatus());
         assertEquals("TXN-0000000001", succeeding.getReferenceNumber());
         assertEquals(ScheduledTransfer.Status.FAILED, failing.getStatus());
-        verify(scheduledTransferRepository, times(2)).save(any(ScheduledTransfer.class));
+        verify(scheduled, times(2)).save(any(ScheduledTransfer.class));
     }
 
     @Test
     void aNoticeThatCannotBeSentDoesNotUndoTheFailure() {
         ScheduledTransfer due = dueTransfer(11L);
         theTransfersDueAre(due);
-        when(transactionService.executeScheduledTransfer(due))
+        when(transactions.executeScheduledTransfer(due))
                 .thenThrow(new InsufficientBalanceException("Insufficient balance"));
         theCustomerHasAnEmail();
-        when(notificationClient.createNotification(any(CreateNotificationDto.class)))
+        when(notifications.createNotification(any(CreateNotificationDto.class)))
                 .thenThrow(new IllegalStateException("The notification service is down"));
 
-        assertEquals(0, service.executeDue());
+        assertEquals(0, serviceThatCanTellTheCustomer().executeDue());
 
         assertEquals(ScheduledTransfer.Status.FAILED, due.getStatus());
         assertEquals("INSUFFICIENT_FUNDS", due.getFailureReason());
-        verify(scheduledTransferRepository).save(due);
+        verify(scheduled).save(due);
     }
 
     @Test
     void aCustomerWithoutAnEmailGetsNoNotice() {
         ScheduledTransfer due = dueTransfer(11L);
         theTransfersDueAre(due);
-        when(transactionService.executeScheduledTransfer(due))
+        when(transactions.executeScheduledTransfer(due))
                 .thenThrow(new InsufficientBalanceException("Insufficient balance"));
-        when(customerClient.getCustomerById(CUSTOMER)).thenReturn(ApiResponse.<CustomerDto>builder()
+        when(customers.getCustomerById(CUSTOMER)).thenReturn(ApiResponse.<CustomerDto>builder()
                 .success(false)
                 .build());
 
-        assertEquals(0, service.executeDue());
+        assertEquals(0, serviceThatCanTellTheCustomer().executeDue());
 
         assertEquals(ScheduledTransfer.Status.FAILED, due.getStatus());
-        verify(notificationClient, never()).createNotification(any(CreateNotificationDto.class));
+        assertNotNull(due.getFailureReason());
+        verify(notifications, never()).createNotification(any(CreateNotificationDto.class));
     }
 }
