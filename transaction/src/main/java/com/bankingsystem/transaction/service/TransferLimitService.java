@@ -37,8 +37,6 @@ public class TransferLimitService {
         Long customerId = requireCustomer();
         TransferLimit limit = transferLimitRepository.findByCustomerId(customerId).orElse(null);
         BigDecimal daily = limit == null ? null : limit.getDailyLimit();
-        log.info("Transfer limits read for customer {}: daily {} monthly {}", customerId, daily,
-                limit == null ? null : limit.getMonthlyLimit());
         BigDecimal monthly = limit == null ? null : limit.getMonthlyLimit();
         LocalDate today = LocalDate.now();
         List<Long> accountIds = customerAccounts.idsOf(customerId);

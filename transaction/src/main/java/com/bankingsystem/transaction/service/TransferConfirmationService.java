@@ -96,9 +96,8 @@ public class TransferConfirmationService {
                 .createdAt(LocalDateTime.now())
                 .build());
         sendCode(customer, code, amount);
-        log.info("Transfer code challenge {} opened for customer {}, expires {}, hash {}",
-                confirmation.getId(), customerId, confirmation.getExpiresAt(),
-                confirmation.getCodeHash().substring(0, 10));
+        log.info("Transfer code challenge {} opened for customer {}, expires {}",
+                confirmation.getId(), customerId, confirmation.getExpiresAt());
         return new TransferConfirmationResponse(confirmation.getId(), confirmation.getExpiresAt());
     }
 
@@ -136,9 +135,8 @@ public class TransferConfirmationService {
         }
         String submitted = hash(confirmation.getCodeSalt(), code.trim());
         if (!submitted.equals(confirmation.getCodeHash())) {
-            log.warn("Transfer code refused for challenge {} of customer {} on attempt {}: submitted hash {} stored hash {}",
-                    confirmation.getId(), customerId, confirmation.getAttempts() + 1,
-                    submitted.substring(0, 10), confirmation.getCodeHash().substring(0, 10));
+            log.warn("Transfer code refused for challenge {} of customer {} on attempt {}",
+                    confirmation.getId(), customerId, confirmation.getAttempts() + 1);
             confirmation.setAttempts(confirmation.getAttempts() + 1);
             confirmationRepository.save(confirmation);
             throw new TransferCodeRejectedException(TransferCodeRejectedException.INVALID,
