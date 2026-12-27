@@ -262,7 +262,9 @@ export class LoansComponent implements OnInit {
     this.scheduleError = '';
     this.banking.getRepaymentSchedule(loan.id).subscribe({
       next: schedule => {
-        if (this.scheduleLoanId === loan.id) { this.schedule = schedule; }
+        if (this.scheduleLoanId !== loan.id) { return; }
+        this.schedule = schedule;
+        this.pickRepayAccount(schedule);
       },
       error: e => {
         if (this.scheduleLoanId === loan.id) {
@@ -271,6 +273,13 @@ export class LoansComponent implements OnInit {
         }
       }
     });
+  }
+
+  pickRepayAccount(schedule: RepaymentScheduleEntry[]) {
+    const next = schedule.find(entry => entry.status !== 'PAID');
+    if (!next) { return; }
+    const covering = this.activeAccounts.find(account => Number(account.balance) >= Number(next.amountDue));
+    if (covering) { this.repayAccountId = covering.id; }
   }
 
   repay(loan: Loan, installment: RepaymentScheduleEntry) {
