@@ -403,7 +403,9 @@ test('complete banking journey', async ({ page }) => {
     expect(bank.status()).toBe(403);
 
     // not even their own account: a customer does not create money
-    const mine = (await (await steal.get(`/account-service/api/v1/accounts/customer/${me}`)).json()).data[0];
+    const myAccounts = await steal.get(`/account-service/api/v1/accounts/customer/${me}`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    const mine = (await myAccounts.json()).data[0];
     const own = await steal.post(`/account-service/api/v1/accounts/${mine.id}/credit`, {
       headers: { Authorization: `Bearer ${token}` },
       data: { amount: 1000 }
