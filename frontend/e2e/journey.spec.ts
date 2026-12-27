@@ -555,7 +555,8 @@ test('complete banking journey', async ({ page }) => {
   // 8a. The count sits on the Notifications link, so it is visible without opening the page
   const unreadBadge = page.locator('.sidebar nav a[href="/notifications"] .nav-count');
   await expect(unreadBadge).toBeVisible();
-  const badgeBefore = Number(await unreadBadge.innerText());
+  // The badge caps at 9+ once there are more than nine unread, so read the leading digits.
+  const badgeBefore = parseInt((await unreadBadge.innerText()).replace('+', ''), 10);
   expect(badgeBefore).toBeGreaterThan(0);
   await shot(page, '09a-unread-badge');
 
