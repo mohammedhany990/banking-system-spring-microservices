@@ -6,11 +6,12 @@ import { AuthService, UserProfile } from '../../core/auth.service';
 import { BankingService, AuditEvent } from '../../core/banking.service';
 import { TranslateService } from '../../core/translate.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LocalDatePipe, LabelPipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LocalDatePipe, LabelPipe],
   template: `
   <h1>{{ 'settings.title' | t }}</h1>
 
@@ -64,8 +65,8 @@ import { TranslatePipe } from '../../core/translate.pipe';
       <thead><tr><th>{{ 'admin.when' | t }}</th><th>{{ 'admin.event' | t }}</th><th>{{ 'admin.ip' | t }}</th></tr></thead>
       <tbody>
         <tr *ngFor="let e of events">
-          <td>{{ e.occurredAt | date:'yyyy-MM-dd HH:mm' }}</td>
-          <td>{{ e.eventType }}</td>
+          <td>{{ e.occurredAt | localDate:'datetime' }}</td>
+          <td>{{ e.eventType | label:'audit' }}</td>
           <td>{{ e.ipAddress || '—' }}</td>
         </tr>
       </tbody>

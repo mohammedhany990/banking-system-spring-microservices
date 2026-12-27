@@ -5,18 +5,20 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { BankingService, Account, Page, TransactionItem } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-account-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe],
+  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
   template: `
   <a routerLink="/accounts" class="muted">← {{ 'common.back' | t }}</a>
   <div *ngIf="account">
-    <h1>{{ account.accountType | label:'accountType' }} · {{ account.accountNumber }}</h1>
+    <h1>{{ account.accountType | label:'accountType' }} · {{ account.accountNumber | acctNo }}</h1>
+    <p class="muted" *ngIf="account.iban">{{ 'accounts.iban' | t }}: {{ account.iban | acctNo:true }}</p>
     <div class="stat-card total">
       <div class="stat-label">{{ 'accounts.balance' | t }}</div>
-      <div class="stat-value">{{ account.balance | number:'1.2-2' }} <span>{{ 'common.egp' | t }}</span></div>
+      <div class="stat-value"><span>{{ account.balance | money }}</span></div>
     </div>
 
     <h2>{{ 'accountDetail.history' | t }}</h2>
@@ -33,9 +35,9 @@ import { LabelPipe } from '../../core/label.pipe';
         </tr></thead>
         <tbody>
           <tr *ngFor="let tx of page.content">
-            <td>{{ tx.transactionDate | date:'yyyy-MM-dd HH:mm' }}</td>
-            <td>{{ tx.transactionType }} · {{ tx.referenceNumber }}</td>
-            <td [class.neg]="tx.transactionType !== 'DEPOSIT'"><span class="amount-cell">{{ tx.transactionType === 'DEPOSIT' ? '+' : '-' }}{{ tx.amount | number:'1.2-2' }}</span></td>
+            <td>{{ tx.transactionDate | localDate:'datetime' }}</td>
+            <td>{{ tx.transactionType | label:'txnType' }} · {{ tx.referenceNumber | acctNo }}</td>
+            <td [class.neg]="tx.transactionType !== 'DEPOSIT'"><span class="amount-cell">{{ tx.amount | money:(tx.transactionType === 'DEPOSIT' ? '+' : '-') }}</span></td>
             <td><span class="badge" [class.off]="tx.transactionStatus !== 'SUCCESS'">{{ tx.transactionStatus | label:'txnStatus' }}</span></td>
           </tr>
         </tbody>

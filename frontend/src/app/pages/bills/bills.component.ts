@@ -5,11 +5,12 @@ import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, Biller, BillPayment } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-bills',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe],
   template: `
   <h1>{{ 'bills.title' | t }}</h1>
 
@@ -41,10 +42,10 @@ import { LabelPipe } from '../../core/label.pipe';
       <thead><tr><th>{{ 'common.date' | t }}</th><th>{{ 'bills.biller' | t }}</th><th>{{ 'bills.reference' | t }}</th><th>{{ 'common.amount' | t }}</th><th>{{ 'common.status' | t }}</th></tr></thead>
       <tbody>
         <tr *ngFor="let p of payments">
-          <td>{{ p.paidAt | date:'yyyy-MM-dd HH:mm' }}</td>
+          <td>{{ p.paidAt | localDate:'datetime' }}</td>
           <td>{{ p.billerName }}</td>
           <td>{{ p.billReference }}</td>
-          <td>{{ p.amount | number:'1.2-2' }}</td>
+          <td>{{ p.amount | money }}</td>
           <td><span class="badge" [class.off]="p.status !== 'SUCCESS'">{{ p.status | label:'billStatus' }}</span></td>
         </tr>
       </tbody>

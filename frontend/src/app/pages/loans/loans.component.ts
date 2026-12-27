@@ -5,11 +5,12 @@ import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, Loan, LoanQuote, RepaymentScheduleEntry } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-loans',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe],
   template: `
   <h1>{{ 'loans.title' | t }}</h1>
 
@@ -48,8 +49,8 @@ import { LabelPipe } from '../../core/label.pipe';
   <div class="panel" *ngFor="let l of loans">
     <div class="row-between">
       <div>
-        <strong>{{ l.amount | number:'1.2-2' }} {{ 'common.egp' | t }}</strong>
-        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ 'loans.appliedOn' | t }} {{ l.createdAt | date:'yyyy-MM-dd' }}</span>
+        <strong>{{ l.amount | money }}</strong>
+        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ 'loans.appliedOn' | t }} {{ l.createdAt | localDate }}</span>
       </div>
       <div class="row-actions">
         <span class="badge" [class.off]="l.status !== 'APPROVED'">{{ l.status | label:'loanStatus' }}</span>
@@ -61,8 +62,8 @@ import { LabelPipe } from '../../core/label.pipe';
       <tbody>
         <tr *ngFor="let s of schedule; let i = index">
           <td>{{ i + 1 }}</td>
-          <td>{{ s.dueDate | date:'yyyy-MM-dd' }}</td>
-          <td>{{ s.amountDue | number:'1.2-2' }}</td>
+          <td>{{ s.dueDate | localDate }}</td>
+          <td>{{ s.amountDue | money }}</td>
           <td><span class="badge" [class.off]="s.status !== 'PAID'">{{ s.status | label:'repaymentStatus' }}</span></td>
         </tr>
       </tbody>

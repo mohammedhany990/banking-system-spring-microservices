@@ -6,18 +6,19 @@ import { AuthService } from '../../core/auth.service';
 import { BankingService, Account } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
+import { AccountNumberPipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-statements',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe],
+  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, AccountNumberPipe],
   template: `
   <h1>{{ 'statements.title' | t }}</h1>
   <div class="panel">
     <div class="form-row">
       <label>{{ 'statements.pick' | t }}
         <select [(ngModel)]="accountId">
-          <option *ngFor="let a of accounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of accounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber | acctNo }}</option>
         </select>
       </label>
       <label>{{ 'statements.start' | t }}<input type="date" [(ngModel)]="from"></label>
@@ -55,7 +56,8 @@ export class StatementsComponent implements OnInit {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `statement-${this.accountId}.csv`;
+        const account = this.accounts.find(x => x.id === this.accountId);
+        a.download = `statement-${account ? account.accountNumber : 'account'}.csv`;
         a.click();
         URL.revokeObjectURL(url);
       },

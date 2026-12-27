@@ -7,6 +7,7 @@ export interface Account {
   id: number;
   customerId: number;
   accountNumber: string;
+  iban?: string;
   balance: number;
   accountType: string;
   active: boolean;

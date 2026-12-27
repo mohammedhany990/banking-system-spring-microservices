@@ -5,11 +5,12 @@ import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, StandingOrder } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-standing-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe],
   template: `
   <h1>{{ 'so.title' | t }}</h1>
 
@@ -46,11 +47,11 @@ import { LabelPipe } from '../../core/label.pipe';
   <div class="panel" *ngFor="let o of orders">
     <div class="row-between">
       <div>
-        <strong>{{ o.amount | number:'1.2-2' }} {{ 'common.egp' | t }}</strong>
+        <strong>{{ o.amount | money }}</strong>
         <span class="muted"> · {{ o.frequency | label:'frequency' }} · {{ o.description }}</span>
         <div class="muted small-text">
-          {{ 'so.nextRun' | t }}: {{ o.nextExecutionDate | date:'yyyy-MM-dd' }}
-          <span *ngIf="o.lastExecutedDate"> · {{ 'so.lastRun' | t }}: {{ o.lastExecutedDate | date:'yyyy-MM-dd' }}</span>
+          {{ 'so.nextRun' | t }}: {{ o.nextExecutionDate | localDate }}
+          <span *ngIf="o.lastExecutedDate"> · {{ 'so.lastRun' | t }}: {{ o.lastExecutedDate | localDate }}</span>
         </div>
       </div>
       <div class="row-actions">

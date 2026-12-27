@@ -5,11 +5,12 @@ import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, Beneficiary } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
+import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-transfer',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe],
   template: `
   <h1>{{ 'transfer.title' | t }}</h1>
 
@@ -23,7 +24,7 @@ import { LabelPipe } from '../../core/label.pipe';
 
     <label>{{ (mode === 'transfer' ? 'common.from' : 'common.account') | t }}
       <select [(ngModel)]="fromAccountId">
-        <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }} ({{ a.balance | number:'1.2-2' }})</option>
+        <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber | acctNo }} ({{ a.balance | money }})</option>
       </select>
     </label>
 

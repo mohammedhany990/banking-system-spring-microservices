@@ -5,11 +5,12 @@ import { AuthService, UserProfile } from '../../core/auth.service';
 import { BankingService, Account, TransactionItem } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslatePipe, LabelPipe],
+  imports: [CommonModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe],
   template: `
   <div *ngIf="profile">
     <h1>{{ 'dashboard.welcome' | t }}, {{ firstName }}</h1>
@@ -22,7 +23,7 @@ import { LabelPipe } from '../../core/label.pipe';
       </div>
       <div class="stat-card" *ngFor="let a of accounts">
         <div class="stat-label">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</div>
-        <div class="stat-value small">{{ a.balance | number:'1.2-2' }} {{ 'common.egp' | t }}</div>
+        <div class="stat-value small">{{ a.balance | money }}</div>
       </div>
     </div>
 
@@ -47,12 +48,12 @@ import { LabelPipe } from '../../core/label.pipe';
     <h2>{{ 'dashboard.recentTransactions' | t }}</h2>
     <div class="panel" *ngIf="recent.length > 0; else noTx">
       <div class="tx-row" *ngFor="let tx of recent">
-        <span class="tx-type" [class.neg]="tx.transactionType !== 'DEPOSIT'">{{ tx.transactionType }}</span>
+        <span class="tx-type" [class.neg]="tx.transactionType !== 'DEPOSIT'">{{ tx.transactionType | label:'txnType' }}</span>
         <span class="tx-msg">{{ tx.message || tx.referenceNumber }}</span>
         <span class="tx-amount" [class.neg]="tx.transactionType !== 'DEPOSIT'">
-          {{ tx.transactionType === 'DEPOSIT' ? '+' : '-' }}{{ tx.amount | number:'1.2-2' }}
+          {{ tx.amount | money:(tx.transactionType === 'DEPOSIT' ? '+' : '-') }}
         </span>
-        <span class="muted small-text">{{ tx.transactionDate | date:'MMM d, HH:mm' }}</span>
+        <span class="muted small-text">{{ tx.transactionDate | localDate:'datetime' }}</span>
       </div>
     </div>
     <ng-template #noTx><p class="muted">{{ 'common.none' | t }}</p></ng-template>

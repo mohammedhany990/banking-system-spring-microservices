@@ -3,19 +3,21 @@ import { CommonModule } from '@angular/common';
 import { AuthService } from '../../core/auth.service';
 import { BankingService, AppNotification } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { TranslateService } from '../../core/translate.service';
+import { LocalDatePipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [CommonModule, TranslatePipe],
+  imports: [CommonModule, TranslatePipe, LocalDatePipe],
   template: `
   <h1>{{ 'notifications.title' | t }}</h1>
   <div class="panel notif" *ngFor="let n of notifications" [class.unread]="!n.read">
     <div class="row-between">
       <div>
-        <strong>{{ n.title }}</strong>
-        <div class="muted small-text">{{ n.createdAt | date:'yyyy-MM-dd HH:mm' }}</div>
-        <p>{{ n.message }}</p>
+        <strong>{{ title(n) }}</strong>
+        <div class="muted small-text">{{ n.createdAt | localDate:'datetime' }}</div>
+        <p>{{ body(n) }}</p>
       </div>
       <button class="link" *ngIf="!n.read" (click)="markRead(n.id)">{{ 'notifications.markRead' | t }}</button>
     </div>
@@ -25,6 +27,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
 export class NotificationsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
+  private translate = inject(TranslateService);
 
   notifications: AppNotification[] = [];
 
@@ -42,5 +45,27 @@ export class NotificationsComponent implements OnInit {
 
   markRead(id: string) {
     this.banking.markNotificationRead(id).subscribe(() => this.load());
+  }
+
+  /**
+   * The notification service stores an English title and body. The page shows the
+   * text that belongs to the notification's type in the reader's language, and only
+   * falls back to the stored text for a type nobody has translated yet.
+   */
+  title(n: AppNotification): string {
+    return this.localized(n, 'title');
+  }
+
+  body(n: AppNotification): string {
+    return this.localized(n, 'body');
+  }
+
+  private localized(n: AppNotification, field: 'title' | 'body'): string {
+    const key = `notif.${(n.type || 'GENERAL').toLowerCase()}.${field}`;
+    const text = this.translate.t(key);
+    if (text !== key) {
+      return text;
+    }
+    return field === 'title' ? n.title : n.message;
   }
 }

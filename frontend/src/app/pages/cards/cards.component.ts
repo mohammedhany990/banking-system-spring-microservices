@@ -6,11 +6,12 @@ import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, BankCard } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-cards',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe],
   template: `
   <h1>{{ 'cards.title' | t }}</h1>
 
@@ -54,7 +55,7 @@ import { LabelPipe } from '../../core/label.pipe';
       <div class="bc-demo">{{ 'cards.demo' | t }}</div>
       <div class="bc-meta">
         <span>{{ c.cardHolderName }}</span>
-        <span>{{ c.expiryDate | date:'MM/yy' }}</span>
+        <span>{{ c.expiryDate | localDate:'monthYear' }}</span>
       </div>
       <div class="bc-meta muted">
         {{ 'cards.limit' | t }}: {{ c.spendingLimit ? (c.spendingLimit | number:'1.0-0') : ('cards.noLimit' | t) }}

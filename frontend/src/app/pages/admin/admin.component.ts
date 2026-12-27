@@ -2,11 +2,12 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { BankingService, Loan, Page, AuditEvent } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe } from '../../core/local-format.pipe';
 
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [CommonModule, TranslatePipe],
+  imports: [CommonModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
   template: `
   <h1>{{ 'admin.title' | t }}</h1>
 
@@ -14,8 +15,8 @@ import { TranslatePipe } from '../../core/translate.pipe';
     <h2>{{ 'admin.pendingLoans' | t }}</h2>
     <div class="row-between" *ngFor="let l of pendingLoans">
       <div>
-        <strong>{{ l.amount | number:'1.2-2' }} {{ 'common.egp' | t }}</strong>
-        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ 'common.customer' | t }} #{{ l.customerId }} · {{ l.createdAt | date:'yyyy-MM-dd' }}</span>
+        <strong>{{ l.amount | money }}</strong>
+        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ 'admin.customerId' | t }} {{ l.customerId | acctNo }} · {{ l.createdAt | localDate }}</span>
       </div>
       <div class="row-actions">
         <button class="link" (click)="approve(l.id)">{{ 'admin.approve' | t }}</button>
@@ -31,14 +32,13 @@ import { TranslatePipe } from '../../core/translate.pipe';
     <table class="table" *ngIf="audit && audit.content.length > 0">
       <thead><tr>
         <th>{{ 'admin.when' | t }}</th><th>{{ 'admin.user' | t }}</th>
-        <th>{{ 'admin.event' | t }}</th><th>{{ 'admin.details' | t }}</th><th>{{ 'admin.ip' | t }}</th>
+        <th>{{ 'admin.event' | t }}</th><th>{{ 'admin.ip' | t }}</th>
       </tr></thead>
       <tbody>
         <tr *ngFor="let e of audit.content">
-          <td>{{ e.occurredAt | date:'yyyy-MM-dd HH:mm' }}</td>
+          <td>{{ e.occurredAt | localDate:'datetime' }}</td>
           <td>{{ e.username }}</td>
-          <td>{{ e.eventType }}</td>
-          <td class="muted">{{ e.details }}</td>
+          <td>{{ e.eventType | label:'audit' }}</td>
           <td>{{ e.ipAddress || '—' }}</td>
         </tr>
       </tbody>
