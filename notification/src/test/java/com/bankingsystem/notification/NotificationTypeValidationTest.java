@@ -29,6 +29,9 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 class NotificationTypeValidationTest {
 
+    /** Every notification here is raised by a service, which is who the endpoint expects. */
+    private static final String SERVICE_TOKEN = "test-only-internal-service-token-0123456789";
+
     private NotificationRepository repository;
     private NotificationMapper mapper;
     private NotificationPublisher publisher;
@@ -43,7 +46,7 @@ class NotificationTypeValidationTest {
         NotificationService service = new NotificationService(repository, mapper, publisher);
         NotificationController controller = new NotificationController(service, publisher,
                 mock(NotificationDeliveryService.class), "test-only-notification-token-0123456789abcdef",
-                new InternalCallToken("test-only-internal-service-token-0123456789"));
+                new InternalCallToken(SERVICE_TOKEN));
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new NotificationFailureAdvice(new SimpleMeterRegistry()))
@@ -62,6 +65,7 @@ class NotificationTypeValidationTest {
     @Test
     void anUnknownTypeIsRefusedAsABadRequestThatNamesTheProblem() throws Exception {
         mockMvc.perform(post("/api/v1/notifications")
+                .header(InternalCall.HEADER, SERVICE_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"customerId":1,"customerEmail":"customer@example.com","title":"Hi","message":"There","type":"NOT_A_TYPE"}
@@ -74,6 +78,7 @@ class NotificationTypeValidationTest {
     @Test
     void aMissingTypeIsRefusedTheSameWay() throws Exception {
         mockMvc.perform(post("/api/v1/notifications")
+                .header(InternalCall.HEADER, SERVICE_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"customerId":1,"customerEmail":"customer@example.com","title":"Hi","message":"There"}
@@ -85,7 +90,7 @@ class NotificationTypeValidationTest {
     @Test
     void aTypeTheServiceKnowsIsStillAccepted() throws Exception {
         mockMvc.perform(post("/api/v1/notifications")
-                .header(InternalCall.HEADER, "test-only-internal-service-token-0123456789")
+                .header(InternalCall.HEADER, SERVICE_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"customerId":1,"customerEmail":"customer@example.com","title":"Hi","message":"There","type":"card"}
