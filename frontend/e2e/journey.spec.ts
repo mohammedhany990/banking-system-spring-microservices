@@ -99,19 +99,28 @@ async function transferCodeFromMail(): Promise<string> {
         for (const item of body.items ?? []) {
           const subject = (item.Content?.Headers?.Subject ?? []).join(' ');
           if (!/transfer confirmation code/i.test(subject)) { continue; }
-          const body = String(item.Content?.Body ?? '');
+          // Mailhog hands back the raw MIME, so the HTML part arrives quoted-printable encoded and
+          // the part boundaries are full of digits. Decode first, then read the element that
+          // holds the code, and never trust a number that sits in a boundary line.
+          const body = String(item.Content?.Body ?? '')
+            .replace(/=\r?\n/g, '')
+            .replace(/=3D/gi, '=');
           const primary = body.match(/id="otp-code"[^>]*>\s*(\d{6})/);
-          const match = primary ?? body.match(/(\d{6})/);
-          if (match) {
-            const at = body.indexOf(match[1]);
+          let code = primary ? primary[1] : '';
+          if (!code) {
+            for (const line of body.split('\n')) {
+              if (line.includes('_Part_') || line.trimStart().startsWith('--')) { continue; }
+              const found = line.match(/\b(\d{6})\b/);
+              if (found) { code = found[1]; break; }
+            }
+          }
+          if (code) {
             console.log('transfer code email: subject=' + subject
-              + ' source=' + (primary ? 'otp-code element' : 'first six digits found')
-              + ' code=' + match[1]
-              + ' around=' + JSON.stringify(body.slice(Math.max(0, at - 60), at + 20)));
-            return match[1];
+              + ' source=' + (primary ? 'otp-code element' : 'line search') + ' code=' + code);
+            return code;
           }
           console.log('transfer code email had no six digit code: subject=' + subject
-            + ' body=' + JSON.stringify(body.slice(0, 400)));
+            + ' body=' + JSON.stringify(body.slice(0, 600)));
         }
       }
       await new Promise(r => setTimeout(r, 2000));
