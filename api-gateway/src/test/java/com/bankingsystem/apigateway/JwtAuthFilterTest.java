@@ -58,6 +58,46 @@ class JwtAuthFilterTest {
     }
 
     @Test
+    void theApiDocumentationAndTheMetricsScrapeAreNotOpenToAnAnonymousCaller() {
+        assertThat(call("/account-service/v3/api-docs").status).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(call("/user-service/swagger-ui/index.html").status).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(call("/account-service/actuator/prometheus").status).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(call("/actuator/prometheus").status).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void aDeveloperEndpointTheExposureFilterSwitchedOnIsCarriedWithoutAToken() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/account-service/v3/api-docs").build());
+        exchange.getAttributes().put(EdgeExposureFilter.DEVELOPER_ENDPOINT, Boolean.TRUE);
+        AtomicBoolean reached = new AtomicBoolean(false);
+
+        filter.filter(exchange, filtered -> {
+            reached.set(true);
+            return Mono.empty();
+        }).block();
+
+        assertThat(reached).isTrue();
+    }
+
+    @Test
+    void theTwoFiltersTogetherKeepTheDocumentationClosedByDefault() {
+        EdgeExposureFilter exposure = new EdgeExposureFilter(false, false);
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/account-service/v3/api-docs").build());
+        AtomicBoolean reached = new AtomicBoolean(false);
+        GatewayFilterChain downstream = filtered -> {
+            reached.set(true);
+            return Mono.empty();
+        };
+
+        exposure.filter(exchange, exposed -> filter.filter(exposed, downstream)).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(reached).isFalse();
+    }
+
+    @Test
     void anOutsideCallerCannotClaimToBeTheBankOnAPublicPath() {
         MockServerHttpRequest request = MockServerHttpRequest.get("/user-service/api/v1/auth/register")
                 .header("X-Internal-Service-Token", "a guess")

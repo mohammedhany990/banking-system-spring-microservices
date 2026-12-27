@@ -33,8 +33,8 @@ Two modules are shared libraries rather than processes: `contract` (the response
 ### How a request travels
 
 1. The Angular app calls its own origin. nginx matches the first path segment against the service names and proxies to the gateway: `/account-service/api/v1/accounts` reaches `api-gateway:8888`.
-2. The gateway verifies the access token's signature and expiry. It removes any `X-User-Name`, `X-User-Id`, `X-Customer-Id` or `X-User-Role` the caller sent, and it removes `X-Internal-Service-Token` as well, so a client cannot pass off an identity of its own choosing or borrow the bank's own identity. The open paths are exact matches: registration, login, refresh, the two password-reset calls, and the generated API docs and actuator endpoints a health check needs.
-3. The gateway resolves the service name through Eureka and forwards the request with the prefix removed, so `account-service` receives `/api/v1/accounts`.
+2. The gateway verifies the access token's signature and expiry. It removes any `X-User-Name`, `X-User-Id`, `X-Customer-Id` or `X-User-Role` the caller sent, and it removes `X-Internal-Service-Token` as well, so a client cannot pass off an identity of its own choosing or borrow the bank's own identity. The open paths are exact matches: registration, login, refresh, the two password-reset calls, and the two actuator endpoints a health check needs. The API documentation and the metrics scrape are not among them: see [Developer endpoints](#developer-endpoints).
+3. The gateway forwards to a service it names itself, from a route table in its own configuration, with the prefix removed, so `account-service` receives `/api/v1/accounts`. It does not build routes out of the registry, so registering an instance under an existing service name buys an attacker nothing.
 4. The service verifies the same token again with the shared secret (`TokenVerifier`) and builds the caller from the claims. The gateway's headers are not what the decision rests on. Every ownership check compares that caller with the row being read or written; `ADMIN` bypasses the ownership check and nothing else.
 5. Calls the bank makes to itself, with no customer behind them, carry `X-Internal-Service-Token` and are recognised by `InternalCallFilter` as the `SERVICE` role. That covers registration creating a customer before the customer can sign in, and the scheduled run of a transfer. A service refuses to start without `INTERNAL_SERVICE_TOKEN`, because a missing secret would surface later as a 403 that looks like somebody else's bug.
 6. A failure comes back in one shape with a stable code. The Angular client maps the code to a sentence in the reader's language.
@@ -203,6 +203,9 @@ There is one seeded account: the administrator, username `admin` and email `admi
 
 - **Every service verifies the token itself.** `TokenVerifier` in the shared `security` module checks the signature and expiry with the same secret the user service signs with, and builds the caller from the claims. The gateway also verifies, but a service does not take the gateway's word for who is calling.
 - **The caller is never read from a header.** The gateway strips `X-User-Name`, `X-User-Id`, `X-Customer-Id`, `X-User-Role` and `X-Internal-Service-Token` from the incoming request. The only header a service trusts is the internal token, and only when nothing else has identified the caller, which is how a scheduled job acts as the bank rather than as a person.
+- **The edge decides the address it records.** The gateway takes the caller's address from the connection, believes a forwarding header only when the peer is a trusted proxy on the private network, and then removes every forwarding header and writes one `X-Client-IP` of its own. The user service records that, and only if it is a plain IP literal; `X-Forwarded-For` is never read, because its first entry is whatever the caller typed. nginx replaces the forwarding headers for the same reason instead of appending to them.
+- **The gateway routes by its own table, not by the registry.** A route names the service it calls, so an instance that registers under `account-service` receives nothing from the gateway. Service-to-service calls still resolve through Eureka (see the limitations).
+- **The API documentation and the metrics scrape are closed at the edge.** Both answer 404 through the gateway unless a local run switches them on, and the switches are documented in [Developer endpoints](#developer-endpoints).
 - **Refresh tokens are stored hashed.** Thirty-two random bytes, SHA-256 hashed at rest, rotated on every use, with the replacement id recorded. Reusing a rotated token revokes every session on that account in its own transaction, so the revocation survives the rejection.
 - **Card PINs are hashed, never stored or returned.** A salted PBKDF2 hash with 120,000 iterations, compared in constant time. Three wrong attempts lock the PIN for fifteen minutes, and the counter commits in its own transaction so a refused request still counts.
 - **Transfer codes are hashed per challenge.** A random salt per challenge and a SHA-256 of the code, so reading the table hands nobody a working code. One use, ten minutes, five attempts.
@@ -221,15 +224,16 @@ There is one seeded account: the administrator, username `admin` and email `admi
 - **Bill payment is a fixed catalogue, not a payment network.** Money moves between rows in this database; no biller is contacted.
 - **The account-opening review is off by default.** `banking.account-opening.requires-review` is `false`, so an account is created `OPEN`; the `PENDING_REVIEW` path and the column exist, and the admin queue that would decide them does not yet.
 - **Standing orders run hourly and scheduled transfers run once a minute**, so neither executes at a chosen second.
-- **Services are reachable directly inside the compose network.** In any real deployment the gateway is the only door; here every service also listens on its own port for debugging.
+- **Services are reachable directly inside the compose network.** In any real deployment the gateway is the only door; here every service also listens on its own port for debugging, which is also how Swagger and a service's own metrics are read locally. Closing those ports is a compose change, not a code one.
+- **Eureka itself is unauthenticated.** The gateway no longer routes by what the registry says, so a rogue registration cannot take a customer's traffic; but the services still resolve each other through Eureka, and 8761 is published. Requiring a credential there means passing `EUREKA_USERNAME` and `EUREKA_PASSWORD` to the registry and to every client in the compose file, which is a change to that file rather than to the services.
 - **The browser journey runs in Chromium only**, at 1280, 768 and 375 pixels wide.
 
 ## Metrics and tracing
 
-Every service answers `/actuator/prometheus`, directly or through the gateway:
+Every service answers `/actuator/prometheus` on its own port. The gateway answers 404 for the same path: a scrape is machine traffic from inside the network, and nothing about it belongs on the public edge.
 
 ```bash
-curl -s http://localhost:8888/account-service/actuator/prometheus | grep '^http_server_requests'
+curl -s http://localhost:8082/actuator/prometheus | grep '^http_server_requests'
 ```
 
 What is there: request rate and latency per endpoint, errors by status, `bank_api_failures_total` keyed by the failure code, HikariCP pool saturation, and the JVM basics. Logback event counters, HTTP sessions, class counts and file descriptor counts are switched off as noise.
@@ -245,15 +249,34 @@ TRACING_EXPORT=true docker compose --profile tracing up -d
 
 With export off, services still trace and still write trace ids to their logs; only the export is off.
 
+## Developer endpoints
+
+Two endpoints describe the inside of the bank: the generated API documentation (`/v3/api-docs`, `/swagger-ui/**`) and the metrics scrape (`/actuator/prometheus`). Through the gateway both answer **404** unless a local run switches them on, and each has its own switch:
+
+| Variable | Default | What it opens at the gateway |
+|---|---|---|
+| `BANKING_DOCS_ENABLED` | `false` | `/…/v3/api-docs`, `/…/swagger-ui/**`, `/…/swagger-ui.html` |
+| `BANKING_METRICS_ENABLED` | `false` | `/…/actuator/prometheus` and the gateway's own `/actuator/prometheus` |
+
+To reach Swagger while working locally, start the gateway with the documentation switched on:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.developer.yml up -d api-gateway
+```
+
+That override file adds the two variables to the gateway and changes nothing else. A browser can then open the gateway path, for example `http://localhost:8888/account-service/swagger-ui/index.html`, or the same documentation on the service's own port (`http://localhost:8082/swagger-ui/index.html`), which is how it is normally read while developing. Without the override, the only way to the documentation is the service's own port, and the gateway's answer stays 404.
+
+A deployment that anyone can reach leaves both switched off. The front-end nginx and the gateway both replace the forwarding headers rather than appending to them, so the address a request is recorded with is the one the gateway decided from the connection, never one the caller wrote.
+
 ## Tests
 
 ```bash
-./mvnw clean verify        # 66 tests in 13 classes
+./mvnw clean verify        # 85 tests in 17 classes
 cd frontend && npm ci && npx ng build
 cd frontend && npx playwright test    # against a running stack
 ```
 
-The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the internal-call filter, TOTP against the RFC 6238 vector, JWT claim round-tripping, customer access rules, request references and the support ticket service.
+The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the filter that keeps Swagger and the metrics scrape off the edge, the filter that decides the caller's address, the audit record's address parsing, the internal-call filter, TOTP against the RFC 6238 vector, JWT claim round-tripping, customer access rules, request references and the support ticket service.
 
 The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application and admin approval with the repayment schedule, standing order, bill payment, cheque book and support ticket requests, notifications, 2FA enrolment and login, dark theme, Arabic RTL, and phone viewports.
 

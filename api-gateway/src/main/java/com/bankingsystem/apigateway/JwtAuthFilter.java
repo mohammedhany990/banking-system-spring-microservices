@@ -34,9 +34,10 @@ import reactor.core.publisher.Mono;
  *
  * A public path is matched exactly. Matching a public path by prefix would mean that
  * /api/v1/auth/login also opens /api/v1/auth/login-history, so a route added next to a
- * public one would be public without anyone deciding that. Where a whole family of paths
- * really is public (the generated API documentation and the two actuator endpoints a
- * health check needs), the pattern says so in one place.
+ * public one would be public without anyone deciding that. The only family of paths that is
+ * open is the two actuator endpoints a health check needs; the API documentation and the
+ * metrics scrape are the gateway's own decision, taken in EdgeExposureFilter, which marks the
+ * exchange when a local run has switched them on.
  */
 @Component
 public class JwtAuthFilter implements GlobalFilter, Ordered {
@@ -58,10 +59,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
 
     private static final List<String> OPEN_PATTERNS = List.of(
             "/**/actuator/health",
-            "/**/actuator/info",
-            "/**/actuator/prometheus",
-            "/**/v3/api-docs/**",
-            "/**/swagger-ui/**");
+            "/**/actuator/info");
 
     private static final AntPathMatcher MATCHER = new AntPathMatcher();
 
@@ -94,7 +92,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
                 .build();
 
         String path = inbound.getRequest().getPath().value();
-        if (isOpen(path) || inbound.getRequest().getMethod() == HttpMethod.OPTIONS) {
+        if (isOpen(path) || isDeveloperEndpoint(exchange) || inbound.getRequest().getMethod() == HttpMethod.OPTIONS) {
             return chain.filter(inbound);
         }
 
@@ -121,6 +119,10 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
                 .build();
 
         return chain.filter(inbound.mutate().request(mutated).build());
+    }
+
+    private static boolean isDeveloperEndpoint(ServerWebExchange exchange) {
+        return Boolean.TRUE.equals(exchange.getAttribute(EdgeExposureFilter.DEVELOPER_ENDPOINT));
     }
 
     static boolean isOpen(String path) {
