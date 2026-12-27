@@ -27,7 +27,6 @@ import com.bankingsystem.card.dto.PinChangeRequest;
 import com.bankingsystem.card.dto.TransactionResponse;
 import com.bankingsystem.card.dto.transactions.CustomerDto;
 import com.bankingsystem.card.dto.transactions.WithdrawRequest;
-import com.bankingsystem.card.entity.AuthorisationOutcome;
 import com.bankingsystem.card.entity.Card;
 import com.bankingsystem.card.entity.CardAction;
 import com.bankingsystem.card.entity.CardAuthorisation;
@@ -296,30 +295,32 @@ public class CardService {
             return refuse(card, attempt, decision.declineCode());
         }
 
+        // The row goes in before the money moves: an approved payment whose record failed to
+        // save would leave the balance changed with nothing to explain it.
+        CardAuthorisation pending = cardAuthorisationLedger.recordPending(attempt);
+
         ApiResponse<TransactionResponse> debit;
         try {
             debit = transactionClient.withdraw(WithdrawRequest.builder()
                     .accountId(card.getAccountId())
                     .amount(amountInEgp)
-                    .description("Card payment · " + attempt.getMerchant())
-                    .build(), attempt.getReference());
+                    .description("Card payment · " + pending.getMerchant())
+                    .build(), pending.getReference());
         } catch (Exception e) {
             log.warn("The account behind card {} could not pay {} EGP: {}", cardId, amountInEgp, e.getMessage());
-            return refuse(card, attempt, "CARD_PAYMENT_DECLINED");
+            return refuse(card, pending, "CARD_PAYMENT_DECLINED");
         }
         if (debit == null || !debit.isSuccess()) {
-            return refuse(card, attempt, "CARD_PAYMENT_DECLINED");
+            return refuse(card, pending, "CARD_PAYMENT_DECLINED");
         }
 
-        attempt.setOutcome(AuthorisationOutcome.APPROVED);
-        CardAuthorisation saved = cardAuthorisationLedger.record(attempt);
+        CardAuthorisation saved = cardAuthorisationLedger.recordApproved(pending);
         cardAuditLog.record(cardId, CardAction.AUTHORISATION_APPROVED,
-                attempt.getMerchant() + " for " + amountInEgp + " EGP approved, reference " + attempt.getReference());
+                pending.getMerchant() + " for " + amountInEgp + " EGP approved, reference " + pending.getReference());
         return toDto(saved);
     }
 
     private CardAuthorisationDto refuse(Card card, CardAuthorisation attempt, String declineCode) {
-        attempt.setOutcome(AuthorisationOutcome.DECLINED);
         attempt.setDeclineCode(declineCode);
         cardAuthorisationLedger.recordDeclined(attempt);
         cardAuditLog.record(card.getId(), CardAction.AUTHORISATION_DECLINED,

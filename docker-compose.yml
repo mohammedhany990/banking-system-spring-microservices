@@ -144,6 +144,9 @@ services:
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:-}
       BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+      # What one service presents when it calls another on the bank's own business, with no
+      # customer behind it: a scheduled standing order, or registration before sign-in.
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-banking-internal-dev-token}
       # Spans are exported only when the tracing profile is on: TRACING_EXPORT=true with
       # --profile tracing. Off by default so a normal start pays nothing for a collector.
       TRACING_EXPORT: ${TRACING_EXPORT:-false}
@@ -264,6 +267,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-banking-internal-dev-token}
       JWT_ACCESS_TOKEN_MS: ${JWT_ACCESS_TOKEN_MS:-900000}
       PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
       REDIS_HOST: redis
