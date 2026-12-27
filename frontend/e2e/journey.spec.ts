@@ -238,7 +238,7 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('Transfer limits saved.')).toBeVisible();
   await shot(page, '06c-transfer-limits');
   await page.goto('/transfer');
-  await page.getByLabel('To').selectOption({ label: `My current account · ${secondAcctNumber}` });
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
   await page.getByLabel('Amount').fill('200');
   await page.getByLabel('Description').fill('Over the daily limit');
   await page.getByRole('button', { name: 'Submit' }).click();
@@ -251,7 +251,7 @@ test('complete banking journey', async ({ page }) => {
   // 5e. A transfer dated for later is scheduled, listed, and can be cancelled
   const laterDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
   await page.goto('/transfer');
-  await page.getByLabel('To').selectOption({ label: `My current account · ${secondAcctNumber}` });
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
   await page.getByLabel('Amount').fill('75');
   await page.getByLabel('Description').fill('Rent share');
   await page.getByLabel('Send later').check();
@@ -276,7 +276,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Save limits' }).click();
   await expect(page.getByText('Transfer limits saved.')).toBeVisible();
   await page.goto('/transfer');
-  await page.getByLabel('To').selectOption({ label: `My current account · ${secondAcctNumber}` });
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
   await page.getByLabel('Amount').fill('20');
   await page.getByLabel('Description').fill('Confirmed transfer');
   await page.getByRole('button', { name: 'Submit' }).click();
