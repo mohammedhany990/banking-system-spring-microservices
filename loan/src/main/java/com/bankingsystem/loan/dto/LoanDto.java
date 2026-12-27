@@ -1,6 +1,5 @@
 package com.bankingsystem.loan.dto;
 
-
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -20,7 +19,19 @@ public class LoanDto {
     private BigDecimal amount;
     private Integer termInMonths;
     private Double interestRate;
+    private String productCode;
+    private String productName;
     private String status;
     private LocalDate createdAt;
     private LocalDate dueDate;
+    private LocalDate disbursedAt;
+    private String disbursementReference;
+    private BigDecimal monthlyPayment;
+    private BigDecimal totalPayable;
+    private BigDecimal totalInterest;
+    private BigDecimal amountRepaid;
+    private BigDecimal outstandingBalance;
+    private Integer installmentsPaid;
+    private Integer installmentsTotal;
+    private LocalDate nextDueDate;
 }

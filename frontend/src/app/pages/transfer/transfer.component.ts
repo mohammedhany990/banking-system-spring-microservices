@@ -6,7 +6,7 @@ import { BankingService, Account, Beneficiary, TransferLimits, ScheduledTransfer
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe, LocalDatePipe } from '../../core/local-format.pipe';
-import { errorKey } from '../../core/api-error';
+import { errorKey, failureReasonKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 /** How many rows the transfer history asks for at a time. */
@@ -97,6 +97,7 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
         <span class="num">{{ s.amount | money }}</span>
         <span class="muted"> · {{ s.toAccountNumber | acctNo }} · {{ 'scheduled.executesOn' | t }} {{ s.executeOn | localDate }}</span>
         <span class="muted" *ngIf="s.description"> · {{ s.description }}</span>
+        <span class="muted" *ngIf="s.status === 'FAILED'"> · {{ 'scheduled.failedBecause' | t }} {{ reasonKey(s.failureReason) | t }}</span>
       </span>
       <span>
         <span class="badge" [class.off]="s.status !== 'EXECUTED'">{{ s.status | label:'scheduledStatus' }}</span>
@@ -331,6 +332,11 @@ export class TransferComponent implements OnInit {
         this.error = errorKey(e);
       }
     });
+  }
+
+  /** Why a scheduled transfer did not go out, as the sentence for the code it stored. */
+  reasonKey(code: string | null): string {
+    return failureReasonKey(code);
   }
 
   cancelScheduled(id: number) {

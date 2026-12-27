@@ -43,13 +43,17 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     /** A request this customer already made, which is what makes a retry safe. */
     Optional<Transaction> findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
 
-    /** What these accounts sent out in a period, so a transfer ceiling can be measured against it. */
+    /**
+     * What these accounts sent out in a period, so a transfer ceiling can be measured against it.
+     * A transfer that has been reserved but not finished counts: its money is already spoken for.
+     */
     @Query("""
             select coalesce(sum(t.amount), 0) from Transaction t
             where t.accountId in :accountIds
               and t.direction = com.bankingsystem.transaction.entity.TransactionDirection.OUT
               and t.type = com.bankingsystem.transaction.entity.TransactionType.TRANSFER
-              and t.status = com.bankingsystem.transaction.entity.TransactionStatus.COMPLETED
+              and t.status in (com.bankingsystem.transaction.entity.TransactionStatus.COMPLETED,
+                               com.bankingsystem.transaction.entity.TransactionStatus.PENDING)
               and t.transactionDate >= :from and t.transactionDate < :to
             """)
     BigDecimal sumTransferredOut(@Param("accountIds") List<Long> accountIds,

@@ -50,6 +50,7 @@ public class TransactionService {
     private final NotificationClient notificationClient;
     private final TransferLimitService transferLimitService;
     private final TransferConfirmationService transferConfirmationService;
+    private final com.bankingsystem.security.InternalCallToken internalCallToken;
 
     public TransactionResponse deposit(DepositRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
@@ -124,6 +125,86 @@ public class TransactionService {
                 "Withdrawal successful");
     }
 
+    public TransactionResponse disburseLoan(LoanMoneyRequest request, String idempotencyKey) {
+        validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
+
+        AccountDto account = getAccountOrThrow(request.getAccountId());
+        CallerIdentity.requireOwnership(account.getCustomerId());
+        Transaction duplicate = findDuplicate(account.getCustomerId(), idempotencyKey);
+        if (duplicate != null) {
+            return duplicateResponse(duplicate);
+        }
+        if (!account.isActive()) {
+            throw new InvalidTransactionException("Cannot pay a loan out into an inactive account");
+        }
+        CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
+
+        AccountDto updated = creditAccount(account.getId(), request.getAmount());
+
+        Transaction transaction = saveTransaction(Transaction.builder()
+                .accountId(account.getId())
+                .customerId(account.getCustomerId())
+                .amount(request.getAmount())
+                .type(TransactionType.LOAN_DISBURSEMENT)
+                .direction(TransactionDirection.IN)
+                .status(TransactionStatus.COMPLETED)
+                .description(describe(request, "Loan payout"))
+                .transactionDate(LocalDateTime.now())
+                .referenceNumber(newReference())
+                .idempotencyKey(idempotencyKey)
+                .build(), idempotencyKey);
+
+        notify(customer, "Loan paid out",
+                "Dear " + customer.getFirstName() + ", your loan of " + request.getAmount()
+                        + " was paid into account " + mask(account.getAccountNumber()) + ".");
+
+        return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
+                "Loan paid out");
+    }
+
+    public TransactionResponse collectLoanRepayment(LoanMoneyRequest request, String idempotencyKey) {
+        validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
+
+        AccountDto account = getAccountOrThrow(request.getAccountId());
+        CallerIdentity.requireOwnership(account.getCustomerId());
+        Transaction duplicate = findDuplicate(account.getCustomerId(), idempotencyKey);
+        if (duplicate != null) {
+            return duplicateResponse(duplicate);
+        }
+        if (!account.isActive()) {
+            throw new InvalidTransactionException("Cannot take a repayment from an inactive account");
+        }
+        CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
+
+        AccountDto updated = debitAccount(account.getId(), request.getAmount());
+
+        Transaction transaction = saveTransaction(Transaction.builder()
+                .accountId(account.getId())
+                .customerId(account.getCustomerId())
+                .amount(request.getAmount())
+                .type(TransactionType.LOAN_REPAYMENT)
+                .direction(TransactionDirection.OUT)
+                .status(TransactionStatus.COMPLETED)
+                .description(describe(request, "Loan repayment"))
+                .transactionDate(LocalDateTime.now())
+                .referenceNumber(newReference())
+                .idempotencyKey(idempotencyKey)
+                .build(), idempotencyKey);
+
+        notify(customer, "Loan repayment received",
+                "Dear " + customer.getFirstName() + ", your repayment of " + request.getAmount()
+                        + " on account " + mask(account.getAccountNumber()) + " was received.");
+
+        return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
+                "Loan repayment received");
+    }
+
+    private String describe(LoanMoneyRequest request, String fallback) {
+        return request.getDescription() == null || request.getDescription().isBlank()
+                ? fallback
+                : request.getDescription();
+    }
+
     public TransactionResponse transfer(TransferRequest request, String idempotencyKey,
             String confirmationId, String transferCode) {
         if (request == null || request.getFromAccountId() == null || request.getToAccountId() == null
@@ -140,8 +221,9 @@ public class TransactionService {
         if (duplicate != null) {
             return duplicateResponse(duplicate);
         }
-        requireTransferCode(sender.getCustomerId(), confirmationId, transferCode);
-        return transferInternal(sender, getAccountOrThrow(request.getToAccountId()), request.getAmount(),
+        AccountDto receiver = getAccountOrThrow(request.getToAccountId());
+        requireTransferCode(sender, receiver, request.getAmount(), confirmationId, transferCode);
+        return transferInternal(sender, receiver, request.getAmount(),
                 request.getDescription(), idempotencyKey);
     }
 
@@ -163,7 +245,6 @@ public class TransactionService {
         if (duplicate != null) {
             return duplicateResponse(duplicate);
         }
-        requireTransferCode(sender.getCustomerId(), confirmationId, transferCode);
 
         AccountDto receiver;
         try {
@@ -178,6 +259,7 @@ public class TransactionService {
         if (receiver.getId().equals(sender.getId())) {
             throw new InvalidTransactionException("Cannot transfer to the same account");
         }
+        requireTransferCode(sender, receiver, request.getAmount(), confirmationId, transferCode);
         String description = request.getDescription() == null || request.getDescription().isBlank()
                 ? "Transfer to " + request.getToAccountNumber().trim()
                 : request.getDescription();
@@ -186,7 +268,10 @@ public class TransactionService {
 
     public TransactionResponse transferInternal(AccountDto sender, AccountDto receiver, BigDecimal amount,
             String description, String idempotencyKey) {
-        TransferRequest shim = null;
+        Transaction alreadySent = findDuplicate(sender.getCustomerId(), idempotencyKey);
+        if (alreadySent != null) {
+            return duplicateResponse(alreadySent);
+        }
         if (!sender.isActive()) {
             throw new TransferException("Sender account is not active");
         }
@@ -195,11 +280,53 @@ public class TransactionService {
         }
 
         CustomerDto senderCustomer = getCustomerOrThrow(sender.getCustomerId());
-        CustomerDto receiverCustomer = getCustomerOrThrow(receiver.getCustomerId());
+        // An account looked up by its number comes back without its owner: the lookup a customer can
+        // make does not say whose account it is. The bank asks, with its own credential, because it
+        // has to tell that customer their money arrived.
+        Long receiverCustomerId = receiver.getCustomerId() != null
+                ? receiver.getCustomerId()
+                : ownerOf(receiver.getId());
+        CustomerDto receiverCustomer = getCustomerOrThrow(receiverCustomerId);
 
-        transferLimitService.check(sender.getCustomerId(), amount);
+        // The ceiling and the row are decided together, before any money moves: the ceiling is
+        // measured with the customer's own row locked, and the pending transfer is written to the
+        // ledger while that lock is still held. A crash after this point leaves a row that says
+        // what was being attempted, and a repeat of the same key is answered from it.
+        Transaction senderTransaction;
+        try {
+            senderTransaction = transferLimitService.reserve(sender.getCustomerId(), amount,
+                    () -> Transaction.builder()
+                            .accountId(sender.getId())
+                            .customerId(sender.getCustomerId())
+                            .relatedAccountId(receiver.getId())
+                            .counterpartyAccountNumber(receiver.getAccountNumber())
+                            .amount(amount)
+                            .type(TransactionType.TRANSFER)
+                            .direction(TransactionDirection.OUT)
+                            .status(TransactionStatus.PENDING)
+                            .description(description)
+                            .transactionDate(LocalDateTime.now())
+                            .referenceNumber(newReference())
+                            .idempotencyKey(idempotencyKey)
+                            .build());
+        } catch (DataIntegrityViolationException raced) {
+            Transaction winner = findDuplicate(sender.getCustomerId(), idempotencyKey);
+            if (winner != null) {
+                return duplicateResponse(winner);
+            }
+            throw raced;
+        }
+        if (senderTransaction.getStatus() != TransactionStatus.PENDING) {
+            return duplicateResponse(senderTransaction);
+        }
 
-        AccountDto updatedSender = debitAccount(sender.getId(), amount);
+        AccountDto updatedSender;
+        try {
+            updatedSender = debitAccount(sender.getId(), amount);
+        } catch (RuntimeException debitFailure) {
+            markRejected(senderTransaction);
+            throw debitFailure;
+        }
 
         try {
             creditAccount(receiver.getId(), amount);
@@ -212,40 +339,16 @@ public class TransactionService {
                 log.error("CRITICAL: compensation credit failed for account {} amount {}", sender.getId(),
                         amount, compensationFailure);
             }
-            saveTransaction(Transaction.builder()
-                    .accountId(sender.getId())
-                    .customerId(sender.getCustomerId())
-                    .relatedAccountId(receiver.getId())
-                    .amount(amount)
-                    .type(TransactionType.TRANSFER)
-                    .direction(TransactionDirection.OUT)
-                    .status(TransactionStatus.REJECTED)
-                    .description(description)
-                    .transactionDate(LocalDateTime.now())
-                    .referenceNumber(newReference())
-                    .idempotencyKey(idempotencyKey)
-                    .build(), null);
+            markRejected(senderTransaction);
             throw new TransferException("Transfer failed and the amount was returned to the sender");
         }
 
-        Transaction senderTransaction = saveTransaction(Transaction.builder()
-                .accountId(sender.getId())
-                .customerId(sender.getCustomerId())
-                .relatedAccountId(receiver.getId())
-                .counterpartyAccountNumber(receiver.getAccountNumber())
-                .amount(amount)
-                .type(TransactionType.TRANSFER)
-                .direction(TransactionDirection.OUT)
-                .status(TransactionStatus.COMPLETED)
-                .description(description)
-                .transactionDate(LocalDateTime.now())
-                .referenceNumber(newReference())
-                .idempotencyKey(idempotencyKey)
-                .build(), idempotencyKey);
+        senderTransaction.setStatus(TransactionStatus.COMPLETED);
+        transactionRepository.save(senderTransaction);
 
         transactionRepository.save(Transaction.builder()
                 .accountId(receiver.getId())
-                .customerId(receiver.getCustomerId())
+                .customerId(receiverCustomerId)
                 .relatedAccountId(sender.getId())
                 .counterpartyAccountNumber(sender.getAccountNumber())
                 .amount(amount)
@@ -277,9 +380,11 @@ public class TransactionService {
      * person uses; a scheduled transfer and a standing order were authorised when they were set
      * up and do not go through here.
      */
-    private void requireTransferCode(Long customerId, String confirmationId, String transferCode) {
-        if (transferConfirmationService.isRequired(customerId)) {
-            transferConfirmationService.requireValidCode(customerId, confirmationId, transferCode);
+    private void requireTransferCode(AccountDto sender, AccountDto receiver, BigDecimal amount,
+            String confirmationId, String transferCode) {
+        if (transferConfirmationService.isRequired(sender.getCustomerId())) {
+            transferConfirmationService.requireValidCode(sender.getCustomerId(), confirmationId, transferCode,
+                    sender.getId(), receiver.getAccountNumber(), amount);
         }
     }
 
@@ -555,6 +660,20 @@ public class TransactionService {
         }
     }
 
+    private Long ownerOf(Long accountId) {
+        ApiResponse<Long> owner = accountClient.internalOwner(accountId, internalCallToken.value());
+        if (owner == null || !owner.isSuccess() || owner.getData() == null) {
+            throw new IllegalStateException("The account service could not say whose account " + accountId + " is");
+        }
+        return owner.getData();
+    }
+
+    /** The row that was written before the money moved, marked with the outcome. */
+    private void markRejected(Transaction row) {
+        row.setStatus(TransactionStatus.REJECTED);
+        transactionRepository.save(row);
+    }
+
     /**
      * A repeat of a request this customer already made, found in their own ledger. The key is
      * looked up with the customer, never on its own: another customer picking the same key is
@@ -629,9 +748,15 @@ public class TransactionService {
         }
     }
 
+    /**
+     * Money is added to an account only with the bank's own credential: the account on the other
+     * side of a transfer belongs to someone else, and the authorisation for that happened here,
+     * against the caller's token, before this point.
+     */
     private AccountDto creditAccount(Long accountId, BigDecimal amount) {
         try {
-            ApiResponse<AccountDto> response = accountClient.credit(accountId, new AmountRequest(amount));
+            ApiResponse<AccountDto> response = accountClient.internalCredit(accountId, new AmountRequest(amount),
+                    internalCallToken.value());
             if (response == null || !response.isSuccess() || response.getData() == null) {
                 throw new IllegalStateException(
                         "The account service answered without the account " + accountId);
