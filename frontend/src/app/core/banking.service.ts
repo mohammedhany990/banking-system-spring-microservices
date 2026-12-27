@@ -377,6 +377,14 @@ export class BankingService {
     return this.api.getText(`/transaction-service/api/v1/transactions/account/${accountId}/statement`, params);
   }
 
+  /** The statement as the bank's own PDF, in the language the customer is reading the account in. */
+  statementPdf(accountId: number, from: string | null, to: string | null, lang: string): Observable<Blob> {
+    const params: Record<string, string> = { lang };
+    if (from) { params['from'] = from; }
+    if (to) { params['to'] = to; }
+    return this.api.getBlob(`/transaction-service/api/v1/transactions/account/${accountId}/statement.pdf`, params);
+  }
+
   listBeneficiaries(): Observable<Beneficiary[]> {
     return this.api.get<Beneficiary[]>('/transaction-service/api/v1/beneficiaries');
   }

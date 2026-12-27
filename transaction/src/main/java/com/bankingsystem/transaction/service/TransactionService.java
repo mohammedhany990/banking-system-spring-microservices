@@ -15,6 +15,8 @@ import com.bankingsystem.transaction.exception.InvalidTransactionException;
 import com.bankingsystem.transaction.exception.TransferException;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.contract.PageResponse;
+import com.bankingsystem.transaction.statement.StatementLanguage;
+import com.bankingsystem.transaction.statement.StatementPdfService;
 import com.bankingsystem.transaction.helper.AccountStatementBuilder;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.TransactionRepository;
@@ -50,6 +52,7 @@ public class TransactionService {
     private final NotificationClient notificationClient;
     private final TransferLimitService transferLimitService;
     private final TransferConfirmationService transferConfirmationService;
+    private final StatementPdfService statementPdfService;
 
     public TransactionResponse deposit(DepositRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
@@ -404,6 +407,21 @@ public class TransactionService {
         AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         return buildStatement(account, from, to, Math.min(Math.max(limit, 1), MAX_STATEMENT_ROWS));
+    }
+
+    /**
+     * The same statement the page shows, printed as a PDF by the bank rather than by the browser's
+     * print dialog. It carries the customer's own name, the account number masked exactly as the
+     * screen masks it, and the period's opening and closing balances, so the paper reconciles with
+     * the page. The language is the language the customer is reading the account in.
+     */
+    public byte[] getAccountStatementPdf(Long accountId, LocalDateTime from, LocalDateTime to,
+            StatementLanguage language) {
+        AccountDto account = getAccountOrThrow(accountId);
+        CallerIdentity.requireOwnership(account.getCustomerId());
+        AccountStatementResponse statement = buildStatement(account, from, to, MAX_STATEMENT_ROWS);
+        CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
+        return statementPdfService.render(statement, customer.getFullName(), language);
     }
 
     private AccountStatementResponse buildStatement(AccountDto account, LocalDateTime from, LocalDateTime to,

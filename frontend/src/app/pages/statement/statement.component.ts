@@ -17,10 +17,10 @@ interface StatementPage {
 /**
  * A statement laid out for paper, built from the server's own statement figures.
  *
- * The PDF comes from the browser's own print engine, which is the only thing here that shapes
- * Arabic correctly: a server-side PDF library renders Arabic letters unjoined and in the wrong
- * order. The page is paginated here rather than left to the browser, so every page carries its
- * own number and its own header.
+ * The page is paginated here rather than left to the browser, so every page carries its own
+ * number and its own header. A customer who wants a file rather than paper takes the bank's own
+ * PDF, which the transaction service builds with the Arabic shaped and ordered server-side; this
+ * page keeps the print layout it always had.
  *
  * The opening balance, the running balance and the closing balance all come from the server,
  * which reads them from the account's whole ledger. The page never works them out from the rows
@@ -35,6 +35,9 @@ interface StatementPage {
   <div class="print-bar no-print">
     <a routerLink="/accounts" class="muted">← {{ 'common.back' | t }}</a>
     <span class="spacer"></span>
+    <button class="inline-btn" (click)="downloadPdf()" [disabled]="downloading">
+      {{ (downloading ? 'statements.preparingPdf' : 'statements.downloadPdf') | t }}
+    </button>
     <button class="inline-btn" (click)="print()">{{ 'statements.printSave' | t }}</button>
   </div>
 
@@ -64,6 +67,7 @@ interface StatementPage {
 
     <p class="statement-notice" *ngIf="statement && statement.truncated">{{ truncatedNotice() }}</p>
     <p class="error" *ngIf="loadError">{{ loadError | t }}</p>
+    <p class="error no-print" *ngIf="pdfError">{{ pdfError | t }}</p>
 
     <table class="table statement-table">
       <thead><tr>
@@ -107,6 +111,8 @@ export class StatementComponent implements OnInit {
   from = '';
   to = '';
   loadError = '';
+  pdfError = '';
+  downloading = false;
 
   ngOnInit() {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -119,6 +125,29 @@ export class StatementComponent implements OnInit {
 
   print() {
     window.print();
+  }
+
+  /** The bank's own statement file, for the same period and in the language on screen. */
+  downloadPdf() {
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+    this.pdfError = '';
+    this.downloading = true;
+    this.banking.statementPdf(id, this.asIso(this.from), this.asIso(this.to, true), this.translate.lang)
+      .subscribe({
+        next: blob => {
+          this.downloading = false;
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `statement-${this.account ? this.account.accountNumber : id}.pdf`;
+          link.click();
+          URL.revokeObjectURL(url);
+        },
+        error: () => {
+          this.downloading = false;
+          this.pdfError = 'error.generic';
+        }
+      });
   }
 
   /** The server caps the rows it sends; a statement that hides that would look complete and not be. */

@@ -1,0 +1,137 @@
+package com.bankingsystem.transaction.statement;
+
+import java.util.Map;
+
+/**
+ * Every word a statement prints, in the language it is printed in. The Arabic follows the words
+ * the screen already uses, so a customer who reads the statement in Arabic meets the same terms
+ * there and on the page.
+ */
+final class StatementLabels {
+
+    private static final Map<String, String> TYPES_EN = Map.of(
+            "DEPOSIT", "Deposit",
+            "WITHDRAWAL", "Withdrawal",
+            "TRANSFER", "Transfer",
+            "BILL_PAYMENT", "Bill payment");
+
+    private static final Map<String, String> TYPES_AR = Map.of(
+            "DEPOSIT", "إيداع",
+            "WITHDRAWAL", "سحب",
+            "TRANSFER", "تحويل",
+            "BILL_PAYMENT", "سداد فاتورة");
+
+    private static final Map<String, String> STATUSES_EN = Map.of(
+            "PENDING", "Pending",
+            "COMPLETED", "Completed",
+            "REJECTED", "Rejected",
+            "REVERSED", "Reversed");
+
+    private static final Map<String, String> STATUSES_AR = Map.of(
+            "PENDING", "قيد التنفيذ",
+            "COMPLETED", "مكتملة",
+            "REJECTED", "مرفوضة",
+            "REVERSED", "مرتجعة");
+
+    final String bankName;
+    final String documentTitle;
+    final String customer;
+    final String account;
+    final String period;
+    final String allTime;
+    final String transactions;
+    final String openingBalance;
+    final String closingBalance;
+    final String generated;
+    final String page;
+    final String of;
+    final String date;
+    final String direction;
+    final String type;
+    final String status;
+    final String reference;
+    final String amount;
+    final String signedAmount;
+    final String runningBalance;
+    final String incoming;
+    final String outgoing;
+    final String currency;
+    final String empty;
+    final String truncated;
+    private final Map<String, String> types;
+    private final Map<String, String> statuses;
+
+    private StatementLabels(String bankName, String documentTitle, String customer, String account,
+            String period, String allTime, String transactions, String openingBalance, String closingBalance,
+            String generated, String page, String of, String date, String direction, String type, String status,
+            String reference, String amount, String signedAmount, String runningBalance, String incoming,
+            String outgoing, String currency, String empty, String truncated,
+            Map<String, String> types, Map<String, String> statuses) {
+        this.bankName = bankName;
+        this.documentTitle = documentTitle;
+        this.customer = customer;
+        this.account = account;
+        this.period = period;
+        this.allTime = allTime;
+        this.transactions = transactions;
+        this.openingBalance = openingBalance;
+        this.closingBalance = closingBalance;
+        this.generated = generated;
+        this.page = page;
+        this.of = of;
+        this.date = date;
+        this.direction = direction;
+        this.type = type;
+        this.status = status;
+        this.reference = reference;
+        this.amount = amount;
+        this.signedAmount = signedAmount;
+        this.runningBalance = runningBalance;
+        this.incoming = incoming;
+        this.outgoing = outgoing;
+        this.currency = currency;
+        this.empty = empty;
+        this.truncated = truncated;
+        this.types = types;
+        this.statuses = statuses;
+    }
+
+    static StatementLabels of(StatementLanguage language) {
+        if (language.isArabic()) {
+            return new StatementLabels("بنك هاني", "كشف حساب", "العميل", "الحساب", "الفترة",
+                    "كل المعاملات حتى تاريخه", "الحركات", "رصيد بداية الفترة", "رصيد نهاية الفترة",
+                    "صدر في", "صفحة", "من", "التاريخ", "الاتجاه", "النوع", "الحالة", "المرجع",
+                    "المبلغ", "المبلغ بالإشارة", "الرصيد", "وارد", "صادر", "ج.م",
+                    "لا توجد حركات في هذه الفترة.",
+                    "هذه الفترة بها {total} حركة ويعرض الجدول أول {shown} منها، ورصيد بداية الفترة "
+                            + "ورصيد نهايتها يخصان الفترة كاملة.",
+                    TYPES_AR, STATUSES_AR);
+        }
+        return new StatementLabels("Hany Bank", "Account statement", "Customer", "Account", "Period",
+                "All transactions to date", "Transactions", "Opening balance", "Closing balance",
+                "Generated", "Page", "of", "Date", "Direction", "Type", "Status", "Reference",
+                "Amount", "Signed amount", "Running balance", "In", "Out", "EGP",
+                "No transactions in this period.",
+                "This period holds {total} transactions and the table lists the first {shown}. "
+                        + "The opening and closing balances cover the whole period.",
+                TYPES_EN, STATUSES_EN);
+    }
+
+    String type(String value) {
+        return value == null ? "" : types.getOrDefault(value, value);
+    }
+
+    String status(String value) {
+        return value == null ? "" : statuses.getOrDefault(value, value);
+    }
+
+    String direction(String value) {
+        if ("IN".equals(value)) {
+            return incoming;
+        }
+        if ("OUT".equals(value)) {
+            return outgoing;
+        }
+        return value == null ? "" : value;
+    }
+}
