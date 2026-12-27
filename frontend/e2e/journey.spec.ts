@@ -108,12 +108,6 @@ async function selectAccount(select: Locator, accountNumber: string) {
   throw new Error('No option carries account ' + accountNumber);
 }
 
-async function savingsBalance(page: Page): Promise<number> {
-  const panel = page.locator('.panel', { has: page.locator('.acct-link', { hasText: 'Savings' }) }).first();
-  const line = await panel.locator('.muted').first().innerText();
-  return Number(line.replace(/[^0-9.,]/g, '').replace(/,/g, ''));
-}
-
 async function expectNoHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -714,7 +708,8 @@ test('complete banking journey', async ({ page }) => {
   await page.goto('/accounts');
   await expect(page.locator('.panel', { has: page.locator('.acct-link', { hasText: 'Savings' }) }).first())
     .toContainText(balanceAfterRepayment.toLocaleString('en-US', { minimumFractionDigits: 2 }));
-  await page.locator('.acct-link').first().click();
+  await page.locator('.panel', { has: page.locator('.acct-link', { hasText: 'Savings' }) })
+    .first().locator('.acct-link').click();
   await expect(page.locator('.table tbody tr', { hasText: 'Loan payout' }).first()).toBeVisible();
   await expect(page.locator('.table tbody tr', { hasText: 'Loan repayment' }).first()).toBeVisible();
   await shot(page, '16b-loan-repayment');
