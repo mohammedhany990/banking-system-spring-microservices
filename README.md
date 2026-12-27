@@ -224,16 +224,18 @@ There is one seeded account: the administrator, username `admin` and email `admi
 - **Bill payment is a fixed catalogue, not a payment network.** Money moves between rows in this database; no biller is contacted.
 - **The account-opening review is off by default.** `banking.account-opening.requires-review` is `false`, so an account is created `OPEN`; the `PENDING_REVIEW` path and the column exist, and the admin queue that would decide them does not yet.
 - **Standing orders run hourly and scheduled transfers run once a minute**, so neither executes at a chosen second.
-- **Services are reachable directly inside the compose network.** In any real deployment the gateway is the only door; here every service also listens on its own port for debugging, which is also how Swagger and a service's own metrics are read locally. Closing those ports is a compose change, not a code one.
-- **Eureka itself is unauthenticated.** The gateway no longer routes by what the registry says, so a rogue registration cannot take a customer's traffic; but the services still resolve each other through Eureka, and 8761 is published. Requiring a credential there means passing `EUREKA_USERNAME` and `EUREKA_PASSWORD` to the registry and to every client in the compose file, which is a change to that file rather than to the services.
+- **Every service still listens on its own port inside the compose network.** Nothing outside can reach those ports, but anything already inside the network can, so the trust boundary is the compose network rather than the gateway alone.
+- **Eureka itself is unauthenticated.** The gateway no longer routes by what the registry says, so a rogue registration cannot take a customer's traffic; but the services still resolve each other through Eureka, and 8761 is published on the loopback interface. Requiring a credential there means passing `EUREKA_USERNAME` and `EUREKA_PASSWORD` to the registry and to every client in the compose file, which is a change to that file rather than to the services.
 - **The browser journey runs in Chromium only**, at 1280, 768 and 375 pixels wide.
 
 ## Metrics and tracing
 
-Every service answers `/actuator/prometheus` on its own port. The gateway answers 404 for the same path: a scrape is machine traffic from inside the network, and nothing about it belongs on the public edge.
+Every service answers `/actuator/prometheus` on its own port inside the compose network, and the gateway answers 404 for the same path from outside: a scrape is machine traffic, and nothing about it belongs on the public edge. Only the gateway, the front end, MailHog, Eureka and the config server publish a port, and all but the gateway are on the loopback interface.
 
 ```bash
-curl -s http://localhost:8082/actuator/prometheus | grep '^http_server_requests'
+docker compose exec -T account bash -c \
+  'exec 3<>/dev/tcp/localhost/8082 && printf "GET /actuator/prometheus HTTP/1.0\r\n\r\n" >&3 && cat <&3' \
+  | grep '^http_server_requests'
 ```
 
 What is there: request rate and latency per endpoint, errors by status, `bank_api_failures_total` keyed by the failure code, HikariCP pool saturation, and the JVM basics. Logback event counters, HTTP sessions, class counts and file descriptor counts are switched off as noise.
@@ -264,7 +266,7 @@ To reach Swagger while working locally, start the gateway with the documentation
 docker compose -f docker-compose.yml -f docker-compose.developer.yml up -d api-gateway
 ```
 
-That override file adds the two variables to the gateway and changes nothing else. A browser can then open the gateway path, for example `http://localhost:8888/account-service/swagger-ui/index.html`, or the same documentation on the service's own port (`http://localhost:8082/swagger-ui/index.html`), which is how it is normally read while developing. Without the override, the only way to the documentation is the service's own port, and the gateway's answer stays 404.
+That override file adds the two variables to the gateway and changes nothing else. A browser can then open the gateway path, for example `http://localhost:8888/account-service/swagger-ui/index.html`. Without it the answer is 404: the services publish no port of their own, so the gateway is the only way in and it is shut.
 
 A deployment that anyone can reach leaves both switched off. The front-end nginx and the gateway both replace the forwarding headers rather than appending to them, so the address a request is recorded with is the one the gateway decided from the connection, never one the caller wrote.
 
