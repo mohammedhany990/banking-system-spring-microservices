@@ -23,6 +23,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where lower(u.email) = lower(:email)")
     Optional<User> findByEmailIgnoreCaseForUpdate(@Param("email") String email);
 
+    Optional<User> findByCustomerId(Long customerId);
+
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);
     boolean existsByRole(Role role);

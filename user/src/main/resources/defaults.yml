@@ -32,3 +32,11 @@ eureka:
 jwt:
   secret: ${JWT_SECRET:}
   access-token-ms: ${JWT_ACCESS_TOKEN_MS:900000}
+
+banking:
+  login:
+    password-attempts: ${LOGIN_PASSWORD_ATTEMPTS:5}
+    password-window: ${LOGIN_PASSWORD_WINDOW:PT15M}
+    network-attempts: ${LOGIN_NETWORK_ATTEMPTS:30}
+    totp-attempts: ${LOGIN_TOTP_ATTEMPTS:5}
+    totp-window: ${LOGIN_TOTP_WINDOW:PT15M}

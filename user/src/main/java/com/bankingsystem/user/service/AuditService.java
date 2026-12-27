@@ -22,10 +22,13 @@ public class AuditService {
     /**
      * The one header this service accepts an address from. The gateway writes it, after deciding
      * the address from the connection rather than from anything the caller sent, and removes every
-     * other forwarding header. X-Forwarded-For is deliberately not read here: its first entry is
-     * whatever the caller typed.
+     * other forwarding header. X-Forwarded-For is deliberately not read first here: its first
+     * entry is whatever the caller typed.
      */
     static final String CLIENT_IP_HEADER = "X-Client-IP";
+
+    /** What nginx overwrites with the connection it accepted, for a call that skips the gateway. */
+    static final String PROXY_CLIENT_IP_HEADER = "X-Real-IP";
 
     private final AuditLogRepository auditLogRepository;
 
@@ -44,14 +47,35 @@ public class AuditService {
                 .build());
     }
 
-    private String clientIp() {
+    /**
+     * The address of the person who made the call, for the audit trail and for the sign-in
+     * throttle. The gateway writes the address it resolved into X-Client-IP after dropping any
+     * value the caller sent, and nginx overwrites X-Real-IP with the connection it accepted, so
+     * those two are read first and only as an IP literal. The chain is the last resort, for a call
+     * that reached this service with neither: its first entry is whatever the caller typed, its
+     * last is the hop the nearest proxy appended.
+     */
+    public String clientIp() {
         var attributes = RequestContextHolder.getRequestAttributes();
         if (attributes instanceof ServletRequestAttributes servlet) {
-            String decided = ipLiteral(servlet.getRequest().getHeader(CLIENT_IP_HEADER));
+            var request = servlet.getRequest();
+            String decided = ipLiteral(request.getHeader(CLIENT_IP_HEADER));
             if (decided != null) {
                 return decided;
             }
-            return servlet.getRequest().getRemoteAddr();
+            String proxied = ipLiteral(request.getHeader(PROXY_CLIENT_IP_HEADER));
+            if (proxied != null) {
+                return proxied;
+            }
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                String[] hops = forwarded.split(",");
+                String last = ipLiteral(hops[hops.length - 1]);
+                if (last != null) {
+                    return last;
+                }
+            }
+            return request.getRemoteAddr();
         }
         return null;
     }

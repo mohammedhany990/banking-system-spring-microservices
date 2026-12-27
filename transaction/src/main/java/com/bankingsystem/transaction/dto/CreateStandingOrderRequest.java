@@ -20,8 +20,9 @@ public class CreateStandingOrderRequest {
     @NotNull
     private Long fromAccountId;
 
-    @NotNull
     private Long toAccountId;
+
+    private String toAccountNumber;
 
     @NotNull
     @Positive
