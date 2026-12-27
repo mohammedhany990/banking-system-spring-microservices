@@ -125,6 +125,86 @@ public class TransactionService {
                 "Withdrawal successful");
     }
 
+    public TransactionResponse disburseLoan(LoanMoneyRequest request, String idempotencyKey) {
+        validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
+
+        Transaction duplicate = findDuplicate(idempotencyKey);
+        if (duplicate != null) {
+            return duplicateResponse(duplicate);
+        }
+
+        AccountDto account = getAccountOrThrow(request.getAccountId());
+        CallerIdentity.requireOwnership(account.getCustomerId());
+        if (!account.isActive()) {
+            throw new InvalidTransactionException("Cannot pay a loan out into an inactive account");
+        }
+        CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
+
+        AccountDto updated = creditAccount(account.getId(), request.getAmount());
+
+        Transaction transaction = saveTransaction(Transaction.builder()
+                .accountId(account.getId())
+                .amount(request.getAmount())
+                .type(TransactionType.LOAN_DISBURSEMENT)
+                .direction(TransactionDirection.IN)
+                .status(TransactionStatus.COMPLETED)
+                .description(describe(request, "Loan payout"))
+                .transactionDate(LocalDateTime.now())
+                .referenceNumber(newReference())
+                .idempotencyKey(idempotencyKey)
+                .build(), idempotencyKey);
+
+        notify(customer, "Loan paid out",
+                "Dear " + customer.getFirstName() + ", your loan of " + request.getAmount()
+                        + " was paid into account " + mask(account.getAccountNumber()) + ".");
+
+        return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
+                "Loan paid out");
+    }
+
+    public TransactionResponse collectLoanRepayment(LoanMoneyRequest request, String idempotencyKey) {
+        validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
+
+        Transaction duplicate = findDuplicate(idempotencyKey);
+        if (duplicate != null) {
+            return duplicateResponse(duplicate);
+        }
+
+        AccountDto account = getAccountOrThrow(request.getAccountId());
+        CallerIdentity.requireOwnership(account.getCustomerId());
+        if (!account.isActive()) {
+            throw new InvalidTransactionException("Cannot take a repayment from an inactive account");
+        }
+        CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
+
+        AccountDto updated = debitAccount(account.getId(), request.getAmount());
+
+        Transaction transaction = saveTransaction(Transaction.builder()
+                .accountId(account.getId())
+                .amount(request.getAmount())
+                .type(TransactionType.LOAN_REPAYMENT)
+                .direction(TransactionDirection.OUT)
+                .status(TransactionStatus.COMPLETED)
+                .description(describe(request, "Loan repayment"))
+                .transactionDate(LocalDateTime.now())
+                .referenceNumber(newReference())
+                .idempotencyKey(idempotencyKey)
+                .build(), idempotencyKey);
+
+        notify(customer, "Loan repayment received",
+                "Dear " + customer.getFirstName() + ", your repayment of " + request.getAmount()
+                        + " on account " + mask(account.getAccountNumber()) + " was received.");
+
+        return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
+                "Loan repayment received");
+    }
+
+    private String describe(LoanMoneyRequest request, String fallback) {
+        return request.getDescription() == null || request.getDescription().isBlank()
+                ? fallback
+                : request.getDescription();
+    }
+
     public TransactionResponse transfer(TransferRequest request, String idempotencyKey,
             String confirmationId, String transferCode) {
         if (request == null || request.getFromAccountId() == null || request.getToAccountId() == null
