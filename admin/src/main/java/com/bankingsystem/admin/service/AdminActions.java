@@ -67,21 +67,18 @@ public class AdminActions {
 
     public AccountView decideAccountOpening(Long accountId, DecisionRequest request) {
         AuthenticatedCaller actor = AdminGate.require();
-        AccountView account = data(accountAdminClient.decide(accountId, request));
-        record(actor, Boolean.TRUE.equals(request.approved()) ? "ACCOUNT_OPENING_APPROVED" : "ACCOUNT_OPENING_REJECTED",
-                (Boolean.TRUE.equals(request.approved()) ? "Approved opening of " : "Rejected opening of ")
-                        + account.accountNumber(),
-                request.reason(), account.customerId(), null);
-        return account;
+        if (request.reason() == null || request.reason().isBlank()) {
+            throw new IllegalArgumentException("An account opening decision needs a reason the customer is told.");
+        }
+        // The account service records this action itself, with who, what and why; recording it here
+        // too would show one decision twice in the audit log.
+        return data(accountAdminClient.decide(accountId, request));
     }
 
     public LoanView decideLoan(Long loanId, DecisionRequest request) {
         AuthenticatedCaller actor = AdminGate.require();
-        LoanView loan = data(loanAdminClient.decide(loanId, request));
-        record(actor, Boolean.TRUE.equals(request.approved()) ? "LOAN_APPROVED" : "LOAN_REJECTED",
-                (Boolean.TRUE.equals(request.approved()) ? "Approved loan " : "Rejected loan ") + loanId,
-                request.reason(), loan.customerId(), null);
-        return loan;
+        // The loan service records this action itself; a second entry here would duplicate it.
+        return data(loanAdminClient.decide(loanId, request));
     }
 
     public UserView changeRole(Long userId, RoleRequest request) {
