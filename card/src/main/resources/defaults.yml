@@ -23,3 +23,16 @@ eureka:
     fetch-registry: true
     register-with-eureka: true
     enabled: true
+
+# The rates a demo card payment is converted at. EGP is the account currency; the other
+# numbers are fixed demo values, not a live market feed, and the screen says so.
+banking:
+  card:
+    zone: Africa/Cairo
+    rates:
+      EGP: 1.00
+      USD: 48.50
+      EUR: 52.60
+      GBP: 61.40
+      SAR: 12.90
+      AED: 13.20
