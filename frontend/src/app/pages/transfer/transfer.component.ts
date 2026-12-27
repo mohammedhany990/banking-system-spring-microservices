@@ -89,6 +89,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
         <span class="num">{{ s.amount | money }}</span>
         <span class="muted"> · {{ s.toAccountNumber | acctNo }} · {{ 'scheduled.executesOn' | t }} {{ s.executeOn | localDate }}</span>
         <span class="muted" *ngIf="s.description"> · {{ s.description }}</span>
+        <span class="muted" *ngIf="s.status === 'FAILED'"> · {{ 'scheduled.failedBecause' | t }} {{ reasonKey(s.failureReason) | t }}</span>
       </span>
       <span>
         <span class="badge" [class.off]="s.status !== 'EXECUTED'">{{ s.status | label:'scheduledStatus' }}</span>
@@ -286,6 +287,18 @@ export class TransferComponent implements OnInit {
         this.error = errorKey(e);
       }
     });
+  }
+
+  /**
+   * Why a scheduled transfer did not go out. The server stores a stable code; a screen shows the
+   * sentence written for that code, and a sentence about the transfer itself for one nobody has
+   * written yet. A code is never printed raw.
+   */
+  reasonKey(code: string | null): string {
+    const known = ['insufficient_funds', 'transaction_invalid', 'transfer_failed',
+      'transfer_daily_limit_exceeded', 'transfer_monthly_limit_exceeded', 'account_not_found'];
+    const key = (code ?? '').toLowerCase();
+    return known.includes(key) ? `error.${key}` : 'error.transfer_failed';
   }
 
   cancelScheduled(id: number) {

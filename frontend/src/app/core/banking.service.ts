@@ -76,9 +76,7 @@ export interface TransferRow {
 
 export interface ScheduledTransfer {
   id: number;
-  customerId: number;
   fromAccountId: number;
-  toAccountId: number;
   toAccountNumber: string;
   amount: number;
   description: string | null;

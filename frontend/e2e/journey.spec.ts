@@ -289,6 +289,9 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.tx-upcoming').first()).toBeVisible();
   await expect(page.getByText('Rent share')).toBeVisible();
   await page.goto('/transfer');
+  // the destination is masked on the list, never the full number
+  await expect(page.locator('.row-between').first()).toContainText('****' + secondAcctNumber.slice(-4));
+  await expect(page.locator('.row-between').first()).not.toContainText(secondAcctNumber);
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('.badge.off', { hasText: 'Cancelled' }).first()).toBeVisible();
   await shot(page, '06d-scheduled-transfer');
