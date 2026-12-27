@@ -44,10 +44,12 @@ async function setLanguage(page: Page, language: 'العربية' | 'English') {
     await languageButton.click();
     return;
   }
-  const menuButton = page.locator('.menu-btn');
-  await menuButton.click();
+  // Phone width: the switcher lives in the drawer, and the drawer covers the menu button while open.
+  await page.locator('.menu-btn').click();
+  await expect(page.locator('.layout')).toHaveClass(/menu-open/);
   await page.getByRole('button', { name: language, exact: true }).click();
-  await menuButton.click();
+  await page.locator('.sidebar-close').click();
+  await expect(page.locator('.layout')).not.toHaveClass(/menu-open/);
 }
 
 async function shot(page: Page, name: string) {

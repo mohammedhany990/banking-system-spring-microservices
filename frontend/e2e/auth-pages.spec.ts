@@ -42,7 +42,7 @@ test('forgot password is usable in English and Arabic before sign-in', async ({ 
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
   await page.getByLabel('رمز إعادة التعيين المكوّن من 6 أرقام').fill('123456');
-  await page.getByLabel('كلمة المرور الجديدة').fill('Banking!234');
+  await page.getByLabel('كلمة المرور الجديدة', { exact: true }).fill('Banking!234');
   await page.getByLabel('تأكيد كلمة المرور الجديدة').fill('Banking!234');
   await page.getByRole('button', { name: 'إعادة تعيين كلمة المرور' }).click();
   await expect(page.getByText(/الرمز غير صحيح أو انتهت صلاحيته/)).toBeVisible();
