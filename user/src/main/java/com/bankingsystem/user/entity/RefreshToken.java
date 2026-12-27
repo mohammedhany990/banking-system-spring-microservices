@@ -42,4 +42,8 @@ public class RefreshToken {
     private boolean revoked;
 
     private Long replacedById;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "session_id")
+    private DeviceSession session;
 }

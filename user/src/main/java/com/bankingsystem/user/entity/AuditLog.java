@@ -39,4 +39,13 @@ public class AuditLog {
     private String details;
 
     private String ipAddress;
+
+    @Column(name = "subject_customer_id")
+    private Long subjectCustomerId;
+
+    @Column(name = "subject_user_id")
+    private Long subjectUserId;
+
+    @Column(length = 500)
+    private String reason;
 }

@@ -2,17 +2,17 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, Account, StandingOrder } from '../../core/banking.service';
+import { BankingService, Account, Beneficiary, StandingOrder } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
-import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
+import { AccountNumberPipe, LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-standing-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, AccountNumberPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'so.title' | t }}</h1>
 
@@ -26,7 +26,12 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       </label>
       <label>{{ 'so.toAccount' | t }}
         <select [(ngModel)]="toAccountId">
-          <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
+          <optgroup *ngIf="destinationBeneficiaries.length" [label]="'so.beneficiaries' | t">
+            <option *ngFor="let b of destinationBeneficiaries" [ngValue]="b.accountId">{{ b.nickname }} · {{ b.accountNumber | acctNo }}</option>
+          </optgroup>
+          <optgroup *ngIf="destinationAccounts.length" [label]="'so.yourAccounts' | t">
+            <option *ngFor="let a of destinationAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber | acctNo }}</option>
+          </optgroup>
         </select>
       </label>
     </div>
@@ -52,9 +57,17 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <div>
         <strong>{{ o.amount | money }}</strong>
         <span class="muted"> · {{ o.frequency | label:'frequency' }} · {{ o.description }}</span>
+        <div class="muted small-text so-destination">
+          {{ 'so.to' | t }}: {{ o.toAccountName }} · {{ o.toAccountNumber | acctNo }}
+        </div>
         <div class="muted small-text">
           {{ 'so.nextRun' | t }}: {{ o.nextExecutionDate | localDate }}
           <span *ngIf="o.lastExecutedDate"> · {{ 'so.lastRun' | t }}: {{ o.lastExecutedDate | localDate }}</span>
+        </div>
+        <div class="error small-text so-failure" *ngIf="o.failureCount > 0">
+          <ng-container *ngIf="o.active">{{ 'so.failed' | t }} ({{ o.failureCount }}/3) · </ng-container>
+          <ng-container *ngIf="!o.active">{{ 'so.stoppedAfterFailures' | t }} · </ng-container>
+          {{ o.lastFailureReason }}
         </div>
       </div>
       <div class="row-actions">
@@ -70,6 +83,7 @@ export class StandingOrdersComponent implements OnInit {
   private banking = inject(BankingService);
 
   accounts: Account[] = [];
+  beneficiaries: Beneficiary[] = [];
   orders: StandingOrder[] = [];
   fromAccountId: number | null = null;
   toAccountId: number | null = null;
@@ -84,8 +98,19 @@ export class StandingOrdersComponent implements OnInit {
     return this.accounts.filter(a => a.active);
   }
 
-  get otherAccounts(): Account[] {
+  get destinationBeneficiaries(): Beneficiary[] {
+    return this.beneficiaries.filter(b => b.accountId !== this.fromAccountId);
+  }
+
+  get destinationAccounts(): Account[] {
     return this.activeAccounts.filter(a => a.id !== this.fromAccountId);
+  }
+
+  get destinationNumber(): string {
+    const saved = this.beneficiaries.find(b => b.accountId === this.toAccountId);
+    if (saved) { return saved.accountNumber; }
+    const own = this.accounts.find(a => a.id === this.toAccountId);
+    return own ? own.accountNumber : '';
   }
 
   get valid(): boolean {
@@ -97,6 +122,7 @@ export class StandingOrdersComponent implements OnInit {
     if (cid) {
       this.banking.getMyAccounts(cid).subscribe(a => { this.accounts = a; const first = a.find(x => x.active); if (first && !this.fromAccountId) { this.fromAccountId = first.id; } });
     }
+    this.banking.listBeneficiaries().subscribe(b => this.beneficiaries = b);
     this.load();
   }
 
@@ -107,8 +133,8 @@ export class StandingOrdersComponent implements OnInit {
   create() {
     this.error = '';
     this.created = false;
-    this.banking.createStandingOrder(this.fromAccountId!, this.toAccountId!, Number(this.amount),
-      this.description, this.frequency, this.firstDate).subscribe({
+    this.banking.createStandingOrder(this.fromAccountId!, this.toAccountId, this.destinationNumber,
+      Number(this.amount), this.description, this.frequency, this.firstDate).subscribe({
       next: () => { this.created = true; this.load(); },
       error: e => this.error = errorKey(e)
     });
