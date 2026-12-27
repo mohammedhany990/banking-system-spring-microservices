@@ -733,6 +733,12 @@ test('complete banking journey', async ({ page }) => {
   await expect(activeLoan.getByText('Installment paid.')).toBeVisible();
   await expect(activeLoan).toContainText('1 / 12');
 
+  const scheduleAfterPay = await (await lifeApi.get(
+    '/loan-service/api/v1/loans/' + loan.id + '/repayment-schedule')).json();
+  console.log('schedule after repayment: ' + JSON.stringify(scheduleAfterPay[0]));
+  expect(scheduleAfterPay[0].status, 'schedule after repayment: ' + JSON.stringify(scheduleAfterPay[0]))
+    .toBe('PAID');
+
   // what the bank kept, read back from the server rather than from the page that just moved it
   await page.reload();
   const repaidLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Active' });
