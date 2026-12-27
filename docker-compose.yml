@@ -114,9 +114,11 @@ services:
       context: .
       dockerfile: api-gateway/Dockerfile
     container_name: banking-gateway
-    # Inherits the shared block rather than listing variables by hand: a variable added there
-    # reaches this service without anyone remembering to edit this file.
-    environment: *service-env
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8889
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-}
+      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4200}
     ports:
       - "8888:8888"
