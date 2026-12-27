@@ -280,6 +280,10 @@ test('complete banking journey', async ({ page }) => {
 
   // 4a. The notice that follows an action can be dismissed, and it stays dismissed. The X is a
   // real button, so the keyboard alone reaches it and closes it.
+  // The beneficiary notice from the step above is still on the screen; clear it so each of the
+  // three notices below is the only one of its kind.
+  await page.locator('app-notice', { hasText: 'Beneficiary saved.' }).getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.locator('app-notice', { hasText: 'Beneficiary saved.' })).toHaveCount(0);
   const completedNotice = page.locator('app-notice', { hasText: 'Transfer completed.' });
   await expect(completedNotice).toBeVisible();
   const completedClose = completedNotice.getByRole('button', { name: 'Dismiss' });
