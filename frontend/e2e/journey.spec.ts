@@ -369,6 +369,18 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.panel.notif').first()).toBeVisible();
   await shot(page, '09-notifications');
 
+  // --- Mark as read (added with the review fixes: the button never worked before) ---
+  {
+    const unread = page.locator('.panel.notif', {
+      has: page.getByRole('button', { name: 'Mark as read' })
+    });
+    await expect(unread.first()).toBeVisible();
+    const before = await unread.count();
+    await unread.first().getByRole('button', { name: 'Mark as read' }).click();
+    await expect.poll(async () => unread.count(), { timeout: 15000 }).toBeLessThan(before);
+    await shot(page, '09b-notification-read');
+  }
+
   // 9. Standing orders: create, verify, stop
   await page.goto('/standing-orders');
   await expect(page.getByRole('heading', { name: 'Standing orders' })).toBeVisible();
