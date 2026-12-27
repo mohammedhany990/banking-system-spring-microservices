@@ -193,7 +193,7 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.table tbody tr')).toHaveCount(allRows);
 
   // 5c. The statement page stands on its own: account, IBAN, period, running balance, page number
-  await page.getByRole('link', { name: 'Statement' }).click();
+  await page.getByRole('link', { name: 'Statement', exact: true }).click();
   await expect(page).toHaveURL(/\/statement/);
   await expect(page.getByRole('heading', { name: 'Account statement' })).toBeVisible();
   await expect(page.locator('.statement-account')).toContainText('IBAN');
