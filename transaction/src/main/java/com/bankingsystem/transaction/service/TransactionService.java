@@ -186,7 +186,10 @@ public class TransactionService {
 
     public TransactionResponse transferInternal(AccountDto sender, AccountDto receiver, BigDecimal amount,
             String description, String idempotencyKey) {
-        TransferRequest shim = null;
+        Transaction alreadySent = findDuplicate(idempotencyKey);
+        if (alreadySent != null) {
+            return duplicateResponse(alreadySent);
+        }
         if (!sender.isActive()) {
             throw new TransferException("Sender account is not active");
         }
@@ -197,9 +200,44 @@ public class TransactionService {
         CustomerDto senderCustomer = getCustomerOrThrow(sender.getCustomerId());
         CustomerDto receiverCustomer = getCustomerOrThrow(receiver.getCustomerId());
 
-        transferLimitService.check(sender.getCustomerId(), amount);
+        // The ceiling and the row are decided together, before any money moves: the ceiling is
+        // measured with the customer's own row locked, and the pending transfer is written to the
+        // ledger while that lock is still held. A crash after this point leaves a row that says
+        // what was being attempted, and a repeat of the same key is answered from it.
+        Transaction senderTransaction;
+        try {
+            senderTransaction = transferLimitService.reserve(sender.getCustomerId(), amount,
+                    () -> Transaction.builder()
+                            .accountId(sender.getId())
+                            .relatedAccountId(receiver.getId())
+                            .counterpartyAccountNumber(receiver.getAccountNumber())
+                            .amount(amount)
+                            .type(TransactionType.TRANSFER)
+                            .direction(TransactionDirection.OUT)
+                            .status(TransactionStatus.PENDING)
+                            .description(description)
+                            .transactionDate(LocalDateTime.now())
+                            .referenceNumber(newReference())
+                            .idempotencyKey(idempotencyKey)
+                            .build());
+        } catch (DataIntegrityViolationException raced) {
+            Transaction winner = findDuplicate(idempotencyKey);
+            if (winner != null) {
+                return duplicateResponse(winner);
+            }
+            throw raced;
+        }
+        if (senderTransaction.getStatus() != TransactionStatus.PENDING) {
+            return duplicateResponse(senderTransaction);
+        }
 
-        AccountDto updatedSender = debitAccount(sender.getId(), amount);
+        AccountDto updatedSender;
+        try {
+            updatedSender = debitAccount(sender.getId(), amount);
+        } catch (RuntimeException debitFailure) {
+            markRejected(senderTransaction);
+            throw debitFailure;
+        }
 
         try {
             creditAccount(receiver.getId(), amount);
@@ -212,34 +250,12 @@ public class TransactionService {
                 log.error("CRITICAL: compensation credit failed for account {} amount {}", sender.getId(),
                         amount, compensationFailure);
             }
-            saveTransaction(Transaction.builder()
-                    .accountId(sender.getId())
-                    .relatedAccountId(receiver.getId())
-                    .amount(amount)
-                    .type(TransactionType.TRANSFER)
-                    .direction(TransactionDirection.OUT)
-                    .status(TransactionStatus.REJECTED)
-                    .description(description)
-                    .transactionDate(LocalDateTime.now())
-                    .referenceNumber(newReference())
-                    .idempotencyKey(idempotencyKey)
-                    .build(), null);
+            markRejected(senderTransaction);
             throw new TransferException("Transfer failed and the amount was returned to the sender");
         }
 
-        Transaction senderTransaction = saveTransaction(Transaction.builder()
-                .accountId(sender.getId())
-                .relatedAccountId(receiver.getId())
-                .counterpartyAccountNumber(receiver.getAccountNumber())
-                .amount(amount)
-                .type(TransactionType.TRANSFER)
-                .direction(TransactionDirection.OUT)
-                .status(TransactionStatus.COMPLETED)
-                .description(description)
-                .transactionDate(LocalDateTime.now())
-                .referenceNumber(newReference())
-                .idempotencyKey(idempotencyKey)
-                .build(), idempotencyKey);
+        senderTransaction.setStatus(TransactionStatus.COMPLETED);
+        transactionRepository.save(senderTransaction);
 
         transactionRepository.save(Transaction.builder()
                 .accountId(receiver.getId())
@@ -436,6 +452,12 @@ public class TransactionService {
         if (accountId == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new InvalidTransactionException("Account id and a positive amount are required");
         }
+    }
+
+    /** The row that was written before the money moved, marked with the outcome. */
+    private void markRejected(Transaction row) {
+        row.setStatus(TransactionStatus.REJECTED);
+        transactionRepository.save(row);
     }
 
     private Transaction findDuplicate(String idempotencyKey) {

@@ -1,6 +1,7 @@
 package com.bankingsystem.transaction.service;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -30,6 +31,9 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @Slf4j
 public class ScheduledTransferService {
+
+    /** How long a claim may stand before the row is put back for a retry. */
+    private static final Duration CLAIM_TIMEOUT = Duration.ofMinutes(30);
 
     private final ScheduledTransferRepository scheduledTransferRepository;
     private final TransactionService transactionService;
@@ -91,15 +95,26 @@ public class ScheduledTransferService {
     }
 
     /**
-     * Sends every transfer dated today or earlier that has not gone out. One failing does not
-     * stop the others: it is marked failed with the code that says why, and the rest still run.
+     * Sends every transfer dated today or earlier that has not gone out. Each row is claimed first,
+     * so two senders never send the same one, and the send itself carries the row's own idempotency
+     * key, so a retry after a crash answers from the row it already wrote instead of moving the
+     * money twice. One failing does not stop the others: it is marked failed with the code that
+     * says why, and the rest still run.
      */
-    @Transactional
     public int executeDue() {
+        int released = scheduledTransferRepository
+                .releaseStaleClaims(LocalDateTime.now().minus(CLAIM_TIMEOUT));
+        if (released > 0) {
+            log.warn("Put {} scheduled transfers back after a claim that never finished", released);
+        }
         List<ScheduledTransfer> due = scheduledTransferRepository
                 .findByStatusAndExecuteOnLessThanEqual(ScheduledTransfer.Status.SCHEDULED, LocalDate.now());
         int executed = 0;
         for (ScheduledTransfer scheduled : due) {
+            if (scheduledTransferRepository.claim(scheduled.getId(), LocalDateTime.now()) == 0) {
+                log.info("Scheduled transfer {} was claimed by another sender", scheduled.getId());
+                continue;
+            }
             try {
                 TransactionResponse response = transactionService.executeScheduledTransfer(scheduled);
                 scheduled.setStatus(ScheduledTransfer.Status.EXECUTED);

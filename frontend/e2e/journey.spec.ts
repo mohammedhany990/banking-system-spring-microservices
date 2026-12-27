@@ -401,6 +401,43 @@ test('complete banking journey', async ({ page }) => {
     await other.dispose();
   }
 
+  // 5j. A ceiling is one decision with the debit, and a save only changes what it sends
+  {
+    const api = await request.newContext({
+      baseURL: process.env.BASE_URL || 'http://localhost:4200',
+      extraHTTPHeaders: { Authorization: 'Bearer ' + await page.evaluate(() => localStorage.getItem('accessToken')) }
+    });
+    const limitsUrl = '/transaction-service/api/v1/transfer-limits';
+    const me = await page.evaluate(() => localStorage.getItem('customerId'));
+    const accounts = (await (await api.get(`/account-service/api/v1/accounts/customer/${me}`)).json()).data;
+    const fromAccountId = accounts[0].id;
+    const before = (await (await api.get(limitsUrl)).json()).data;
+    expect(before.confirmTransfers).toBe(true);
+
+    // a client that changes only the daily ceiling must not switch the emailed code off
+    await api.put(limitsUrl, { data: { dailyLimit: before.dailyLimit } });
+    const afterCeilingOnlySave = (await (await api.get(limitsUrl)).json()).data;
+    expect(afterCeilingOnlySave.confirmTransfers).toBe(true);
+    console.log('confirmTransfers after a ceiling-only save: ' + afterCeilingOnlySave.confirmTransfers);
+
+    // room for exactly one of these, and five of them arrive at once
+    const sentToday = Number(afterCeilingOnlySave.sentToday);
+    await api.put(limitsUrl, { data: { dailyLimit: sentToday + 60, monthlyLimit: 20000, confirmTransfers: false } });
+    const results = await Promise.all(Array.from({ length: 5 }, () => api.post(
+      '/transaction-service/api/v1/transfers/transfer-to-account',
+      { data: { fromAccountId, toAccountNumber: secondAcctNumber, amount: 50, description: 'Ceiling race' } })));
+    const statuses = results.map(r => r.status());
+    const accepted = statuses.filter(s => s === 200 || s === 201).length;
+    console.log('ceiling race statuses: ' + statuses.join(','));
+    expect(accepted).toBe(1);
+    const afterRace = (await (await api.get(limitsUrl)).json()).data;
+    expect(Number(afterRace.sentToday) - sentToday).toBe(50);
+
+    // back to what the rest of the journey expects
+    await api.put(limitsUrl, { data: { dailyLimit: 5000, monthlyLimit: 20000, confirmTransfers: true } });
+    await api.dispose();
+  }
+
   // 5i. A customer cannot put a notification in front of another customer
   {
     const api = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
