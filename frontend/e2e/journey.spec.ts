@@ -211,6 +211,9 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.bank-card .badge', { hasText: 'Frozen' }).first()).toBeVisible();
   await shot(page, '07-cards-frozen');
 
+  const requestsBaseUrl = process.env.BASE_URL || 'http://localhost:4200';
+  const requestsToken = await page.evaluate(() => localStorage.getItem('accessToken'));
+
   // 6d. Service requests: a cheque book, a ticket with a reply, and a details change held for review
   await page.goto('/requests');
   await expect(page.getByRole('heading', { name: 'Requests and services' })).toBeVisible();
@@ -243,14 +246,14 @@ test('complete banking journey', async ({ page }) => {
   await shot(page, '07d-requests');
 
   const requestsApi = await request.newContext({
-    baseURL: cardBaseUrl,
-    extraHTTPHeaders: { Authorization: 'Bearer ' + cardToken },
+    baseURL: requestsBaseUrl,
+    extraHTTPHeaders: { Authorization: 'Bearer ' + requestsToken },
   });
   const adminLogin = await requestsApi.post('/user-service/api/v1/auth/login',
     { data: { username: ADMIN.username, password: ADMIN.password } });
   const adminToken = (await adminLogin.json()).data.accessToken;
   const adminApi = await request.newContext({
-    baseURL: cardBaseUrl,
+    baseURL: requestsBaseUrl,
     extraHTTPHeaders: { Authorization: 'Bearer ' + adminToken },
   });
   const myChanges = await (await requestsApi.get('/customer-service/api/v1/details-changes')).json();
