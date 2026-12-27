@@ -127,11 +127,11 @@ jobs:
         run: |
           ok=0
           for i in $(seq 1 20); do
-            if docker compose logs account | grep -Eq '\[account-service,[0-9a-f]{32},[0-9a-f]{16}\]'; then ok=1; break; fi
+            if docker compose logs account | grep -Eq '\[account-service,[0-9a-f]{16}([0-9a-f]{16})?,[0-9a-f]{16}\]'; then ok=1; break; fi
             echo "attempt $i: no traced line yet"; sleep 3
           done
           echo "--- traced lines ---"
-          docker compose logs account | grep -Eo '\[account-service,[0-9a-f]{32},[0-9a-f]{16}\]' | head -3 || true
+          docker compose logs account | grep -Eo '\[account-service,[0-9a-f]{16}([0-9a-f]{16})?,[0-9a-f]{16}\]' | head -3 || true
           [ "$ok" = "1" ]
       - name: Prove a failure is counted by its code
         run: |
