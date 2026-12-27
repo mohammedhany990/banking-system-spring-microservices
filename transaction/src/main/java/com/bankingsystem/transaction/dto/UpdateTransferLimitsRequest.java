@@ -16,6 +16,10 @@ public class UpdateTransferLimitsRequest {
     @DecimalMin(value = "0.01", message = "The monthly limit must be greater than zero")
     private BigDecimal monthlyLimit;
 
-    /** Whether every transfer should need a code emailed to the customer first. */
-    private boolean confirmTransfers;
+    /**
+     * Whether every transfer should need a code emailed to the customer first. Left out means the
+     * customer said nothing about it, so the stored answer stands: a client that only changes a
+     * ceiling must not switch the code off on the way past.
+     */
+    private Boolean confirmTransfers;
 }
