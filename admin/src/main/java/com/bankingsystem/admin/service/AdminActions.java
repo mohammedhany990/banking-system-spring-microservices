@@ -51,8 +51,13 @@ public class AdminActions {
         } else {
             data(accountAdminClient.reactivate(customerId, new AccountAdminClient.ReasonOnly(request.reason())));
         }
-        data(userAdminClient.setStatusByCustomer(customerId,
-                new UserStatusRequest(!SUSPENDED.equals(request.status()), request.reason())));
+        // Suspending stops the customer signing in, reactivating lets them back. A freeze leaves
+        // the sign-in alone on purpose: they can still read their accounts, they just cannot move
+        // money. Touching the sign-in here would record a reactivation nobody asked for.
+        if (!FROZEN.equals(request.status())) {
+            data(userAdminClient.setStatusByCustomer(customerId,
+                    new UserStatusRequest(!SUSPENDED.equals(request.status()), request.reason())));
+        }
 
         record(actor, blocked ? (SUSPENDED.equals(request.status()) ? "CUSTOMER_SUSPENDED" : "CUSTOMER_FROZEN")
                         : "CUSTOMER_REACTIVATED",
