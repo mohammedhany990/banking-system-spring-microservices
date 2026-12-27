@@ -237,6 +237,11 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.badge.off', { hasText: 'Cancelled' }).first()).toBeVisible();
   await shot(page, '06d-scheduled-transfer');
 
+  // 5f. The transfer history shows both sides of what this customer sent and received
+  await expect(page.locator('.tx-transfer').first()).toBeVisible();
+  await expect(page.locator('.tx-transfer .badge', { hasText: 'Sent' }).first()).toBeVisible();
+  await expect(page.locator('.tx-transfer .badge', { hasText: 'Received' }).first()).toBeVisible();
+
   // 6. Cards: issue and freeze
   await page.goto('/cards');
   await page.getByRole('button', { name: 'Submit' }).click();

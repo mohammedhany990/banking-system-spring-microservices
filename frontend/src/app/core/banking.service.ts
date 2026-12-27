@@ -48,6 +48,18 @@ export interface TransferLimits {
   monthlyRemaining: number | null;
 }
 
+export interface TransferRow {
+  transactionId: number;
+  referenceNumber: string;
+  direction: string;
+  amount: number;
+  status: string;
+  transactionDate: string;
+  accountNumber: string | null;
+  counterpartyAccountNumber: string | null;
+  description: string | null;
+}
+
 export interface ScheduledTransfer {
   id: number;
   customerId: number;
@@ -234,6 +246,10 @@ export class BankingService {
 
   listBeneficiaries(): Observable<Beneficiary[]> {
     return this.api.get<Beneficiary[]>('/transaction-service/api/v1/beneficiaries');
+  }
+
+  transfers(page = 0, size = 10): Observable<Page<TransferRow>> {
+    return this.api.get<Page<TransferRow>>('/transaction-service/api/v1/transactions/transfers', { page, size });
   }
 
   scheduledTransfers(): Observable<ScheduledTransfer[]> {

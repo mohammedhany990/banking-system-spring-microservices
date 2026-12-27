@@ -51,6 +51,9 @@ public class Transaction {
 
     private Long relatedAccountId;
 
+    /** The account on the other side of a transfer, recorded when the row is written. */
+    private String counterpartyAccountNumber;
+
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)

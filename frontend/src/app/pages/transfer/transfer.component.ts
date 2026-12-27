@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, Account, Beneficiary, TransferLimits, ScheduledTransfer } from '../../core/banking.service';
+import { BankingService, Account, Beneficiary, TransferLimits, ScheduledTransfer, TransferRow } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe, LocalDatePipe } from '../../core/local-format.pipe';
@@ -92,6 +92,21 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       </span>
     </div>
     <p class="muted" *ngIf="scheduled.length === 0">{{ 'scheduled.none' | t }}</p>
+  </div>
+
+  <div class="panel">
+    <h2>{{ 'transfers.history' | t }}</h2>
+    <div class="error" *ngIf="transfersError">{{ transfersError | t }}</div>
+    <div class="row-between tx-transfer" *ngFor="let row of transfers">
+      <span>
+        <span class="badge" [class.off]="row.direction !== 'OUT'">{{ row.direction | label:'direction' }}</span>
+        <span class="num">{{ row.amount | money }}</span>
+        <span class="muted" *ngIf="row.counterpartyAccountNumber"> · <span class="num">{{ row.counterpartyAccountNumber }}</span></span>
+        <span class="muted"> · {{ row.transactionDate | localDate:'datetime' }}</span>
+      </span>
+      <span class="badge" [class.off]="row.status !== 'COMPLETED'">{{ row.status | label:'txnStatus' }}</span>
+    </div>
+    <p class="muted" *ngIf="transfers.length === 0 && !transfersError">{{ 'common.none' | t }}</p>
   </div>`
 })
 export class TransferComponent implements OnInit {
@@ -103,6 +118,8 @@ export class TransferComponent implements OnInit {
   mode: 'transfer' | 'deposit' | 'withdraw' | 'toAccount' = 'transfer';
   limits: TransferLimits | null = null;
   scheduled: ScheduledTransfer[] = [];
+  transfers: TransferRow[] = [];
+  transfersError = '';
   sendLater = false;
   laterDate = '';
   scheduledMsg = '';
@@ -158,6 +175,10 @@ export class TransferComponent implements OnInit {
     this.banking.scheduledTransfers().subscribe({
       next: list => this.scheduled = list,
       error: e => this.scheduledError = errorKey(e)
+    });
+    this.banking.transfers().subscribe({
+      next: found => this.transfers = found.content,
+      error: e => this.transfersError = errorKey(e)
     });
   }
 

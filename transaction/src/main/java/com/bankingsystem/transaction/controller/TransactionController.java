@@ -26,6 +26,8 @@ import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.dto.WithdrawRequest;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.contract.PageResponse;
+import com.bankingsystem.transaction.dto.TransferHistoryRow;
+import com.bankingsystem.transaction.service.TransferHistoryService;
 import com.bankingsystem.transaction.service.TransactionService;
 
 import jakarta.validation.Valid;
@@ -37,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 public class TransactionController {
 
     private final TransactionService transactionService;
+    private final TransferHistoryService transferHistoryService;
 
     @PostMapping("/deposit")
     public ResponseEntity<ApiResponse<TransactionResponse>> deposit(
@@ -79,6 +82,17 @@ public class TransactionController {
                 .success(true)
                 .message("Transfer successful")
                 .data(transactionService.transferToAccount(request, idempotencyKey))
+                .build());
+    }
+
+    @GetMapping("/transfers")
+    public ResponseEntity<ApiResponse<PageResponse<TransferHistoryRow>>> transferHistory(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.<PageResponse<TransferHistoryRow>>builder()
+                .success(true)
+                .message("Transfers fetched successfully")
+                .data(transferHistoryService.page(page, size))
                 .build());
     }
 

@@ -33,6 +33,11 @@ const EN: Record<string, string> = {
   'scheduledStatus.cancelled': 'Cancelled',
   'scheduledStatus.failed': 'Failed',
   // --- end Stage 3: scheduled transfers ---
+  // --- Stage 3: transfer history (agent one) ---
+  'transfers.history': 'Recent transfers',
+  'direction.out': 'Sent',
+  'direction.in': 'Received',
+  // --- end Stage 3: transfer history ---
   'nav.dashboard': 'Dashboard',
   'auth.login.heroTitle': 'Banking that feels effortless.',
   'auth.login.heroTagline': 'Accounts, transfers, cards and loans in one clean dashboard. A demo platform built on Spring microservices.',
@@ -393,6 +398,11 @@ const AR: Record<string, string> = {
   'scheduledStatus.cancelled': 'ملغى',
   'scheduledStatus.failed': 'فشل',
   // --- end Stage 3: scheduled transfers ---
+  // --- Stage 3: transfer history (agent one) ---
+  'transfers.history': 'أحدث التحويلات',
+  'direction.out': 'مُرسل',
+  'direction.in': 'مُستلم',
+  // --- end Stage 3: transfer history ---
   'nav.dashboard': 'الرئيسية',
   'auth.login.heroTitle': 'معاملات مصرفية بلا تعقيد.',
   'auth.login.heroTagline': 'حسابات وتحويلات وبطاقات وقروض في لوحة واحدة. منصة تجريبية مبنية بخدمات Spring المصغّرة.',

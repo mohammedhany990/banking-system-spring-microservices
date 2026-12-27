@@ -8,13 +8,9 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.bankingsystem.contract.ApiResponse;
-import com.bankingsystem.transaction.client.AccountClient;
-import com.bankingsystem.transaction.dto.AccountDto;
 import com.bankingsystem.transaction.dto.TransferLimitResponse;
 import com.bankingsystem.transaction.entity.TransferLimit;
 import com.bankingsystem.transaction.exception.ForbiddenOperationException;
-import com.bankingsystem.transaction.exception.TransferException;
 import com.bankingsystem.transaction.exception.TransferLimitExceededException;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.TransactionRepository;
@@ -33,7 +29,7 @@ public class TransferLimitService {
 
     private final TransferLimitRepository transferLimitRepository;
     private final TransactionRepository transactionRepository;
-    private final AccountClient accountClient;
+    private final CustomerAccounts customerAccounts;
 
     public TransferLimitResponse view() {
         Long customerId = requireCustomer();
@@ -41,7 +37,7 @@ public class TransferLimitService {
         BigDecimal daily = limit == null ? null : limit.getDailyLimit();
         BigDecimal monthly = limit == null ? null : limit.getMonthlyLimit();
         LocalDate today = LocalDate.now();
-        List<Long> accountIds = accountIdsOf(customerId);
+        List<Long> accountIds = customerAccounts.idsOf(customerId);
         BigDecimal sentToday = sentBetween(accountIds, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
         BigDecimal sentThisMonth = sentBetween(accountIds, today.withDayOfMonth(1).atStartOfDay(),
                 today.withDayOfMonth(1).plusMonths(1).atStartOfDay());
@@ -85,7 +81,7 @@ public class TransferLimitService {
             return;
         }
         LocalDate today = LocalDate.now();
-        List<Long> accountIds = accountIdsOf(customerId);
+        List<Long> accountIds = customerAccounts.idsOf(customerId);
         if (accountIds.isEmpty()) {
             return;
         }
@@ -123,17 +119,4 @@ public class TransferLimitService {
         return sent == null ? BigDecimal.ZERO : sent;
     }
 
-    /**
-     * The customer's accounts, read from the service that owns them. When that service cannot
-     * answer, the ceiling cannot be checked, so the transfer is refused rather than let through
-     * unchecked.
-     */
-    private List<Long> accountIdsOf(Long customerId) {
-        ApiResponse<List<AccountDto>> response = accountClient.byCustomer(customerId);
-        List<AccountDto> accounts = response == null ? null : response.getData();
-        if (accounts == null) {
-            throw new TransferException("Your accounts could not be read, so your transfer limit could not be checked");
-        }
-        return accounts.stream().map(AccountDto::getId).toList();
-    }
 }

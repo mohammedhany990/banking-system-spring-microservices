@@ -29,6 +29,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
 
     Page<Transaction> findByAccountId(Long accountId, Pageable pageable);
 
+    Page<Transaction> findByAccountIdInAndType(List<Long> accountIds, TransactionType type, Pageable pageable);
+
     Page<Transaction> findByAccountIdAndTransactionDateBetween(Long accountId, LocalDateTime from, LocalDateTime to,
             Pageable pageable);
 
