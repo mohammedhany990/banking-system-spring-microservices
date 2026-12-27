@@ -1,5 +1,6 @@
 import { test, expect, Page, request } from '@playwright/test';
 import crypto from 'crypto';
+import fs from 'fs';
 
 const RUN = Date.now().toString(36);
 const USER = {
@@ -233,6 +234,18 @@ test('complete banking journey', async ({ page }) => {
   ]);
   expect(download.suggestedFilename()).toContain('statement-');
 
+  // 5a. Money that left reads as money out, and the CSV can be reconciled: direction, a signed
+  // amount, the balance after each row, and the period's opening and closing balance.
+  await expect(page.locator('td.neg .amount-cell', { hasText: '-100.00' })).toHaveCount(1);
+  const csvPath = await download.path();
+  const csv = fs.readFileSync(csvPath as string, 'utf8');
+  console.log('csv head: ' + csv.split('\r\n').slice(0, 8).join(' | '));
+  expect(csv).toContain('Opening balance,0.00');
+  expect(csv).toContain('Closing balance,400.00');
+  expect(csv).toContain('Date,Direction,Type,Status,Reference,Amount,Signed amount,Balance,Description');
+  expect(csv).toMatch(/IN,Deposit,Completed,[^,]+,500\.00,\+500\.00,500\.00/);
+  expect(csv).toMatch(/OUT,Transfer,Completed,[^,]+,100\.00,-100\.00,400\.00/);
+
   // 5b. The history filters narrow the table, and clearing brings it back
   const allRows = await page.locator('.table tbody tr').count();
   await page.getByLabel('Type').selectOption('DEPOSIT');
@@ -252,6 +265,23 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.statement-table thead')).toContainText('Balance');
   await expect(page.locator('.statement-foot .page-number')).toContainText('Page 1 / 1');
   await shot(page, '06b-statement');
+
+  // 5c2. Money that arrived reads as money in on the account page, and the statement's running
+  // balance follows from the direction rather than from the type of the row.
+  await page.goto('/accounts');
+  await page.locator('.acct-link').nth(1).click();
+  await expect(page.locator('.table tbody tr').first()).toBeVisible();
+  await expect(page.locator('.amount-cell', { hasText: '+100.00' })).toHaveCount(1);
+  await expect(page.locator('td.neg .amount-cell', { hasText: '+100.00' })).toHaveCount(0);
+  await shot(page, '06b2-account-received');
+  await page.getByRole('link', { name: 'Statement', exact: true }).click();
+  await expect(page).toHaveURL(/\/statement/);
+  await expect(page.locator('.statement-summary')).toContainText('Opening balance: 0.00');
+  await expect(page.locator('.statement-summary')).toContainText('Closing balance: 100.00');
+  const receivedRow = page.locator('.statement-table tbody tr').first();
+  await expect(receivedRow.locator('td').nth(3)).toContainText('+100.00');
+  await expect(receivedRow.locator('td').nth(4)).toContainText('100.00');
+  await shot(page, '06b2-statement-received');
 
   // 5d. Transfer limits: a ceiling the customer sets is enforced before the money moves
   await page.goto('/transfer-limits');
