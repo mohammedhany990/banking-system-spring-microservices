@@ -86,7 +86,11 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await page.locator('.admin-nav a', { hasText: 'Customers' }).click();
   await page.getByPlaceholder('Name or email').fill(CUSTOMER.email);
   await page.getByRole('button', { name: 'Search' }).click();
-  await page.getByRole('button', { name: 'Open file' }).first().click();
+  // The stack also holds the smoke registration, so open the row for this customer rather than
+  // whichever row happens to be first.
+  const fileRow = page.locator('tbody tr', { hasText: CUSTOMER.email });
+  await expect(fileRow).toHaveCount(1);
+  await fileRow.getByRole('button', { name: 'Open file' }).click();
   await expect(page.getByRole('heading', { name: new RegExp(CUSTOMER.fullName) })).toBeVisible();
   await expect(page.locator('.badge', { hasText: 'Active' }).first()).toBeVisible();
   await shot(page, 'adm-03-customer-file');

@@ -449,7 +449,7 @@ test('complete banking journey', async ({ page }) => {
     extraHTTPHeaders: { Authorization: 'Bearer ' + requestsToken },
   });
   const adminLogin = await requestsApi.post('/user-service/api/v1/auth/login',
-    { data: { username: ADMIN.username, password: ADMIN.password } });
+    { data: { email: ADMIN.email, password: ADMIN.password } });
   const adminToken = (await adminLogin.json()).data.accessToken;
   const adminApi = await request.newContext({
     baseURL: requestsBaseUrl,

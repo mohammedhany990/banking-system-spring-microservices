@@ -22,7 +22,7 @@ import { errorKey } from '../core/api-error';
     <button class="action" (click)="run()">{{ 'adm.search' | t }}</button>
     <table class="table" *ngIf="customers.length > 0">
       <thead><tr>
-        <th>{{ 'adm.name' | t }}</th><th>{{ 'adm.username' | t }}</th><th>{{ 'adm.status' | t }}</th><th></th>
+        <th>{{ 'adm.name' | t }}</th><th>{{ 'adm.email' | t }}</th><th>{{ 'adm.status' | t }}</th><th></th>
       </tr></thead>
       <tbody>
         <tr *ngFor="let c of customers">
