@@ -18,7 +18,7 @@ import com.bankingsystem.notification.service.NotificationService;
 import com.bankingsystem.notification.dto.CreateNotificationDto;
 import com.bankingsystem.notification.dto.NotificationDto;
 import com.bankingsystem.notification.dto.PasswordResetEmailRequest;
-import com.bankingsystem.notification.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import lombok.RequiredArgsConstructor;
 
 @RestController

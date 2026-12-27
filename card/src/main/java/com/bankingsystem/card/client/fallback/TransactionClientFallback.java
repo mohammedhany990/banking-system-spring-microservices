@@ -5,7 +5,7 @@ import com.bankingsystem.card.dto.TransactionResponse;
 import com.bankingsystem.card.dto.transactions.DepositRequest;
 import com.bankingsystem.card.dto.transactions.TransferRequest;
 import com.bankingsystem.card.dto.transactions.WithdrawRequest;
-import com.bankingsystem.card.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

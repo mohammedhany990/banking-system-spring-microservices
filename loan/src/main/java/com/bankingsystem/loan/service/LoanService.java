@@ -18,7 +18,7 @@ import com.bankingsystem.loan.entity.Loan;
 import com.bankingsystem.loan.entity.LoanRepayment;
 import com.bankingsystem.loan.entity.LoanStatus;
 import com.bankingsystem.loan.exception.LoanValidationException;
-import com.bankingsystem.loan.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.loan.helper.CallerIdentity;
 import com.bankingsystem.loan.helper.LoanCalculator;
 import com.bankingsystem.loan.helper.LoanMapper;

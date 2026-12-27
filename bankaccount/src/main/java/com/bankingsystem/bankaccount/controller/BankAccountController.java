@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import com.bankingsystem.bankaccount.dto.BankAccountDto;
 import com.bankingsystem.bankaccount.dto.CreateBankAccountDto;
 import com.bankingsystem.bankaccount.dto.AmountRequest;
-import com.bankingsystem.bankaccount.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

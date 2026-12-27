@@ -1,7 +1,7 @@
 package com.bankingsystem.bankaccount.client;
 
 import com.bankingsystem.bankaccount.dto.CreateNotificationDto;
-import com.bankingsystem.bankaccount.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

@@ -1,8 +1,11 @@
 package com.bankingsystem.card.exception;
 
-public class CardAlreadyExistsException extends RuntimeException {
+import com.bankingsystem.contract.ApiFailure;
+import org.springframework.http.HttpStatus;
+
+public class CardAlreadyExistsException extends ApiFailure {
 
     public CardAlreadyExistsException(String message) {
-        super(message);
+        super(HttpStatus.CONFLICT, "CARD_ALREADY_EXISTS", message);
     }
 }

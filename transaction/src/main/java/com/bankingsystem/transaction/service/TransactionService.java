@@ -11,7 +11,7 @@ import com.bankingsystem.transaction.exception.ForbiddenOperationException;
 import com.bankingsystem.transaction.exception.InsufficientBalanceException;
 import com.bankingsystem.transaction.exception.InvalidTransactionException;
 import com.bankingsystem.transaction.exception.TransferException;
-import com.bankingsystem.transaction.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.TransactionRepo;
 import feign.FeignException;

@@ -19,7 +19,7 @@ import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
 import com.bankingsystem.user.exception.TotpRequiredException;
-import com.bankingsystem.user.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.user.repository.UserRepo;
 
 import lombok.RequiredArgsConstructor;

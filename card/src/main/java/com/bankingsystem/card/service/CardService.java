@@ -25,7 +25,7 @@ import com.bankingsystem.card.exception.BankAccountNotFoundException;
 import com.bankingsystem.card.exception.CardExpiredException;
 import com.bankingsystem.card.exception.CardNotActiveException;
 import com.bankingsystem.card.exception.CardNotFoundException;
-import com.bankingsystem.card.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.card.helper.CallerIdentity;
 import com.bankingsystem.card.helper.CardMapper;
 import com.bankingsystem.card.helper.CardUtils;

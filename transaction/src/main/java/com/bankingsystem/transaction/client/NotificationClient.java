@@ -4,7 +4,7 @@ package com.bankingsystem.transaction.client;
 
 import com.bankingsystem.transaction.client.fallback.NotificationClientFallback;
 import com.bankingsystem.transaction.dto.CreateNotificationDto;
-import com.bankingsystem.transaction.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

@@ -3,7 +3,7 @@ package com.bankingsystem.card.client.fallback;
 
 import com.bankingsystem.card.client.CustomerClient;
 import com.bankingsystem.card.dto.transactions.CustomerDto;
-import com.bankingsystem.card.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import org.springframework.stereotype.Component;
 
 @Component

@@ -1,7 +1,10 @@
 package com.bankingsystem.loan.exception;
 
-public class LoanValidationException extends RuntimeException {
+import com.bankingsystem.contract.ApiFailure;
+import org.springframework.http.HttpStatus;
+
+public class LoanValidationException extends ApiFailure {
     public LoanValidationException(String message) {
-        super(message);
+        super(HttpStatus.BAD_REQUEST, "LOAN_INVALID", message);
     }
 }

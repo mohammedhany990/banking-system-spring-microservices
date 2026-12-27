@@ -3,7 +3,7 @@ package com.bankingsystem.card.client;
 
 import com.bankingsystem.card.client.fallback.NotificationClientFallback;
 import com.bankingsystem.card.dto.CreateNotificationDto;
-import com.bankingsystem.card.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

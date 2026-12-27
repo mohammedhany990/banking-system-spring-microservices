@@ -1,7 +1,10 @@
 package com.bankingsystem.transaction.exception;
 
-public class InvalidTransactionException extends RuntimeException {
+import com.bankingsystem.contract.ApiFailure;
+import org.springframework.http.HttpStatus;
+
+public class InvalidTransactionException extends ApiFailure {
     public InvalidTransactionException(String message) {
-        super(message);
+        super(HttpStatus.BAD_REQUEST, "TRANSACTION_INVALID", message);
     }
 }

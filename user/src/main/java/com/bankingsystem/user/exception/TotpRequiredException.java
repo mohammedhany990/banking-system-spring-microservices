@@ -1,7 +1,10 @@
 package com.bankingsystem.user.exception;
 
-public class TotpRequiredException extends RuntimeException {
+import com.bankingsystem.contract.ApiFailure;
+import org.springframework.http.HttpStatus;
+
+public class TotpRequiredException extends ApiFailure {
     public TotpRequiredException() {
-        super("TOTP code is required for this account");
+        super(HttpStatus.UNAUTHORIZED, "TOTP_REQUIRED", "TOTP code is required for this account");
     }
 }

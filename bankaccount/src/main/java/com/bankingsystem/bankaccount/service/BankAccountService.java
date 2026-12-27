@@ -13,7 +13,7 @@ import com.bankingsystem.bankaccount.exception.BankAccountNotFoundException;
 import com.bankingsystem.bankaccount.exception.ForbiddenOperationException;
 import com.bankingsystem.bankaccount.exception.InsufficientBalanceException;
 import com.bankingsystem.bankaccount.exception.InvalidBankAccountOperationException;
-import com.bankingsystem.bankaccount.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.bankaccount.helper.BankAccountMapper;
 import com.bankingsystem.bankaccount.helper.CallerIdentity;
 import com.bankingsystem.bankaccount.repository.BankAccountRepo;

@@ -1,7 +1,7 @@
 package com.bankingsystem.loan.client;
 
 import com.bankingsystem.loan.dto.BankAccountDto;
-import com.bankingsystem.loan.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bankingsystem.transaction.entity.Beneficiary;
 import com.bankingsystem.transaction.entity.BillPayment;
 import com.bankingsystem.transaction.entity.StandingOrder;
-import com.bankingsystem.transaction.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.transaction.service.PaymentExtrasService;
 
 import lombok.RequiredArgsConstructor;

@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.customer.dto.CustomerDto;
-import com.bankingsystem.customer.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bankingsystem.user.entity.AuditLog;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
-import com.bankingsystem.user.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.user.repository.AuditLogRepo;
 
 import lombok.RequiredArgsConstructor;

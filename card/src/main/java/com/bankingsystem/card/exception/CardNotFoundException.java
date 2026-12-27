@@ -1,8 +1,11 @@
 package com.bankingsystem.card.exception;
 
-public class CardNotFoundException extends RuntimeException {
+import com.bankingsystem.contract.ApiFailure;
+import org.springframework.http.HttpStatus;
+
+public class CardNotFoundException extends ApiFailure {
 
     public CardNotFoundException(String message) {
-        super(message);
+        super(HttpStatus.NOT_FOUND, "CARD_NOT_FOUND", message);
     }
 }

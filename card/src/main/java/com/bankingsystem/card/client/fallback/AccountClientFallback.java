@@ -2,7 +2,7 @@ package com.bankingsystem.card.client.fallback;
 
 import com.bankingsystem.card.client.AccountClient;
 import com.bankingsystem.card.dto.BankAccountDto;
-import com.bankingsystem.card.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

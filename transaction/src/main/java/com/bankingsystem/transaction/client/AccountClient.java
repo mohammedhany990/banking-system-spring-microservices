@@ -3,7 +3,7 @@ package com.bankingsystem.transaction.client;
 import com.bankingsystem.transaction.client.fallback.AccountClientFallback;
 import com.bankingsystem.transaction.dto.AmountRequest;
 import com.bankingsystem.transaction.dto.BankAccountDto;
-import com.bankingsystem.transaction.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;

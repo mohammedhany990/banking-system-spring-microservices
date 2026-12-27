@@ -45,7 +45,7 @@ public class PaymentExtrasService {
         if (accountNumber == null || accountNumber.isBlank() || nickname == null || nickname.isBlank()) {
             throw new InvalidTransactionException("Account number and nickname are required");
         }
-        com.bankingsystem.transaction.helper.ApiResponse<com.bankingsystem.transaction.dto.BankAccountDto> resolved;
+        com.bankingsystem.contract.ApiResponse<com.bankingsystem.transaction.dto.BankAccountDto> resolved;
         try {
             resolved = accountClient.resolve(accountNumber.trim());
         } catch (feign.FeignException.NotFound e) {

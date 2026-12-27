@@ -20,7 +20,7 @@ import com.bankingsystem.card.dto.CardResponse;
 import com.bankingsystem.card.dto.TransactionResponse;
 import com.bankingsystem.card.dto.transactions.DepositRequest;
 import com.bankingsystem.card.dto.transactions.WithdrawRequest;
-import com.bankingsystem.card.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 

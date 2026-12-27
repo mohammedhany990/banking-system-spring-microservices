@@ -21,7 +21,7 @@ import com.bankingsystem.user.dto.TotpCodeRequest;
 import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.User;
-import com.bankingsystem.user.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.user.service.PasswordResetEmailDispatcher;
 import com.bankingsystem.user.service.PasswordResetService;
 import com.bankingsystem.user.service.UserService;
