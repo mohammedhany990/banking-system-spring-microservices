@@ -240,7 +240,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Pay bill' }).click();
   await expect(page.getByText('Bill paid.')).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toContainText('INV-1001');
-  await expect(page.locator('.table tbody tr').first()).toContainText('Completed');
+  await expect(page.locator('.table tbody tr').first()).toContainText('Paid');
   await shot(page, '11-bills');
 
   // 11. Statements page: pick an account and download the CSV
