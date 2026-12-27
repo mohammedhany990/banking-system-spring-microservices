@@ -39,6 +39,20 @@ function totpCode(secret: string): string {
   return code.toString().padStart(6, '0');
 }
 
+// A code is single use: signing in twice inside one 30-second window has to wait for the next
+// code, exactly as a person does.
+let lastUsedLoginStep = -1;
+
+async function totpLoginCode(secret: string): Promise<string> {
+  let step = Math.floor(Date.now() / 1000 / 30);
+  while (step <= lastUsedLoginStep) {
+    await new Promise(r => setTimeout(r, 1000));
+    step = Math.floor(Date.now() / 1000 / 30);
+  }
+  lastUsedLoginStep = step;
+  return totpCode(secret);
+}
+
 async function setLanguage(page: Page, language: 'العربية' | 'English') {
   const layout = page.locator('.layout');
   // Below 860px the switcher only exists inside the drawer, and the drawer covers the menu button while open.
@@ -143,7 +157,7 @@ async function signIn(page: Page, username: string, password: string, totpSecret
   await page.getByRole('button', { name: 'Sign in' }).click();
   if (totpSecret) {
     await expect(page.getByLabel('Authenticator code')).toBeVisible();
-    await page.getByLabel('Authenticator code').fill(totpCode(totpSecret));
+    await page.getByLabel('Authenticator code').fill(await totpLoginCode(totpSecret));
     await page.getByRole('button', { name: 'Sign in' }).click();
   }
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
@@ -601,7 +615,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByLabel('Authenticator code')).toBeVisible();
   await shot(page, '14-login-totp');
-  await page.getByLabel('Authenticator code').fill(totpCode(secret));
+  await page.getByLabel('Authenticator code').fill(await totpLoginCode(secret));
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
 

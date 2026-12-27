@@ -1,6 +1,7 @@
 package com.bankingsystem.user.service;
 
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -21,7 +22,9 @@ import com.bankingsystem.user.entity.User;
 import com.bankingsystem.user.exception.EmailTakenException;
 import com.bankingsystem.user.exception.UsernameTakenException;
 import com.bankingsystem.user.exception.InvalidTotpCodeException;
+import com.bankingsystem.user.exception.TotpCodeReusedException;
 import com.bankingsystem.user.exception.TotpRequiredException;
+import com.bankingsystem.contract.ApiFailure;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.user.repository.UserRepository;
 
@@ -41,6 +44,8 @@ public class UserService {
     private final TotpService totpService;
     private final CustomerClient customerClient;
     private final AuditService auditService;
+    private final SignInThrottle signInThrottle;
+    private final TotpReplayGuard totpReplayGuard;
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -86,23 +91,69 @@ public class UserService {
     }
 
     public LoginResponse login(LoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+        String identifier = request.getUsername();
+        String clientIp = auditService.clientIp();
+        refuseWhenThrottled(identifier, clientIp, null);
+
+        User account = userRepository.findByUsername(identifier).orElse(null);
+        if (account == null) {
+            signInThrottle.recordPasswordFailure(identifier, clientIp);
+            auditService.record(null, identifier, "LOGIN_FAILED", "No account uses that identifier");
+            throw new BadCredentialsException("No account uses that identifier");
+        }
+
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(account.getUsername(), request.getPassword()));
+        } catch (BadCredentialsException e) {
+            signInThrottle.recordPasswordFailure(identifier, clientIp);
+            auditService.record(account, "LOGIN_FAILED", "Wrong password");
+            throw e;
+        }
 
         User user = (User) authentication.getPrincipal();
+        signInThrottle.clearPasswordFailures(identifier);
 
         if (user.isTotpEnabled()) {
             if (request.getTotpCode() == null || request.getTotpCode().isBlank()) {
                 throw new TotpRequiredException();
             }
-            if (!totpService.verifyCode(user.getTotpSecret(), request.getTotpCode())) {
-                auditService.record(user, "LOGIN_FAILED", "Invalid authenticator code");
-                throw new InvalidTotpCodeException();
-            }
+            refuseWhenThrottled(identifier, clientIp, user.getId());
+            verifyAuthenticatorCode(user, request.getTotpCode());
         }
 
         auditService.record(user, "LOGIN_SUCCESS", "Logged in");
         return issueTokens(user);
+    }
+
+    private void refuseWhenThrottled(String identifier, String clientIp, Long userId) {
+        try {
+            if (userId == null) {
+                signInThrottle.checkPasswordAllowed(identifier, clientIp);
+            } else {
+                signInThrottle.checkTotpAllowed(userId);
+            }
+        } catch (ApiFailure refusal) {
+            auditService.record(userId, identifier, "LOGIN_FAILED", "Sign-in refused: " + refusal.getMessage());
+            throw refusal;
+        }
+    }
+
+    private void verifyAuthenticatorCode(User user, String code) {
+        long step = totpService.matchedStep(user.getTotpSecret(), code);
+        if (step < 0) {
+            signInThrottle.recordTotpFailure(user.getId());
+            auditService.record(user, "LOGIN_FAILED", "Wrong authenticator code");
+            throw new InvalidTotpCodeException();
+        }
+        if (totpReplayGuard.alreadyUsed(user.getId(), step)) {
+            signInThrottle.recordTotpFailure(user.getId());
+            auditService.record(user, "LOGIN_FAILED", "Authenticator code already used");
+            throw new TotpCodeReusedException();
+        }
+        totpReplayGuard.remember(user.getId(), step);
+        signInThrottle.clearTotpFailures(user.getId());
     }
 
     public LoginResponse refresh(String rawRefreshToken) {
