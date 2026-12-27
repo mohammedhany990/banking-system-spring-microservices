@@ -10,6 +10,7 @@ import { LocalDatePipe } from '../../core/local-format.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
+import { SecurityService, OpenSession, SignInAttempt } from '../../core/security.service';
 
 @Component({
   selector: 'app-settings',
@@ -34,7 +35,9 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
     <h2>{{ 'settings.changePassword' | t }}</h2>
     <label>{{ 'settings.currentPassword' | t }}<input type="password" [(ngModel)]="currentPassword"></label>
     <label>{{ 'settings.newPassword' | t }}<input type="password" [(ngModel)]="newPassword"></label>
-    <button (click)="changePassword()" [disabled]="!currentPassword || !newPassword">{{ 'common.submit' | t }}</button>
+    <label>{{ 'sec.confirmPassword' | t }}<input type="password" [(ngModel)]="confirmPassword"></label>
+    <p class="muted small-text">{{ 'sec.endOthersHint' | t }}</p>
+    <button (click)="changePassword()" [disabled]="!currentPassword || !newPassword || !confirmPassword">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="pwChanged">{{ 'settings.passwordChanged' | t }}</div>
     <div class="error" *ngIf="pwError">{{ pwError | t }}</div>
     <app-problem-reference></app-problem-reference>
@@ -64,6 +67,54 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
     <app-problem-reference></app-problem-reference>
   </div>
 
+  <!-- Added by the security/admin branch: where the customer is signed in, and what was attempted. -->
+  <div class="panel">
+    <h2>{{ 'sec.sessions' | t }}</h2>
+    <p class="muted small-text">{{ 'sec.sessionsHint' | t }}</p>
+    <table class="table" *ngIf="sessions.length > 0">
+      <thead><tr>
+        <th>{{ 'sec.device' | t }}</th><th>{{ 'sec.location' | t }}</th>
+        <th>{{ 'sec.lastSeen' | t }}</th><th></th>
+      </tr></thead>
+      <tbody>
+        <tr *ngFor="let s of sessions">
+          <td>
+            {{ s.label }}
+            <span class="badge" *ngIf="s.current">{{ 'sec.current' | t }}</span>
+          </td>
+          <td>{{ s.location || s.ipAddress || '—' }}</td>
+          <td>{{ s.lastSeen | localDate:'datetime' }}</td>
+          <td>
+            <button *ngIf="!s.current" class="link danger" (click)="endSession(s.id)">{{ 'sec.end' | t }}</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted" *ngIf="sessions.length === 0">{{ 'sec.noSessions' | t }}</p>
+
+    <h2>{{ 'sec.history' | t }}</h2>
+    <p class="muted small-text">{{ 'sec.historyHint' | t }}</p>
+    <table class="table" *ngIf="attempts.length > 0">
+      <thead><tr>
+        <th>{{ 'sec.when' | t }}</th><th>{{ 'sec.device' | t }}</th>
+        <th>{{ 'sec.address' | t }}</th><th>{{ 'sec.result' | t }}</th>
+      </tr></thead>
+      <tbody>
+        <tr *ngFor="let a of attempts">
+          <td>{{ a.attemptedAt | localDate:'datetime' }}</td>
+          <td>{{ a.deviceLabel || '—' }}</td>
+          <td>{{ a.ipAddress || '—' }}</td>
+          <td>
+            <span class="badge" [class.off]="!a.succeeded">{{ (a.succeeded ? 'sec.succeeded' : 'sec.failed') | t }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted" *ngIf="attempts.length === 0">{{ 'sec.noAttempts' | t }}</p>
+    <button class="link danger" (click)="endOtherSessions()">{{ 'sec.notMe' | t }}</button>
+    <div class="success" *ngIf="sessionsMsg">{{ sessionsMsg | t }}</div>
+  </div>
+
   <div class="panel">
     <h2>{{ 'settings.activity' | t }}</h2>
     <table class="table" *ngIf="events.length > 0">
@@ -82,11 +133,13 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
 export class SettingsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
+  private security = inject(SecurityService);
   translate = inject(TranslateService);
 
   profile: UserProfile | null = null;
   currentPassword = '';
   newPassword = '';
+  confirmPassword = '';
   pwChanged = false;
   pwError = '';
   totpSetup: { secret: string; otpAuthUrl: string } | null = null;
@@ -95,10 +148,32 @@ export class SettingsComponent implements OnInit {
   totpMsg = '';
   totpError = '';
   events: AuditEvent[] = [];
+  sessions: OpenSession[] = [];
+  attempts: SignInAttempt[] = [];
+  sessionsMsg = '';
 
   ngOnInit() {
     this.refreshProfile();
     this.banking.myAuditEvents().subscribe(e => this.events = e.slice(0, 20));
+    this.loadSessions();
+    this.security.attempts(0, 20).subscribe(page => this.attempts = page.content);
+  }
+
+  loadSessions() {
+    this.security.sessions().subscribe(list => this.sessions = list);
+  }
+
+  endSession(sessionId: number) {
+    this.security.endSession(sessionId).subscribe(() => this.loadSessions());
+  }
+
+  /** The button behind "this was not me": every other device is signed out at once. */
+  endOtherSessions() {
+    this.sessionsMsg = '';
+    this.security.endOtherSessions().subscribe({
+      next: () => { this.sessionsMsg = 'sec.endedOthers'; this.loadSessions(); },
+      error: () => { this.sessionsMsg = ''; }
+    });
   }
 
   refreshProfile() {
@@ -108,11 +183,17 @@ export class SettingsComponent implements OnInit {
   changePassword() {
     this.pwChanged = false;
     this.pwError = '';
-    this.banking.changePassword(this.currentPassword, this.newPassword).subscribe({
+    if (this.newPassword !== this.confirmPassword) {
+      this.pwError = 'sec.mismatch';
+      return;
+    }
+    this.security.changePassword(this.currentPassword, this.newPassword, this.confirmPassword).subscribe({
       next: () => {
         this.pwChanged = true;
         this.currentPassword = '';
         this.newPassword = '';
+        this.confirmPassword = '';
+        this.loadSessions();
       },
       error: e => this.pwError = errorKey(e)
     });

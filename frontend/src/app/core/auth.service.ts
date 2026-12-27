@@ -4,6 +4,18 @@ import { BehaviorSubject, Observable, map, tap } from "rxjs";
 import { ApiService, API } from './api.service';
 import { HttpClient } from '@angular/common/http';
 
+/**
+ * The browser's own IANA time zone, sent with the sign-in so the session list can say roughly where
+ * a device is. It is a reported fact, not a guess, and the service says unknown when it is missing.
+ */
+function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface LoginResponse {
   accessToken: string;
   refreshToken: string;
@@ -70,7 +82,8 @@ export class AuthService {
 
   login(username: string, password: string, totpCode?: string) {
     return this.http.post<{ success: boolean; message: string; data: LoginResponse }>(
-      `${API}/user-service/api/v1/auth/login`, { username, password, totpCode }).pipe(
+      `${API}/user-service/api/v1/auth/login`,
+      { username, password, totpCode, clientTimeZone: browserTimeZone() }).pipe(
       tap(r => {
         if (r.success && r.data) {
           this.store(r.data);
