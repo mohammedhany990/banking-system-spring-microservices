@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bankingsystem.transaction.dto.AccountDto;
 import com.bankingsystem.transaction.entity.StandingOrder;
 import com.bankingsystem.transaction.exception.InvalidTransactionException;
+import com.bankingsystem.transaction.helper.BankClock;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.StandingOrderRepository;
 
@@ -23,6 +24,7 @@ public class StandingOrderService {
 
     private final StandingOrderRepository standingOrderRepository;
     private final TransactionService transactionService;
+    private final BankClock bankClock;
 
     @Transactional
     public StandingOrder create(Long fromAccountId, Long toAccountId, BigDecimal amount, String description,
@@ -36,7 +38,7 @@ public class StandingOrderService {
         if (fromAccountId.equals(toAccountId)) {
             throw new InvalidTransactionException("Standing order must move money between two different accounts");
         }
-        if (firstExecutionDate.isBefore(LocalDate.now())) {
+        if (firstExecutionDate.isBefore(bankClock.today())) {
             throw new InvalidTransactionException("First execution date cannot be in the past");
         }
         AccountDto from = transactionService.getAccountForInternal(fromAccountId);
@@ -73,30 +75,31 @@ public class StandingOrderService {
      */
     @Transactional
     public int executeDue() {
+        LocalDate today = bankClock.today();
         List<StandingOrder> due = standingOrderRepository
-                .findByActiveTrueAndNextExecutionDateLessThanEqual(LocalDate.now());
+                .findByActiveTrueAndNextExecutionDateLessThanEqual(today);
         int executed = 0;
         for (StandingOrder order : due) {
             try {
                 transactionService.executeStandingOrder(order);
-                order.setLastExecutedDate(LocalDate.now());
-                order.setNextExecutionDate(advance(order.getNextExecutionDate(), order.getFrequency()));
+                order.setLastExecutedDate(today);
+                order.setNextExecutionDate(advance(order.getNextExecutionDate(), order.getFrequency(), today));
                 order.setFailureCount(0);
                 executed++;
             } catch (Exception e) {
                 log.warn("Standing order {} failed on {} from account {} to account {}", order.getId(),
                         order.getNextExecutionDate(), order.getFromAccountId(), order.getToAccountId(), e);
                 order.setFailureCount(order.getFailureCount() + 1);
-                order.setNextExecutionDate(advance(order.getNextExecutionDate(), order.getFrequency()));
+                order.setNextExecutionDate(advance(order.getNextExecutionDate(), order.getFrequency(), today));
             }
             standingOrderRepository.save(order);
         }
         return executed;
     }
 
-    private LocalDate advance(LocalDate date, StandingOrder.Frequency frequency) {
+    private LocalDate advance(LocalDate date, StandingOrder.Frequency frequency, LocalDate today) {
         LocalDate next = frequency == StandingOrder.Frequency.WEEKLY ? date.plusWeeks(1) : date.plusMonths(1);
-        while (next.isBefore(LocalDate.now())) {
+        while (next.isBefore(today)) {
             next = frequency == StandingOrder.Frequency.WEEKLY ? next.plusWeeks(1) : next.plusMonths(1);
         }
         return next;

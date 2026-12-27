@@ -38,6 +38,7 @@ import com.bankingsystem.customer.exception.ForbiddenRequestException;
 import com.bankingsystem.customer.exception.RequestAccountTypeException;
 import com.bankingsystem.customer.exception.RequestLimitReachedException;
 import com.bankingsystem.customer.exception.RequestStateException;
+import com.bankingsystem.customer.helper.DecisionReason;
 import com.bankingsystem.customer.helper.ServiceRequestNotifications;
 import com.bankingsystem.customer.repository.ChequeBookRequestRepository;
 import com.bankingsystem.customer.service.ChequeBookService;
@@ -186,7 +187,7 @@ class ChequeBookServiceTest {
         ChequeBookRequestDto dto = service.cancel(11L);
 
         assertEquals(ChequeBookStatus.CANCELLED, dto.getStatus());
-        assertEquals("Cancelled by the customer", dto.getDecisionReason());
+        assertEquals(DecisionReason.CANCELLED_BY_CUSTOMER, dto.getDecisionReason());
     }
 
     @Test
@@ -261,11 +262,11 @@ class ChequeBookServiceTest {
 
         ChequeBookRequestDto dto = service.reject(11L, "  ");
 
-        assertEquals("Rejected by the bank", dto.getDecisionReason());
+        assertEquals(DecisionReason.REJECTED_BY_BANK, dto.getDecisionReason());
         ArgumentCaptor<ServiceRequestNotifications.Text> text =
                 ArgumentCaptor.forClass(ServiceRequestNotifications.Text.class);
         verify(notifier).notifyCustomer(eq(CUSTOMER), eq("CHEQUE_BOOK"), text.capture());
-        assertTrue(text.getValue().message().contains("Rejected by the bank"));
+        assertTrue(text.getValue().message().contains("rejected by the bank"), text.getValue().message());
     }
 
     @Test

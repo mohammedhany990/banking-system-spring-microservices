@@ -25,12 +25,15 @@ public final class ServiceRequestNotifications {
     }
 
     public static Text chequeBookRejected(String reference, String reason, String language) {
+        boolean noReasonGiven = reason == null || reason.isBlank() || DecisionReason.REJECTED_BY_BANK.equals(reason);
         if (RequestLanguage.isArabic(language)) {
-            return new Text("تم رفض طلب دفتر الشيكات",
-                    "تم رفض طلبك " + reference + ". السبب: " + reason);
+            return new Text("تم رفض طلب دفتر الشيكات", noReasonGiven
+                    ? "تم رفض طلبك " + reference + " من البنك."
+                    : "تم رفض طلبك " + reference + ". السبب: " + reason);
         }
-        return new Text("Cheque book request rejected",
-                "Your cheque book request " + reference + " was rejected. Reason: " + reason);
+        return new Text("Cheque book request rejected", noReasonGiven
+                ? "Your cheque book request " + reference + " was rejected by the bank."
+                : "Your cheque book request " + reference + " was rejected. Reason: " + reason);
     }
 
     public static Text ticketAnswered(String reference, String subject, String body, String language) {

@@ -22,6 +22,7 @@ import com.bankingsystem.customer.exception.RequestLimitReachedException;
 import com.bankingsystem.customer.exception.RequestNotFoundException;
 import com.bankingsystem.customer.exception.RequestStateException;
 import com.bankingsystem.customer.helper.CallerIdentity;
+import com.bankingsystem.customer.helper.DecisionReason;
 import com.bankingsystem.customer.helper.RequestLanguage;
 import com.bankingsystem.customer.helper.ServiceRequestNotifications;
 import com.bankingsystem.customer.repository.ChequeBookRequestRepository;
@@ -106,7 +107,7 @@ public class ChequeBookService {
         }
         request.setStatus(ChequeBookStatus.CANCELLED);
         request.setDecidedAt(Instant.now());
-        request.setDecisionReason("Cancelled by the customer");
+        request.setDecisionReason(DecisionReason.CANCELLED_BY_CUSTOMER);
         return toDto(chequeBookRequestRepository.save(request));
     }
 
@@ -147,7 +148,7 @@ public class ChequeBookService {
         }
         request.setStatus(ChequeBookStatus.REJECTED);
         request.setDecidedAt(Instant.now());
-        request.setDecisionReason(reason == null || reason.isBlank() ? "Rejected by the bank" : reason);
+        request.setDecisionReason(reason == null || reason.isBlank() ? DecisionReason.REJECTED_BY_BANK : reason);
         ChequeBookRequest saved = chequeBookRequestRepository.save(request);
         customerNotifier.notifyCustomer(saved.getCustomerId(), NOTIFICATION_TYPE,
                 ServiceRequestNotifications.chequeBookRejected(saved.getReference(), saved.getDecisionReason(),

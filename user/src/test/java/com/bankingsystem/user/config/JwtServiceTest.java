@@ -11,19 +11,27 @@ import com.bankingsystem.user.entity.User;
 class JwtServiceTest {
 
     @Test
-    void refusesStartupWithoutSecretOutsideDevMode() {
-        assertThrows(IllegalStateException.class, () -> new JwtService("", 900000L, false));
-        assertThrows(IllegalStateException.class, () -> new JwtService("short", 900000L, false));
+    void refusesToStartWithoutASecret() {
+        assertThrows(IllegalStateException.class, () -> new JwtService("", 900000L));
+        assertThrows(IllegalStateException.class, () -> new JwtService(null, 900000L));
     }
 
     @Test
-    void devModeAllowsMissingSecret() {
-        new JwtService("", 900000L, true);
+    void refusesASecretTooShortToSignWith() {
+        assertThrows(IllegalStateException.class, () -> new JwtService("short", 900000L));
+    }
+
+    @Test
+    void refusesTheSecretThisRepositoryPublishes() {
+        assertThrows(IllegalStateException.class,
+                () -> new JwtService("banking-dev-mode-insecure-secret-key-0123456789abcdef", 900000L));
+        assertThrows(IllegalStateException.class,
+                () -> new JwtService("change-me-to-a-long-random-secret", 900000L));
     }
 
     @Test
     void roundTripsClaims() {
-        JwtService jwt = new JwtService("test-secret-test-secret-test-secret-123456", 900000L, false);
+        JwtService jwt = new JwtService("test-secret-test-secret-test-secret-123456", 900000L);
         User user = User.builder().id(7L).username("mohammed").role(Role.CUSTOMER).customerId(42L).build();
         var claims = jwt.parse(jwt.generateAccessToken(user));
         assertEquals("mohammed", claims.getSubject());

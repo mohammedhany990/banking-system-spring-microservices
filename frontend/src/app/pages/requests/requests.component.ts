@@ -60,7 +60,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
           <td class="num">{{ r.submittedAt | localDate:'datetime' }}</td>
           <td>
             <button class="link" *ngIf="r.status === 'SUBMITTED' || r.status === 'APPROVED'" (click)="cancelChequeBook(r.id)">{{ 'common.cancel' | t }}</button>
-            <span class="small-text muted" *ngIf="r.decisionReason">{{ r.decisionReason }}</span>
+            <span class="small-text muted" *ngIf="r.decisionReason">{{ r.decisionReason | label:'requestReason' }}</span>
           </td>
         </tr>
       </tbody>
@@ -184,7 +184,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
           <td><span class="badge" [class.off]="change.status === 'REJECTED' || change.status === 'WITHDRAWN'">{{ change.status | label:'changeStatus' }}</span></td>
           <td>
             <button class="link" *ngIf="change.status === 'PENDING'" (click)="withdraw(change.id)">{{ 'requests.details.withdraw' | t }}</button>
-            <span class="small-text muted" *ngIf="change.decisionReason">{{ change.decisionReason }}</span>
+            <span class="small-text muted" *ngIf="change.decisionReason">{{ change.decisionReason | label:'requestReason' }}</span>
           </td>
         </tr>
       </tbody>
