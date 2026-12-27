@@ -54,6 +54,17 @@ expect "bill request keys are scoped to a customer" transaction "select count(*)
 expect "no bank-wide bill key constraint"           transaction "select count(*) from pg_constraint where conname = 'bill_payments_idempotency_key_key'" 0
 expect "seeded transactions carry no customer"      transaction "select count(*) from transactions where id between 900001 and 900006 and customer_id is null" 6
 
+echo "Checking the authenticator key that was stored in plaintext"
+for _ in $(seq 1 60); do
+    if [ "$(query userdb "select count(*) from users where username = 'legacytotp' and totp_secret like 'v1:%'")" = "1" ]; then
+        break
+    fi
+    sleep 2
+done
+expect "the seeded plaintext key was sealed on boot" userdb "select count(*) from users where username = 'legacytotp' and totp_secret like 'v1:%'" 1
+expect "no authenticator key is left in plaintext"   userdb "select count(*) from users where totp_secret is not null and totp_secret not like 'v1:%'" 0
+expect "the seeded account kept two-step sign-in on"  userdb "select count(*) from users where username = 'legacytotp' and totp_enabled" 1
+
 echo "Checking the transaction state rename"
 expect "seeded transactions survived"         transaction "select count(*) from transactions where id between 900001 and 900004" 4
 expect "a completed transaction is COMPLETED" transaction "select count(*) from transactions where id = 900001 and status = 'COMPLETED'" 1

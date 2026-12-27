@@ -1105,6 +1105,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 12. Two-factor setup with a real TOTP code
   await page.goto('/settings');
+  await page.getByLabel('Confirm with your password').fill(USER.password);
   await page.getByRole('button', { name: 'Set up 2FA' }).click();
   await expect(page.locator('img.qr')).toBeVisible();
   const secret = (await page.locator('.small-text').first().innerText()).trim();

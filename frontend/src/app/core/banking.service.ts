@@ -609,16 +609,16 @@ export class BankingService {
     return this.api.get<Page<AuditEvent>>('/user-service/api/v1/audit', { page, size });
   }
 
-  totpSetup(): Observable<TotpSetup> {
-    return this.api.post<TotpSetup>('/user-service/api/v1/auth/totp/setup', {});
+  totpSetup(password: string): Observable<TotpSetup> {
+    return this.api.post<TotpSetup>('/user-service/api/v1/auth/totp/setup', { password });
   }
 
-  totpEnable(code: string): Observable<void> {
-    return this.api.post<void>('/user-service/api/v1/auth/totp/enable', { code });
+  totpEnable(code: string, password: string): Observable<void> {
+    return this.api.post<void>('/user-service/api/v1/auth/totp/enable', { code, password });
   }
 
-  totpDisable(code: string): Observable<void> {
-    return this.api.post<void>('/user-service/api/v1/auth/totp/disable', { code });
+  totpDisable(code: string, password: string): Observable<void> {
+    return this.api.post<void>('/user-service/api/v1/auth/totp/disable', { code, password });
   }
 
 
