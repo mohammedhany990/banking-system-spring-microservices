@@ -11,6 +11,8 @@ import com.bankingsystem.account.dto.AccountDto;
 import com.bankingsystem.account.dto.CreateAccountRequest;
 import com.bankingsystem.account.dto.AmountRequest;
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.security.InternalCall;
+import com.bankingsystem.security.InternalCallToken;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +21,8 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/v1/accounts")
 @RequiredArgsConstructor
 public class AccountController {
+    private final InternalCallToken internalCallToken;
+
 
     private final AccountService bankAccountService;
 
@@ -167,6 +171,28 @@ public class AccountController {
             @PathVariable Long id,
             @Valid @RequestBody AmountRequest request) {
         AccountDto updatedAccount = bankAccountService.credit(id, request.getAmount());
+        return ResponseEntity.ok(ApiResponse.<AccountDto>builder()
+                .success(true)
+                .message("Amount credited successfully")
+                .data(updatedAccount)
+                .build());
+    }
+
+    /**
+     * The receiving side of a transfer. It is not open to a customer: the receiving account is
+     * someone else's by design, so the credential checked here is the bank's own, the same one
+     * every service uses for the work it does with no customer behind it.
+     */
+    @PostMapping("/{id}/internal-credit")
+    public ResponseEntity<ApiResponse<AccountDto>> internalCredit(
+            @PathVariable Long id,
+            @Valid @RequestBody AmountRequest request,
+            @RequestHeader(value = InternalCall.HEADER, required = false) String serviceToken) {
+        if (!internalCallToken.matches(serviceToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.<AccountDto>failed("FORBIDDEN", "Only the bank can credit this account"));
+        }
+        AccountDto updatedAccount = bankAccountService.creditAsBank(id, request.getAmount());
         return ResponseEntity.ok(ApiResponse.<AccountDto>builder()
                 .success(true)
                 .message("Amount credited successfully")

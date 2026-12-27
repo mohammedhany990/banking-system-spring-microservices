@@ -211,12 +211,31 @@ public class AccountService {
     public AccountDto credit(Long id, BigDecimal amount) {
         validateAmount(amount);
         Account account = findOrThrow(id);
+        // Adding money to an account is a decision about whose account it is. A customer may
+        // credit their own, and only their own.
+        CallerIdentity.requireOwnership(account.getCustomerId());
+        return applyCredit(account, amount);
+    }
+
+    /**
+     * The receiving side of a transfer. The customer's own authorisation happened in the service
+     * that moved the money, and the receiving account belongs to someone else by design, so this
+     * one is reachable only with the bank's own credential.
+     */
+    @Transactional
+    public AccountDto creditAsBank(Long id, BigDecimal amount) {
+        validateAmount(amount);
+        Account account = findOrThrow(id);
+        return applyCredit(account, amount);
+    }
+
+    private AccountDto applyCredit(Account account, BigDecimal amount) {
         requireOpenForMoney(account);
-        int updated = bankAccountRepository.credit(id, amount);
+        int updated = bankAccountRepository.credit(account.getId(), amount);
         if (updated == 0) {
-            throw whyMoneyCannotMove(findOrThrow(id));
+            throw whyMoneyCannotMove(findOrThrow(account.getId()));
         }
-        return bankAccountMapper.toDto(findOrThrow(id));
+        return bankAccountMapper.toDto(findOrThrow(account.getId()));
     }
 
     /**

@@ -327,6 +327,52 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('Transfer completed.')).toBeVisible();
   await shot(page, '06e-transfer-code');
 
+  // 5h. Crediting someone else's account is refused, and a transfer to them still works
+  {
+    const other = await request.newContext();
+    const stamp = Date.now().toString(36);
+    const reg = await other.post('/user-service/api/v1/auth/register', {
+      data: { fullName: 'Other Customer', username: `other${stamp}`, email: `other${stamp}@example.com`, password: 'Other!2345' }
+    });
+    expect(reg.ok()).toBeTruthy();
+    const otherCustomerId = (await reg.json()).data.customerId;
+    const login = await other.post('/user-service/api/v1/auth/login', {
+      data: { username: `other${stamp}`, password: 'Other!2345' }
+    });
+    const otherToken = (await login.json()).data.accessToken;
+    const created = await other.post(`/account-service/api/v1/accounts`, {
+      headers: { Authorization: `Bearer ${otherToken}` },
+      data: { customerId: otherCustomerId, accountType: 'SAVINGS', balance: 0, active: true }
+    });
+    expect(created.ok()).toBeTruthy();
+    const otherAccount = (await created.json()).data;
+
+    // this customer's own token must not be able to add money to that account
+    const token = await page.evaluate(() => localStorage.getItem('accessToken'));
+    const steal = await request.newContext();
+    const credit = await steal.post(`/account-service/api/v1/accounts/${otherAccount.id}/credit`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { amount: 1000 }
+    });
+    expect(credit.status()).toBe(403);
+    const bank = await steal.post(`/account-service/api/v1/accounts/${otherAccount.id}/internal-credit`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { amount: 1000 }
+    });
+    expect(bank.status()).toBe(403);
+
+    // and a normal transfer to that customer still goes through
+    await page.goto('/transfer');
+    await page.getByRole('button', { name: 'To an account number' }).click();
+    await page.getByLabel('Destination account number').fill(otherAccount.accountNumber);
+    await page.getByLabel('Amount').fill('30');
+    await page.getByLabel('Description').fill('To another customer');
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(page.getByText('Transfer completed.')).toBeVisible();
+    await steal.dispose();
+    await other.dispose();
+  }
+
   // 6. Cards: issue and freeze
   await page.goto('/cards');
   await page.getByRole('button', { name: 'Submit' }).click();

@@ -46,6 +46,7 @@ public class TransactionService {
     private final NotificationClient notificationClient;
     private final TransferLimitService transferLimitService;
     private final TransferConfirmationService transferConfirmationService;
+    private final com.bankingsystem.security.InternalCallToken internalCallToken;
 
     public TransactionResponse deposit(DepositRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
@@ -502,9 +503,15 @@ public class TransactionService {
         }
     }
 
+    /**
+     * Money is added to an account only with the bank's own credential: the account on the other
+     * side of a transfer belongs to someone else, and the authorisation for that happened here,
+     * against the caller's token, before this point.
+     */
     private AccountDto creditAccount(Long accountId, BigDecimal amount) {
         try {
-            ApiResponse<AccountDto> response = accountClient.credit(accountId, new AmountRequest(amount));
+            ApiResponse<AccountDto> response = accountClient.internalCredit(accountId, new AmountRequest(amount),
+                    internalCallToken.value());
             if (response == null || !response.isSuccess() || response.getData() == null) {
                 throw new IllegalStateException(
                         "The account service answered without the account " + accountId);

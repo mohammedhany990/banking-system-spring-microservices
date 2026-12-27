@@ -35,6 +35,11 @@ public class AccountClientFallback implements AccountClient {
     }
 
     @Override
+    public ApiResponse<AccountDto> internalCredit(Long id, AmountRequest request, String serviceToken) {
+        return unavailable();
+    }
+
+    @Override
     public ApiResponse<AccountDto> credit(Long id, AmountRequest request) {
         return unavailable();
     }
