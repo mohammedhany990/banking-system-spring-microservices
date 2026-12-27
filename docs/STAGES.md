@@ -1,0 +1,79 @@
+# Stages
+
+What is done, what is next, and the order. Each stage lands on its own branch and has to be
+green — build, frontend and the real-browser journey — before the next one starts.
+
+## Stage 1 — Foundations (done)
+
+- Account as one word everywhere: module, service id, Eureka name, compose service, gateway
+  route, entity, table. The schema moves by migration; the physical database keeps its name
+  because renaming a database is a data move on a machine we do not control.
+- Flyway baselines for every service, `ddl-auto: validate`, and a proof that runs against a
+  deliberately old seeded database on every build.
+- Account numbers and IBANs with a real check digit, backfilled for existing accounts.
+- Per-service JWT verification from the token, never from a header.
+- Refresh token rotation with reuse detection.
+- One error shape with a stable code the UI maps to a sentence in the reader's language.
+- Naming: repositories, DTOs, one user service, payment extras split into three.
+- Card numbers generated with a reserved industry identifier so the demo cannot mint a
+  number that looks like a real card.
+- Observability: metrics on every service, request rate, latency, error rate by code, pool
+  saturation, JVM basics, one access line per request carrying the trace id, Zipkin behind an
+  opt-in compose profile.
+
+## Stage 2 — Accounts and history (in progress)
+
+- Explicit transaction states: PENDING, COMPLETED, REJECTED, REVERSED, stored under those
+  names, with a reversible migration and a proof that no row is lost.
+- Per-account transactions filtered by period, type, amount range and a search word.
+- A statement for a chosen period that paginates itself, with a running balance, the account,
+  the IBAN and a page number on every page. The PDF comes from the browser's print engine,
+  because server-side PDF libraries do not shape Arabic.
+
+## Stage 3 — Transfers
+
+Own accounts, saved beneficiaries, external; editable daily and monthly limits; OTP
+confirmation; scheduled transfers that actually run; history with status.
+
+## Stage 4 — Cards
+
+Issue, freeze, unfreeze, cancel; limits and an international-use toggle; PIN change.
+
+## Stage 5 — Security
+
+Password change with a confirm field, 2FA toggle, open devices and sessions with revoke,
+sign-in history, security notifications on sensitive changes.
+
+## Stage 6 — Service requests
+
+Cheque book request, complaint or ticket with follow-up, personal details update.
+
+## Stage 7 — In-app notification inbox
+
+## Stage 8 — Dashboard
+
+Real totals, spending breakdown, upcoming payments.
+
+## Stage 9 — Admin
+
+A separate area with its own navigation, and a customer never sees the entry point. Hiding it
+is cosmetic; the server check is the real one, and both have to exist.
+
+- Review pending account-opening requests, approve or reject with a recorded reason.
+- Freeze, suspend and reactivate a customer account.
+- Review loan applications.
+- Search for a customer and open their file: accounts, cards, loans, recent activity.
+- The system-wide audit log, filterable.
+- Manage users and roles.
+- Summary figures: customers, pending requests, total balances.
+
+Rules that matter more than the screens:
+
+- Every admin endpoint checks the ADMIN role at the service, from the token. A test proves a
+  customer token gets 403 on each of them.
+- An admin acting on a customer's account writes an audit entry with who did it and why.
+- An admin cannot read credentials, full card numbers or PINs.
+
+Account opening is designed for this from Stage 2 onwards: an account can be created in a
+pending state so that Stage 9 has something real to approve rather than a queue bolted on
+afterwards.
