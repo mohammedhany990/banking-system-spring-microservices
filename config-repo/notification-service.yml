@@ -31,3 +31,4 @@ rabbitmq:
 
 notification:
   email-enabled: ${NOTIFICATION_EMAIL_ENABLED:false}
+  mail-from: ${MAIL_FROM:}
