@@ -1097,7 +1097,8 @@ test('complete banking journey', async ({ page }) => {
 
   // 15. Back as the user: the payout arrived, an installment can be repaid, and both move the balance
   await signOut(page);
-  await signIn(page, USER.email, USER.password, secret);
+  // The reviewed change moved this customer's sign-in address, and the address is the login now.
+  await signIn(page, reviewedEmail, USER.password, secret);
   const lifeApi = await apiAs(page);
   const myLoans = await (await lifeApi.get('/loan-service/api/v1/loans/customer/' + loanCustomer)).json();
   const loan = myLoans.find((l: { amount: number }) => Number(l.amount) === 5000);
