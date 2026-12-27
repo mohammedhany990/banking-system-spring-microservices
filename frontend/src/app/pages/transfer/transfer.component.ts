@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, Account, Beneficiary, TransferLimits, ScheduledTransfer, TransferRow } from '../../core/banking.service';
+import { BankingService, Account, Beneficiary, TransferLimits, ScheduledTransfer, TransferRow, TransferConfirmation } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe, LocalDatePipe } from '../../core/local-format.pipe';
@@ -53,6 +53,10 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
     <label *ngIf="sendLater && (mode === 'transfer' || mode === 'toAccount')">{{ 'scheduled.when' | t }}
       <input type="date" [(ngModel)]="laterDate">
     </label>
+    <label *ngIf="confirmation">{{ 'transfer.code' | t }}
+      <input inputmode="numeric" autocomplete="one-time-code" [(ngModel)]="transferCode">
+    </label>
+    <p class="muted" *ngIf="confirmation">{{ 'transfer.codeSent' | t }}</p>
     <button (click)="submit()" [disabled]="busy || !valid">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="doneMsg">{{ doneMsg | t }}</div>
     <div class="error" *ngIf="error">{{ error | t }}</div>
@@ -118,6 +122,8 @@ export class TransferComponent implements OnInit {
   mode: 'transfer' | 'deposit' | 'withdraw' | 'toAccount' = 'transfer';
   limits: TransferLimits | null = null;
   scheduled: ScheduledTransfer[] = [];
+  confirmation: TransferConfirmation | null = null;
+  transferCode = '';
   transfers: TransferRow[] = [];
   transfersError = '';
   sendLater = false;
@@ -160,6 +166,8 @@ export class TransferComponent implements OnInit {
     this.mode = m;
     this.doneMsg = '';
     this.error = '';
+    this.confirmation = null;
+    this.transferCode = '';
   }
 
   reload() {
@@ -197,11 +205,13 @@ export class TransferComponent implements OnInit {
       : this.mode === 'withdraw'
         ? this.banking.withdraw(this.fromAccountId!, amount, this.description, key)
         : this.mode === 'toAccount'
-          ? this.banking.transferToAccount(this.fromAccountId!, this.toAccountNumber.trim(), amount, this.description, key)
-          : this.banking.transfer(this.fromAccountId!, this.toAccountId!, amount, this.description, key);
+          ? this.banking.transferToAccount(this.fromAccountId!, this.toAccountNumber.trim(), amount, this.description, key, this.code())
+          : this.banking.transfer(this.fromAccountId!, this.toAccountId!, amount, this.description, key, this.code());
     op.subscribe({
       next: () => {
         this.busy = false;
+        this.confirmation = null;
+        this.transferCode = '';
         this.doneMsg = this.mode === 'transfer' || this.mode === 'toAccount' ? 'transfer.sent' : 'transfer.done';
         this.amount = null;
         this.description = '';
@@ -210,7 +220,29 @@ export class TransferComponent implements OnInit {
       error: e => {
         this.busy = false;
         this.error = errorKey(e);
+        if (this.error === 'error.transfer_confirmation_required' && !this.confirmation) {
+          this.requestCode();
+        }
       }
+    });
+  }
+
+  private code(): { id: number; code: string } | undefined {
+    return this.confirmation && this.transferCode.trim()
+      ? { id: this.confirmation.confirmationId, code: this.transferCode.trim() }
+      : undefined;
+  }
+
+  /** Asks for the code the server says this transfer needs, and says where it went. */
+  private requestCode() {
+    const toAccountNumber = this.destinationNumber();
+    if (!this.fromAccountId || !toAccountNumber || !this.amount) {
+      return;
+    }
+    this.banking.requestTransferConfirmation(this.fromAccountId, toAccountNumber, Number(this.amount),
+      this.description).subscribe({
+      next: confirmation => this.confirmation = confirmation,
+      error: e => this.error = errorKey(e)
     });
   }
 

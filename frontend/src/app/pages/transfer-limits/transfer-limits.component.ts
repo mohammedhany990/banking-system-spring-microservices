@@ -25,6 +25,9 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <label>{{ 'limits.monthly' | t }}<input type="number" min="0.01" step="0.01" [(ngModel)]="monthlyLimit"></label>
       <button class="inline-btn" (click)="save()" [disabled]="busy">{{ 'limits.save' | t }}</button>
     </div>
+    <label class="check-row">
+      <input type="checkbox" [(ngModel)]="confirmTransfers"> {{ 'limits.confirmTransfers' | t }}
+    </label>
     <div class="success" *ngIf="saved">{{ 'limits.saved' | t }}</div>
     <div class="error" *ngIf="error">{{ error | t }}</div>
     <app-problem-reference></app-problem-reference>
@@ -57,6 +60,7 @@ export class TransferLimitsComponent implements OnInit {
   limits: TransferLimits | null = null;
   dailyLimit: number | null = null;
   monthlyLimit: number | null = null;
+  confirmTransfers = false;
   busy = false;
   saved = false;
   error = '';
@@ -71,6 +75,7 @@ export class TransferLimitsComponent implements OnInit {
         this.limits = limits;
         this.dailyLimit = limits.dailyLimit;
         this.monthlyLimit = limits.monthlyLimit;
+        this.confirmTransfers = limits.confirmTransfers;
       },
       error: e => this.error = errorKey(e)
     });
@@ -80,11 +85,12 @@ export class TransferLimitsComponent implements OnInit {
     this.busy = true;
     this.saved = false;
     this.error = '';
-    this.banking.setTransferLimits(this.dailyLimit, this.monthlyLimit).subscribe({
+    this.banking.setTransferLimits(this.dailyLimit, this.monthlyLimit, this.confirmTransfers).subscribe({
       next: limits => {
         this.limits = limits;
         this.dailyLimit = limits.dailyLimit;
         this.monthlyLimit = limits.monthlyLimit;
+        this.confirmTransfers = limits.confirmTransfers;
         this.saved = true;
         this.busy = false;
       },

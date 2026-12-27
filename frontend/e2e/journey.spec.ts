@@ -85,6 +85,32 @@ async function expectNoHorizontalScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
+/**
+ * The code from the transfer confirmation email, read from Mailhog's own API: the test proves
+ * the path the customer's code really travels, not a shortcut around it.
+ */
+async function transferCodeFromMail(): Promise<string> {
+  const ctx = await request.newContext();
+  try {
+    for (let i = 0; i < 30; i++) {
+      const res = await ctx.get('http://localhost:8025/api/v2/messages?limit=30');
+      if (res.ok()) {
+        const body = await res.json();
+        for (const item of body.items ?? []) {
+          const subject = (item.Content?.Headers?.Subject ?? []).join(' ');
+          if (!/transfer confirmation code/i.test(subject)) { continue; }
+          const match = String(item.Content?.Body ?? '').match(/(\d{6})/);
+          if (match) { return match[1]; }
+        }
+      }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  } finally {
+    await ctx.dispose();
+  }
+  throw new Error('No transfer confirmation code arrived in the inbox');
+}
+
 async function signOut(page: Page) {
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
@@ -241,6 +267,29 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.tx-transfer').first()).toBeVisible();
   await expect(page.locator('.tx-transfer .badge', { hasText: 'Sent' }).first()).toBeVisible();
   await expect(page.locator('.tx-transfer .badge', { hasText: 'Received' }).first()).toBeVisible();
+
+  // 5g. With confirmation on, a transfer waits for the code that lands in the email
+  await page.goto('/transfer-limits');
+  await page.getByLabel('Daily limit').fill('5000');
+  await page.getByLabel('Monthly limit').fill('20000');
+  await page.getByLabel('Ask me for a code emailed to me before every transfer').check();
+  await page.getByRole('button', { name: 'Save limits' }).click();
+  await expect(page.getByText('Transfer limits saved.')).toBeVisible();
+  await page.goto('/transfer');
+  await page.getByLabel('To').selectOption({ label: `My current account · ${secondAcctNumber}` });
+  await page.getByLabel('Amount').fill('20');
+  await page.getByLabel('Description').fill('Confirmed transfer');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('We emailed you a code for this transfer. Type it here to send.')).toBeVisible();
+  const code = await transferCodeFromMail();
+  const wrongCode = code === '000000' ? '111111' : '000000';
+  await page.getByLabel('Code from the email').fill(wrongCode);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('That code is not correct.')).toBeVisible();
+  await page.getByLabel('Code from the email').fill(code);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer completed.')).toBeVisible();
+  await shot(page, '06e-transfer-code');
 
   // 6. Cards: issue and freeze
   await page.goto('/cards');

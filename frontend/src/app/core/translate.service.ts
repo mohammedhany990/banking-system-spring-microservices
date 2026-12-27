@@ -17,6 +17,7 @@ const EN: Record<string, string> = {
   'limits.notSet': 'No limit set',
   'limits.save': 'Save limits',
   'limits.saved': 'Transfer limits saved.',
+  'limits.confirmTransfers': 'Ask me for a code emailed to me before every transfer',
   'error.transfer_daily_limit_exceeded': 'That transfer is over your daily limit.',
   'error.transfer_monthly_limit_exceeded': 'That transfer is over your monthly limit.',
   // --- end Stage 3: transfer limits ---
@@ -38,6 +39,15 @@ const EN: Record<string, string> = {
   'direction.out': 'Sent',
   'direction.in': 'Received',
   // --- end Stage 3: transfer history ---
+  // --- Stage 3: transfer code (agent one) ---
+  'transfer.codeSent': 'We emailed you a code for this transfer. Type it here to send.',
+  'transfer.code': 'Code from the email',
+  'error.transfer_confirmation_required': 'This transfer needs the code we emailed you.',
+  'error.transfer_code_invalid': 'That code is not correct.',
+  'error.transfer_code_expired': 'That code has expired. Ask for a new one.',
+  'error.transfer_code_used': 'That code has already been used. Ask for a new one.',
+  'error.transfer_code_locked': 'Too many wrong codes. Ask for a new one.',
+  // --- end Stage 3: transfer code ---
   'nav.dashboard': 'Dashboard',
   'auth.login.heroTitle': 'Banking that feels effortless.',
   'auth.login.heroTagline': 'Accounts, transfers, cards and loans in one clean dashboard. A demo platform built on Spring microservices.',
@@ -382,6 +392,7 @@ const AR: Record<string, string> = {
   'limits.notSet': 'لا يوجد حد محدَّد',
   'limits.save': 'حفظ الحدود',
   'limits.saved': 'تم حفظ حدود التحويل.',
+  'limits.confirmTransfers': 'اطلب مني رمزاً يصِلني بالبريد قبل كل تحويل',
   'error.transfer_daily_limit_exceeded': 'هذا التحويل يتجاوز حدك اليومي.',
   'error.transfer_monthly_limit_exceeded': 'هذا التحويل يتجاوز حدك الشهري.',
   // --- end Stage 3: transfer limits ---
@@ -403,6 +414,15 @@ const AR: Record<string, string> = {
   'direction.out': 'مُرسل',
   'direction.in': 'مُستلم',
   // --- end Stage 3: transfer history ---
+  // --- Stage 3: transfer code (agent one) ---
+  'transfer.codeSent': 'أرسلنا إلى بريدك رمزاً لهذا التحويل. اكتبه هنا للإرسال.',
+  'transfer.code': 'الرمز من البريد',
+  'error.transfer_confirmation_required': 'هذا التحويل يحتاج الرمز الذي أرسلناه إلى بريدك.',
+  'error.transfer_code_invalid': 'هذا الرمز غير صحيح.',
+  'error.transfer_code_expired': 'انتهت صلاحية هذا الرمز. اطلب رمزاً جديداً.',
+  'error.transfer_code_used': 'هذا الرمز مستخدم من قبل. اطلب رمزاً جديداً.',
+  'error.transfer_code_locked': 'أخطأت في الرمز مرات كثيرة. اطلب رمزاً جديداً.',
+  // --- end Stage 3: transfer code ---
   'nav.dashboard': 'الرئيسية',
   'auth.login.heroTitle': 'معاملات مصرفية بلا تعقيد.',
   'auth.login.heroTagline': 'حسابات وتحويلات وبطاقات وقروض في لوحة واحدة. منصة تجريبية مبنية بخدمات Spring المصغّرة.',
