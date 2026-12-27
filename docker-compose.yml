@@ -227,6 +227,10 @@ services:
       DB_USERNAME: ${DB_USERNAME:-banking}
       DB_PASSWORD: ${DB_PASSWORD:-banking}
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      # The notification service verifies the caller's token for the inbox, so it needs the same
+      # signing secret as every other service.
+      JWT_SECRET: ${JWT_SECRET:-}
+      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-banking}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-banking}
