@@ -7,6 +7,7 @@ import { BankingService, Account } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-accounts',
@@ -27,7 +28,7 @@ import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
       <button class="inline-btn" (click)="create()" [disabled]="creating">{{ 'common.submit' | t }}</button>
     </div>
     <div class="success" *ngIf="created">{{ 'accounts.created' | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
   </div>
 
   <div class="panel" *ngFor="let a of accounts">
@@ -73,7 +74,7 @@ export class AccountsComponent implements OnInit {
     this.error = '';
     this.banking.createAccount(cid, this.newType).subscribe({
       next: () => { this.creating = false; this.created = true; this.load(); },
-      error: e => { this.creating = false; this.error = e?.error?.message || 'Error'; }
+      error: e => { this.creating = false; this.error = errorKey(e); }
     });
   }
 

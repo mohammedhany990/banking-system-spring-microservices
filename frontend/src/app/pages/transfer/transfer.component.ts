@@ -6,6 +6,7 @@ import { BankingService, Account, Beneficiary } from '../../core/banking.service
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-transfer',
@@ -39,7 +40,7 @@ import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
     <label>{{ 'common.description' | t }}<input [(ngModel)]="description"></label>
     <button (click)="submit()" [disabled]="busy || !valid">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="doneMsg">{{ doneMsg | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
   </div>
 
   <div class="panel">
@@ -50,7 +51,7 @@ import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
       <button class="inline-btn" (click)="addBeneficiary()" [disabled]="!benNickname || !benAccountNumber">{{ 'transfer.addBeneficiary' | t }}</button>
     </div>
     <div class="success" *ngIf="benSaved">{{ 'transfer.beneficiarySaved' | t }}</div>
-    <div class="error" *ngIf="benError">{{ benError }}</div>
+    <div class="error" *ngIf="benError">{{ benError | t }}</div>
     <div class="row-between" *ngFor="let b of beneficiaries">
       <span>{{ b.nickname }} <span class="muted">· {{ b.accountNumber }}</span></span>
       <button class="link" (click)="removeBeneficiary(b.id)">{{ 'common.delete' | t }}</button>
@@ -129,7 +130,7 @@ export class TransferComponent implements OnInit {
       },
       error: e => {
         this.busy = false;
-        this.error = e?.error?.message || 'Operation failed';
+        this.error = errorKey(e);
       }
     });
   }
@@ -144,7 +145,7 @@ export class TransferComponent implements OnInit {
         this.benAccountNumber = '';
         this.banking.listBeneficiaries().subscribe(b => this.beneficiaries = b);
       },
-      error: e => this.benError = e?.error?.message || 'Error'
+      error: e => this.benError = errorKey(e)
     });
   }
 

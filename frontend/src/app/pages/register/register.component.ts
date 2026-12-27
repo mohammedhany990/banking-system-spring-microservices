@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-register',
@@ -84,13 +85,13 @@ export class RegisterComponent {
       },
       error: err => {
         this.loading = false;
-        const message = err?.error?.message || '';
-        if (message === 'Username already exists') {
+        const code = err?.error?.code || '';
+        if (code === 'USERNAME_TAKEN') {
           this.errorKey = 'auth.register.usernameExists';
-        } else if (message === 'Email already exists') {
+        } else if (code === 'EMAIL_TAKEN') {
           this.errorKey = 'auth.register.emailExists';
         } else {
-          this.errorKey = 'auth.register.error';
+          this.errorKey = errorKey(err, 'auth.register.error');
         }
       }
     });

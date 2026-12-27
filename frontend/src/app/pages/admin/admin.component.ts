@@ -4,6 +4,7 @@ import { BankingService, Loan, Page, AuditEvent } from '../../core/banking.servi
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 import { LabelPipe } from '../../core/label.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-admin',
@@ -25,7 +26,7 @@ import { LabelPipe } from '../../core/label.pipe';
       </div>
     </div>
     <p class="muted" *ngIf="pendingLoans.length === 0">{{ 'admin.noPending' | t }}</p>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
   </div>
 
   <div class="panel">
@@ -67,7 +68,7 @@ export class AdminComponent implements OnInit {
   loadPending() {
     this.banking.adminGetLoansByStatus('PENDING').subscribe({
       next: l => this.pendingLoans = l,
-      error: e => this.error = e?.error?.message || 'Error'
+      error: e => this.error = errorKey(e)
     });
   }
 

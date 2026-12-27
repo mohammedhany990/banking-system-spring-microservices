@@ -8,6 +8,7 @@ import { TranslateService } from '../../core/translate.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LocalDatePipe } from '../../core/local-format.pipe';
 import { LabelPipe } from '../../core/label.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-settings',
@@ -34,7 +35,7 @@ import { LabelPipe } from '../../core/label.pipe';
     <label>{{ 'settings.newPassword' | t }}<input type="password" [(ngModel)]="newPassword"></label>
     <button (click)="changePassword()" [disabled]="!currentPassword || !newPassword">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="pwChanged">{{ 'settings.passwordChanged' | t }}</div>
-    <div class="error" *ngIf="pwError">{{ pwError }}</div>
+    <div class="error" *ngIf="pwError">{{ pwError | t }}</div>
   </div>
 
   <div class="panel">
@@ -57,7 +58,7 @@ import { LabelPipe } from '../../core/label.pipe';
       <button (click)="disableTotp()" [disabled]="totpCode.length !== 6">{{ 'settings.disable' | t }}</button>
     </div>
     <div class="success" *ngIf="totpMsg">{{ totpMsg | t }}</div>
-    <div class="error" *ngIf="totpError">{{ totpError }}</div>
+    <div class="error" *ngIf="totpError">{{ totpError | t }}</div>
   </div>
 
   <div class="panel">
@@ -110,7 +111,7 @@ export class SettingsComponent implements OnInit {
         this.currentPassword = '';
         this.newPassword = '';
       },
-      error: e => this.pwError = e?.error?.message || 'Error'
+      error: e => this.pwError = errorKey(e)
     });
   }
 
@@ -135,7 +136,7 @@ export class SettingsComponent implements OnInit {
         this.totpCode = '';
         this.refreshProfile();
       },
-      error: e => this.totpError = e?.error?.message || 'Invalid code'
+      error: e => this.totpError = errorKey(e)
     });
   }
 
@@ -148,7 +149,7 @@ export class SettingsComponent implements OnInit {
         this.totpCode = '';
         this.refreshProfile();
       },
-      error: e => this.totpError = e?.error?.message || 'Invalid code'
+      error: e => this.totpError = errorKey(e)
     });
   }
 }

@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-forgot-password',
@@ -104,9 +105,9 @@ export class ForgotPasswordComponent {
       },
       error: err => {
         this.loading = false;
-        this.errorKey = err?.error?.message === 'That code is invalid or expired. Request a new one.'
+        this.errorKey = (err?.error?.code || '') === 'PASSWORD_RESET_CODE_INVALID'
           ? 'auth.reset.invalidCode'
-          : 'auth.reset.updateError';
+          : errorKey(err, 'auth.reset.updateError');
       }
     });
   }

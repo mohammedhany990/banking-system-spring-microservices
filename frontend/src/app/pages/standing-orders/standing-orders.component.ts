@@ -6,6 +6,7 @@ import { BankingService, Account, StandingOrder } from '../../core/banking.servi
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-standing-orders',
@@ -41,7 +42,7 @@ import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
     <label>{{ 'common.description' | t }}<input [(ngModel)]="description"></label>
     <button (click)="create()" [disabled]="!valid">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="created">{{ 'so.created' | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
   </div>
 
   <div class="panel" *ngFor="let o of orders">
@@ -107,7 +108,7 @@ export class StandingOrdersComponent implements OnInit {
     this.banking.createStandingOrder(this.fromAccountId!, this.toAccountId!, Number(this.amount),
       this.description, this.frequency, this.firstDate).subscribe({
       next: () => { this.created = true; this.load(); },
-      error: e => this.error = e?.error?.message || 'Error'
+      error: e => this.error = errorKey(e)
     });
   }
 

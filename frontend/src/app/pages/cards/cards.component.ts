@@ -7,6 +7,7 @@ import { BankingService, Account, BankCard } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-cards',
@@ -40,7 +41,7 @@ import { LocalDatePipe } from '../../core/local-format.pipe';
       <button class="inline-btn" (click)="issue()" [disabled]="!newAccountId">{{ 'common.submit' | t }}</button>
     </div>
     <div class="success" *ngIf="issued">{{ 'cards.issued' | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
   </div>
 
   <div class="card-grid">
@@ -115,7 +116,7 @@ export class CardsComponent implements OnInit {
     this.issued = false;
     this.banking.createCard(this.newAccountId!, this.newNetwork, this.newType).subscribe({
       next: () => { this.issued = true; this.reload(); },
-      error: e => this.error = e?.error?.message || 'Error'
+      error: e => this.error = errorKey(e)
     });
   }
 

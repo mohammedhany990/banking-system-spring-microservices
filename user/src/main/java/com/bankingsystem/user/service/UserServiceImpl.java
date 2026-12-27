@@ -18,6 +18,8 @@ import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
+import com.bankingsystem.user.exception.EmailTakenException;
+import com.bankingsystem.user.exception.UsernameTakenException;
 import com.bankingsystem.user.exception.InvalidTotpCodeException;
 import com.bankingsystem.user.exception.TotpRequiredException;
 import com.bankingsystem.contract.ApiResponse;
@@ -31,7 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class UserServiceImpl implements UserService {
 
-    private final UserRepository userRepositorysitory;
+    private final UserRepository userRepository;
     private final JwtService jwtService;
     private final BCryptPasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
@@ -43,11 +45,11 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
-        if (userRepositorysitory.existsByUsername(request.getUsername())) {
-            throw new IllegalArgumentException("Username already exists");
+        if (userRepository.existsByUsername(request.getUsername())) {
+            throw new UsernameTakenException(request.getUsername());
         }
-        if (userRepositorysitory.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("Email already exists");
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new EmailTakenException(request.getEmail());
         }
 
         User user = User.builder()
@@ -58,7 +60,7 @@ public class UserServiceImpl implements UserService {
                 .role(Role.CUSTOMER)
                 .totpEnabled(false)
                 .build();
-        User savedUser = userRepositorysitory.saveAndFlush(user);
+        User savedUser = userRepository.saveAndFlush(user);
         auditService.record(savedUser, "REGISTER", "Account registered");
 
         String[] nameParts = request.getFullName().trim().split("\\s+", 2);
@@ -75,7 +77,7 @@ public class UserServiceImpl implements UserService {
                 throw new IllegalStateException("Customer service rejected the profile");
             }
             savedUser.setCustomerId(customerResponse.getData().getId());
-            savedUser = userRepositorysitory.save(savedUser);
+            savedUser = userRepository.save(savedUser);
         } catch (Exception e) {
             log.error("Customer profile provisioning failed for user {}", savedUser.getUsername(), e);
             throw new IllegalStateException("Could not create the customer profile. Please try again later.");
@@ -129,19 +131,19 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserResponse getProfile(User user) {
-        return toResponse(userRepositorysitory.findById(user.getId())
+        return toResponse(userRepository.findById(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("User not found")));
     }
 
     @Override
     @Transactional
     public TotpSetupResponse setupTotp(User user) {
-        User managed = userRepositorysitory.findById(user.getId())
+        User managed = userRepository.findById(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         String secret = totpService.generateSecret();
         managed.setTotpSecret(secret);
         managed.setTotpEnabled(false);
-        userRepositorysitory.save(managed);
+        userRepository.save(managed);
         return TotpSetupResponse.builder()
                 .secret(secret)
                 .otpAuthUrl(totpService.buildOtpAuthUrl("BankingSystem", managed.getUsername(), secret))
@@ -151,7 +153,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void enableTotp(User user, String code) {
-        User managed = userRepositorysitory.findById(user.getId())
+        User managed = userRepository.findById(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (managed.getTotpSecret() == null) {
             throw new IllegalArgumentException("Set up the authenticator first");
@@ -160,14 +162,14 @@ public class UserServiceImpl implements UserService {
             throw new IllegalArgumentException("Invalid authenticator code");
         }
         managed.setTotpEnabled(true);
-        userRepositorysitory.save(managed);
+        userRepository.save(managed);
         auditService.record(managed, "TOTP_ENABLED", "Two-factor authentication enabled");
     }
 
     @Override
     @Transactional
     public void disableTotp(User user, String code) {
-        User managed = userRepositorysitory.findById(user.getId())
+        User managed = userRepository.findById(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (!managed.isTotpEnabled()) {
             return;
@@ -177,20 +179,20 @@ public class UserServiceImpl implements UserService {
         }
         managed.setTotpEnabled(false);
         managed.setTotpSecret(null);
-        userRepositorysitory.save(managed);
+        userRepository.save(managed);
         auditService.record(managed, "TOTP_DISABLED", "Two-factor authentication disabled");
     }
 
     @Override
     @Transactional
     public void changePassword(User user, ChangePasswordRequest request) {
-        User managed = userRepositorysitory.findById(user.getId())
+        User managed = userRepository.findById(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (!passwordEncoder.matches(request.getCurrentPassword(), managed.getPassword())) {
             throw new IllegalArgumentException("Current password is incorrect");
         }
         managed.setPassword(passwordEncoder.encode(request.getNewPassword()));
-        userRepositorysitory.save(managed);
+        userRepository.save(managed);
         refreshTokenService.revokeAll(managed);
         auditService.record(managed, "PASSWORD_CHANGED", "Password changed, all sessions revoked");
     }

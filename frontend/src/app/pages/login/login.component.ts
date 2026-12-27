@@ -74,7 +74,7 @@ export class LoginComponent {
       error: err => {
         this.loading = false;
         // The API answers with a stable code; the message is an English fallback for logs.
-        const code = err?.error?.code || err?.error?.message || '';
+        const code = err?.error?.code || '';
         if (code === 'TOTP_REQUIRED') {
           this.needsTotp = true;
           this.errorKey = '';

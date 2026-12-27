@@ -7,6 +7,7 @@ import { BankingService, Account } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { AccountNumberPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-statements',
@@ -26,7 +27,7 @@ import { AccountNumberPipe } from '../../core/local-format.pipe';
       <button class="inline-btn" (click)="download()" [disabled]="!accountId">{{ 'statements.downloadCsv' | t }}</button>
     </div>
     <p class="muted">{{ 'accountDetail.history' | t }}: <a *ngIf="accountId" [routerLink]="['/accounts', accountId]">{{ 'accountDetail.statement' | t }} →</a></p>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
   </div>`
 })
 export class StatementsComponent implements OnInit {
@@ -61,7 +62,7 @@ export class StatementsComponent implements OnInit {
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: e => this.error = e?.error?.message || 'Error'
+      error: e => this.error = errorKey(e)
     });
   }
 }

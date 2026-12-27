@@ -6,6 +6,7 @@ import { BankingService, Account, Biller, BillPayment } from '../../core/banking
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-bills',
@@ -33,7 +34,7 @@ import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
     </div>
     <button (click)="pay()" [disabled]="busy || !valid">{{ 'bills.pay' | t }}</button>
     <div class="success" *ngIf="paid">{{ 'bills.paid' | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
   </div>
 
   <h2>{{ 'bills.history' | t }}</h2>
@@ -104,7 +105,7 @@ export class BillsComponent implements OnInit {
         },
         error: e => {
           this.busy = false;
-          this.error = e?.error?.message || 'Payment failed';
+          this.error = errorKey(e);
         }
       });
   }

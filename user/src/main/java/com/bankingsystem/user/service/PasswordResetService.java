@@ -47,7 +47,7 @@ public class PasswordResetService {
                     + "redis.call('DEL', KEYS[1], KEYS[2], KEYS[3]); return 1 "
                     + "end return 0");
 
-    private final UserRepository userRepositorysitory;
+    private final UserRepository userRepository;
     private final StringRedisTemplate redisTemplate;
     private final BCryptPasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
@@ -56,13 +56,13 @@ public class PasswordResetService {
     private final SecureRandom random = new SecureRandom();
 
     public PasswordResetService(
-            UserRepository userRepositorysitory,
+            UserRepository userRepository,
             StringRedisTemplate redisTemplate,
             BCryptPasswordEncoder passwordEncoder,
             RefreshTokenService refreshTokenService,
             AuditService auditService,
             @Value("${jwt.secret:}") String jwtSecret) {
-        this.userRepositorysitory = userRepositorysitory;
+        this.userRepository = userRepository;
         this.redisTemplate = redisTemplate;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
@@ -72,7 +72,7 @@ public class PasswordResetService {
 
     @Transactional
     public Optional<PasswordResetEmailPayload> createResetCodeForEmail(String email) {
-        User user = userRepositorysitory.findByEmailIgnoreCaseForUpdate(email.trim()).orElse(null);
+        User user = userRepository.findByEmailIgnoreCaseForUpdate(email.trim()).orElse(null);
         if (user == null) {
             return Optional.empty();
         }
@@ -104,7 +104,7 @@ public class PasswordResetService {
 
     @Transactional
     public void resetPassword(String email, String code, String newPassword) {
-        User user = userRepositorysitory.findByEmailIgnoreCaseForUpdate(email.trim()).orElse(null);
+        User user = userRepository.findByEmailIgnoreCaseForUpdate(email.trim()).orElse(null);
         if (user == null) {
             throw new PasswordResetCodeException();
         }
@@ -118,7 +118,7 @@ public class PasswordResetService {
         }
 
         user.setPassword(passwordEncoder.encode(newPassword));
-        userRepositorysitory.save(user);
+        userRepository.save(user);
         refreshTokenService.revokeAll(user);
         auditService.record(user, "PASSWORD_RESET", "Password reset; refresh sessions revoked");
     }

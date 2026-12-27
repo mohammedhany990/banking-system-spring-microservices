@@ -6,6 +6,7 @@ import { BankingService, Account, Loan, LoanQuote, RepaymentScheduleEntry } from
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-loans',
@@ -43,7 +44,7 @@ import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
     </div>
     <button (click)="apply()" [disabled]="!applyValid">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="applied">{{ 'loans.applied' | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
   </div>
 
   <div class="panel" *ngFor="let l of loans">
@@ -122,7 +123,7 @@ export class LoansComponent implements OnInit {
     this.banking.applyLoan(cid, this.applyAccountId!, Number(this.applyAmount), Number(this.applyTerm), Number(this.applyRate))
       .subscribe({
         next: () => { this.applied = true; this.load(cid); },
-        error: e => this.error = e?.error?.message || 'Error'
+        error: e => this.error = errorKey(e)
       });
   }
 
