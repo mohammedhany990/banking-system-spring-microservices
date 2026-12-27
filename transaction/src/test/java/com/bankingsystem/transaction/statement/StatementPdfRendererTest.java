@@ -43,6 +43,7 @@ class StatementPdfRendererTest {
         assertThat(text).contains("Hany Bank", "Account statement", "Mohammed Hany", "****4417");
         assertThat(text).contains("Opening balance", "Closing balance", "12,500.00", "9,320.50");
         assertThat(text).contains("TXN-4F2A9C1B8E0D", "15,679.50", "-15,679.50", "+12,500.00");
+        assertThat(text).contains("Salary for December", "Transfer to savings", "Signed amount (+/-)");
         assertThat(text).contains("Page 1 of 1");
         assertThat(Files.size(file)).isGreaterThan(1_000L);
     }
@@ -60,6 +61,7 @@ class StatementPdfRendererTest {
         String text = textOf(pdf);
         assertThat(text).contains("بنك هاني", "كشف حساب", "محمد هاني");
         assertThat(text).contains("رصيد بداية الفترة", "رصيد نهاية الفترة", "المرجع", "الحالة");
+        assertThat(text).contains("راتب ديسمبر", "تحويل إلى حساب التوفير", "بالإشارة");
         assertThat(text).contains("12,500.00", "9,320.50", "TXN-4F2A9C1B8E0D");
         assertThat(text).contains("صفحة 1 من 1");
 
@@ -77,7 +79,7 @@ class StatementPdfRendererTest {
             BigDecimal amount = new BigDecimal("25.00");
             balance = balance.add(amount);
             rows.add(line(LocalDateTime.of(2026, 12, 1, 8, 0).plusHours(i), "TXN-" + String.format("%012d", i),
-                    "DEPOSIT", "COMPLETED", "IN", amount.toPlainString(), amount.toPlainString(),
+                    "DEPOSIT", "COMPLETED", "IN", "Salary", amount.toPlainString(), amount.toPlainString(),
                     balance.toPlainString()));
         }
         StatementPdfData data = new StatementPdfData("Mohammed Hany", "****4417",
@@ -98,26 +100,28 @@ class StatementPdfRendererTest {
     }
 
     private static StatementPdfData sample(StatementLanguage language) {
-        List<StatementLine> rows = List.of(
+        boolean arabic = language == StatementLanguage.AR;
+        String name = arabic ? "محمد هاني" : "Mohammed Hany";
+        List<StatementLine> described = List.of(
                 line(LocalDateTime.of(2026, 12, 3, 9, 15), "TXN-4F2A9C1B8E0D", "DEPOSIT", "COMPLETED", "IN",
-                        "12500.00", "12500.00", "25000.00"),
+                        arabic ? "راتب ديسمبر" : "Salary for December", "12500.00", "12500.00", "25000.00"),
                 line(LocalDateTime.of(2026, 12, 11, 14, 42), "TXN-9B7C3D5E1A20", "TRANSFER", "COMPLETED", "OUT",
-                        "15679.50", "-15679.50", "9320.50"));
-        String name = language == StatementLanguage.AR ? "محمد هاني" : "Mohammed Hany";
+                        arabic ? "تحويل إلى حساب التوفير" : "Transfer to savings", "15679.50", "-15679.50", "9320.50"));
         return new StatementPdfData(name, "****4417",
                 LocalDateTime.of(2026, 12, 1, 0, 0), LocalDateTime.of(2026, 12, 28, 23, 59, 59),
-                new BigDecimal("12500.00"), new BigDecimal("9320.50"), rows.size(), rows,
+                new BigDecimal("12500.00"), new BigDecimal("9320.50"), described.size(), described,
                 LocalDateTime.of(2026, 12, 28, 1, 20), language);
     }
 
     private static StatementLine line(LocalDateTime date, String reference, String type, String status,
-            String direction, String amount, String signedAmount, String balance) {
+            String direction, String description, String amount, String signedAmount, String balance) {
         return StatementLine.builder()
                 .date(date)
                 .reference(reference)
                 .type(type)
                 .status(status)
                 .direction(direction)
+                .description(description)
                 .amount(new BigDecimal(amount))
                 .signedAmount(new BigDecimal(signedAmount))
                 .balance(new BigDecimal(balance))
@@ -128,7 +132,8 @@ class StatementPdfRendererTest {
         try (PDDocument document = Loader.loadPDF(pdf)) {
             PDFTextStripper stripper = new PDFTextStripper();
             stripper.setSortByPosition(true);
-            return Normalizer.normalize(stripper.getText(document), Normalizer.Form.NFKC);
+            String text = Normalizer.normalize(stripper.getText(document), Normalizer.Form.NFKC);
+            return text.replaceAll("[\\t ]+", " ");
         }
     }
 

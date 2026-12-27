@@ -40,7 +40,7 @@ public final class StatementPdfRenderer {
     private static final float MARGIN = 36f;
     private static final float HEADER_ROOM = 112f;
     private static final float FOOTER_ROOM = 62f;
-    private static final float[] COLUMNS = {64f, 44f, 58f, 52f, 80f, 62f, 74f, 85f};
+    private static final float[] COLUMNS = {54f, 50f, 74f, 48f, 78f, 64f, 84f, 70f};
     private static final float[] SUMMARY_COLUMNS = {0.40f, 1.57f, 0.70f, 1.33f};
 
     private static final Color INK = new Color(30, 33, 58);
@@ -161,7 +161,7 @@ public final class StatementPdfRenderer {
             table.addCell(cell(datePhrase(line), false, shaded));
             table.addCell(cell(typeface.phrase(labels.direction(line.getDirection()), 7.5f,
                     "IN".equals(line.getDirection()) ? INCOMING : OUTGOING), false, shaded));
-            table.addCell(cell(typeface.phrase(labels.type(line.getType()), 7.5f, INK), false, shaded));
+            table.addCell(cell(typePhrase(line), false, shaded));
             table.addCell(cell(typeface.phrase(labels.status(line.getStatus()), 7.5f, INK), false, shaded));
             table.addCell(cell(typeface.phrase(nullToEmpty(line.getReference()), 7f, MUTED), false, shaded));
             table.addCell(cell(typeface.phrase(money(line.getAmount()), 7.5f, INK), true, shaded));
@@ -228,6 +228,24 @@ public final class StatementPdfRenderer {
 
     private int alignment(boolean numeric) {
         return numeric || language.isArabic() ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT;
+    }
+
+    /**
+     * The type, and under it what the row was for. A statement that only says "Transfer" cannot
+     * answer what the money left for, which is the question a customer opens a statement with.
+     */
+    private Phrase typePhrase(StatementLine line) {
+        Phrase phrase = typeface.phrase(labels.type(line.getType()), 7.5f, INK);
+        String description = nullToEmpty(line.getDescription()).trim();
+        if (!description.isEmpty()) {
+            phrase.add(Chunk.NEWLINE);
+            phrase.add(typeface.phrase(shorten(description, 56), 6.8f, MUTED));
+        }
+        return phrase;
+    }
+
+    private static String shorten(String value, int limit) {
+        return value.length() <= limit ? value : value.substring(0, limit - 1) + "…";
     }
 
     private Phrase datePhrase(StatementLine line) {
