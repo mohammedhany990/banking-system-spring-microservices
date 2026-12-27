@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -26,6 +25,7 @@ import com.bankingsystem.transaction.dto.TransferToAccountRequest;
 import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.dto.WithdrawRequest;
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.contract.PageResponse;
 import com.bankingsystem.transaction.service.TransactionService;
 
 import jakarta.validation.Valid;
@@ -83,7 +83,7 @@ public class TransactionController {
     }
 
     @GetMapping("/account/{accountId}")
-    public ResponseEntity<ApiResponse<Page<TransactionResponse>>> getAccountHistory(
+    public ResponseEntity<ApiResponse<PageResponse<TransactionResponse>>> getAccountHistory(
             @PathVariable Long accountId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
@@ -93,7 +93,7 @@ public class TransactionController {
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.<Page<TransactionResponse>>builder()
+        return ResponseEntity.ok(ApiResponse.<PageResponse<TransactionResponse>>builder()
                 .success(true)
                 .message("Transactions fetched successfully")
                 .data(transactionService.searchAccountHistory(

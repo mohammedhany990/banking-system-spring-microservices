@@ -12,6 +12,7 @@ import com.bankingsystem.transaction.exception.InsufficientBalanceException;
 import com.bankingsystem.transaction.exception.InvalidTransactionException;
 import com.bankingsystem.transaction.exception.TransferException;
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.contract.PageResponse;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.TransactionRepository;
 import feign.FeignException;
@@ -272,7 +273,7 @@ public class TransactionService {
         log.info("Bill debit of {} on account {} new balance {}", amount, accountId, updated.getBalance());
     }
 
-    public Page<TransactionResponse> getAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
+    public PageResponse<TransactionResponse> getAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
             int page, int size) {
         return searchAccountHistory(accountId, from, to, null, null, null, null, page, size);
     }
@@ -281,16 +282,18 @@ public class TransactionService {
      * The account's transactions, narrowed by what the person asked for: a period, a type, an
      * amount range, or a word that appears in the description or the reference.
      */
-    public Page<TransactionResponse> searchAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
+    public PageResponse<TransactionResponse> searchAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
             TransactionType type, BigDecimal minAmount, BigDecimal maxAmount, String search,
             int page, int size) {
         AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         PageRequest pageable = PageRequest.of(page, Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.DESC, "transactionDate"));
-        Page<Transaction> transactions = transactionRepository.findAll(
-                matching(accountId, from, to, type, minAmount, maxAmount, search), pageable);
-        return transactions.map(t -> buildResponse(t, null, account.getAccountNumber(), null, null));
+        Page<TransactionResponse> found = transactionRepository.findAll(
+                matching(accountId, from, to, type, minAmount, maxAmount, search), pageable)
+                .map(t -> buildResponse(t, null, account.getAccountNumber(), null, null));
+        return new PageResponse<>(found.getContent(), found.getNumber(), found.getSize(),
+                found.getTotalElements(), found.getTotalPages());
     }
 
     /**
