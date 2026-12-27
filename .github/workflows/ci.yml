@@ -166,4 +166,4 @@ jobs:
         run: |
           docker compose logs --tail=250
           echo "--- card, account and customer services, errors only ---"
-          docker compose logs --tail=2000 card account customer | grep -iE "error|exception|caused by" | tail -60 || true
+          docker compose logs --tail=2000 card account customer user loan admin notification | grep -iE "error|exception|caused by" | tail -80 || true
