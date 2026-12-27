@@ -1,5 +1,10 @@
 package com.bankingsystem.user.service;
 
+import java.time.Duration;
+
+import feign.FeignException;
+import feign.RetryableException;
+
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -28,6 +33,7 @@ import com.bankingsystem.security.CallerContext;
 import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
+import com.bankingsystem.user.exception.CustomerProfileUnavailableException;
 import com.bankingsystem.user.exception.BankWorkRequiredException;
 import com.bankingsystem.user.exception.TotpCodeReusedException;
 import com.bankingsystem.user.exception.CurrentPasswordIncorrectException;
@@ -46,6 +52,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @Slf4j
 public class UserService {
+
+    /** How many times a call that never reached the customer service is tried. */
+    private static final int PROFILE_ATTEMPTS = 3;
+
+    /** How long to wait between those attempts. */
+    private static final Duration PROFILE_BACKOFF = Duration.ofMillis(300);
 
     private final UserRepository userRepository;
     private final JwtService jwtService;
@@ -88,7 +100,7 @@ public class UserService {
                 .build();
 
         try {
-            ApiResponse<CustomerDto> customerResponse = customerClient.createCustomer(customerRequest);
+            ApiResponse<CustomerDto> customerResponse = createCustomerProfile(customerRequest);
             if (customerResponse == null || !customerResponse.isSuccess() || customerResponse.getData() == null) {
                 throw new IllegalStateException("Customer service rejected the profile");
             }
@@ -96,10 +108,39 @@ public class UserService {
             savedUser = userRepository.save(savedUser);
         } catch (Exception e) {
             log.error("Customer profile provisioning failed for user {}", savedUser.getUsername(), e);
-            throw new IllegalStateException("Could not create the customer profile. Please try again later.");
+            throw new CustomerProfileUnavailableException();
         }
 
         return toResponse(savedUser);
+    }
+
+    /**
+     * Asks the customer service for the profile a new account needs.
+     *
+     * A service that has just started has not registered with the load balancer yet, and the call
+     * is then refused before it leaves this service. That refusal is retried briefly, because a
+     * person registering in that first minute should not be told to try again for a reason that
+     * fixes itself. Only a refusal that never reached the customer service is retried: a request
+     * that did arrive is never sent twice, so a retry cannot create a second profile.
+     */
+    private ApiResponse<CustomerDto> createCustomerProfile(CustomerDto customerRequest) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return customerClient.createCustomer(customerRequest);
+            } catch (FeignException.ServiceUnavailable | RetryableException notRegisteredYet) {
+                if (attempt >= PROFILE_ATTEMPTS) {
+                    throw notRegisteredYet;
+                }
+                log.warn("Customer service is not reachable yet (attempt {} of {}); trying again",
+                        attempt, PROFILE_ATTEMPTS);
+                try {
+                    Thread.sleep(PROFILE_BACKOFF.toMillis());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw notRegisteredYet;
+                }
+            }
+        }
     }
 
     public LoginResponse login(LoginRequest request, ClientDevice device) {
