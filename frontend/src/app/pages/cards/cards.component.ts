@@ -8,11 +8,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-cards',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'cards.title' | t }}</h1>
 
@@ -42,6 +43,7 @@ import { errorKey } from '../../core/api-error';
     </div>
     <div class="success" *ngIf="issued">{{ 'cards.issued' | t }}</div>
     <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <div class="card-grid">

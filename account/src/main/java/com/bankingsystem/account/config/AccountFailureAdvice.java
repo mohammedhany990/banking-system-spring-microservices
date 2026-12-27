@@ -13,6 +13,9 @@ import com.bankingsystem.contract.ApiFailure;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.contract.FieldFailure;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -23,10 +26,15 @@ import lombok.extern.slf4j.Slf4j;
  */
 @RestControllerAdvice
 @Slf4j
+@RequiredArgsConstructor
 public class AccountFailureAdvice {
+
+    private final MeterRegistry meters;
+
 
     @ExceptionHandler(ApiFailure.class)
     public ResponseEntity<ApiResponse<Void>> onApiFailure(ApiFailure failure) {
+        meters.counter("bank.api.failures", "code", failure.getCode()).increment();
         return ResponseEntity.status(failure.getStatus())
                 .body(ApiResponse.failed(failure.getCode(), failure.getMessage()));
     }

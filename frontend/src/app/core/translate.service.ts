@@ -298,6 +298,7 @@ const EN: Record<string, string> = {
   'error.invalid_token': 'Your session has expired. Sign in again.',
   'error.validation_failed': 'Check the highlighted fields.',
   'error.generic': 'Something went wrong. Try again.',
+  'error.reference': 'Reference',
 };
 
 const AR: Record<string, string> = {
@@ -595,6 +596,7 @@ const AR: Record<string, string> = {
   'error.invalid_token': 'انتهت جلستك. سجّل الدخول مرة أخرى.',
   'error.validation_failed': 'راجع الحقول المعلّمة.',
   'error.generic': 'حدث خطأ. حاول مرة أخرى.',
+  'error.reference': 'المرجع',
 };
 
 @Injectable({ providedIn: 'root' })

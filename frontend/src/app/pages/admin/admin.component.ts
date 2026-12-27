@@ -5,11 +5,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [CommonModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
+  imports: [CommonModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'admin.title' | t }}</h1>
 
@@ -27,6 +28,7 @@ import { errorKey } from '../../core/api-error';
     </div>
     <p class="muted" *ngIf="pendingLoans.length === 0">{{ 'admin.noPending' | t }}</p>
     <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <div class="panel">

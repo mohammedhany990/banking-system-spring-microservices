@@ -59,6 +59,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     private static final List<String> OPEN_PATTERNS = List.of(
             "/**/actuator/health",
             "/**/actuator/info",
+            "/**/actuator/prometheus",
             "/**/v3/api-docs/**",
             "/**/swagger-ui/**");
 

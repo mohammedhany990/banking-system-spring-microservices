@@ -6,11 +6,12 @@ import { AuthService } from '../../core/auth.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
 import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, ProblemReferenceComponent],
   template: `
   <div class="auth-page">
     <div class="auth-showcase">
@@ -53,6 +54,7 @@ import { errorKey } from '../../core/api-error';
             </label>
           </ng-container>
           <div class="error" *ngIf="errorKey">{{ errorKey | t }}</div>
+    <app-problem-reference></app-problem-reference>
           <button type="submit" [disabled]="loading">{{ loading ? (requested ? ('auth.reset.updating' | t) : ('auth.reset.sending' | t)) : (requested ? ('auth.reset.submit' | t) : ('auth.reset.requestCode' | t)) }}</button>
         </form>
         <p class="muted center" *ngIf="requested && !completed"><button type="button" class="link-button" (click)="requestCode()" [disabled]="loading">{{ 'auth.reset.resend' | t }}</button></p>

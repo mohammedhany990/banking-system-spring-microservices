@@ -7,11 +7,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-transfer',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'transfer.title' | t }}</h1>
 
@@ -41,6 +42,7 @@ import { errorKey } from '../../core/api-error';
     <button (click)="submit()" [disabled]="busy || !valid">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="doneMsg">{{ doneMsg | t }}</div>
     <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <div class="panel">
@@ -52,6 +54,7 @@ import { errorKey } from '../../core/api-error';
     </div>
     <div class="success" *ngIf="benSaved">{{ 'transfer.beneficiarySaved' | t }}</div>
     <div class="error" *ngIf="benError">{{ benError | t }}</div>
+    <app-problem-reference></app-problem-reference>
     <div class="row-between" *ngFor="let b of beneficiaries">
       <span>{{ b.nickname }} <span class="muted">· {{ b.accountNumber }}</span></span>
       <button class="link" (click)="removeBeneficiary(b.id)">{{ 'common.delete' | t }}</button>

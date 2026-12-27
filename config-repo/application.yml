@@ -24,4 +24,26 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    enable:
+      # Dropped as noise for this project: logback writes counters nobody reads, there are no
+      # HTTP sessions to count because every call carries a token, class loading numbers never
+      # move after startup, and file descriptor counts belong to the host rather than a service.
+      logback.events: false
+      tomcat.sessions: false
+      jvm.classes: false
+      process.files: false
+  tracing:
+    sampling:
+      probability: 1.0
+
+logging:
+  pattern:
+    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "

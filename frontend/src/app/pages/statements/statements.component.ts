@@ -8,11 +8,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { AccountNumberPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-statements',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, AccountNumberPipe],
+  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, AccountNumberPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'statements.title' | t }}</h1>
   <div class="panel">
@@ -28,6 +29,7 @@ import { errorKey } from '../../core/api-error';
     </div>
     <p class="muted">{{ 'accountDetail.history' | t }}: <a *ngIf="accountId" [routerLink]="['/accounts', accountId]">{{ 'accountDetail.statement' | t }} →</a></p>
     <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>`
 })
 export class StatementsComponent implements OnInit {

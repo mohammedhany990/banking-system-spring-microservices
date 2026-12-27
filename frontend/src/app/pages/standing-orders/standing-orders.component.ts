@@ -7,11 +7,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-standing-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'so.title' | t }}</h1>
 
@@ -43,6 +44,7 @@ import { errorKey } from '../../core/api-error';
     <button (click)="create()" [disabled]="!valid">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="created">{{ 'so.created' | t }}</div>
     <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <div class="panel" *ngFor="let o of orders">

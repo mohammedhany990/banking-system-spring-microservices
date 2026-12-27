@@ -9,11 +9,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { LocalDatePipe } from '../../core/local-format.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LocalDatePipe, LabelPipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LocalDatePipe, LabelPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'settings.title' | t }}</h1>
 
@@ -36,6 +37,7 @@ import { errorKey } from '../../core/api-error';
     <button (click)="changePassword()" [disabled]="!currentPassword || !newPassword">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="pwChanged">{{ 'settings.passwordChanged' | t }}</div>
     <div class="error" *ngIf="pwError">{{ pwError | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <div class="panel">
@@ -59,6 +61,7 @@ import { errorKey } from '../../core/api-error';
     </div>
     <div class="success" *ngIf="totpMsg">{{ totpMsg | t }}</div>
     <div class="error" *ngIf="totpError">{{ totpError | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <div class="panel">
