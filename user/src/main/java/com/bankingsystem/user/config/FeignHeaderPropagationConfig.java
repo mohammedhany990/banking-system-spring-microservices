@@ -31,7 +31,12 @@ public class FeignHeaderPropagationConfig {
     private final String internalToken;
 
     public FeignHeaderPropagationConfig(@Value("${banking.internal-token:${INTERNAL_SERVICE_TOKEN:}}") String internalToken) {
-        this.internalToken = internalToken == null ? "" : internalToken;
+        if (internalToken == null || internalToken.isBlank()) {
+            throw new IllegalStateException("INTERNAL_SERVICE_TOKEN is not set. Registration and sign-in call the "
+                    + "customer service as the bank itself, so this service will not start without it. Set it in "
+                    + "the environment, or in .env for docker compose.");
+        }
+        this.internalToken = internalToken;
     }
 
     @Bean
@@ -46,9 +51,7 @@ public class FeignHeaderPropagationConfig {
                     }
                 }
             }
-            if (!internalToken.isBlank()) {
-                template.header(INTERNAL_CALL_HEADER, internalToken);
-            }
+            template.header(INTERNAL_CALL_HEADER, internalToken);
         };
     }
 }

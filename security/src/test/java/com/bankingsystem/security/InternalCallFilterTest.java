@@ -2,6 +2,7 @@ package com.bankingsystem.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -40,7 +41,7 @@ class InternalCallFilterTest {
 
     @Test
     void theSecretIdentifiesTheBank() throws Exception {
-        AuthenticatedCaller caller = callWith(new InternalCallFilter(SECRET), SECRET);
+        AuthenticatedCaller caller = callWith(new InternalCallFilter(new InternalCallToken(SECRET)), SECRET);
 
         assertEquals(InternalCall.ROLE, caller.role());
         assertNull(caller.customerId());
@@ -48,24 +49,25 @@ class InternalCallFilterTest {
 
     @Test
     void aGuessedSecretIsIgnored() throws Exception {
-        assertNull(callWith(new InternalCallFilter(SECRET), "a guess"));
+        assertNull(callWith(new InternalCallFilter(new InternalCallToken(SECRET)), "a guess"));
     }
 
     @Test
     void noSecretAtAllIsIgnored() throws Exception {
-        assertNull(callWith(new InternalCallFilter(SECRET), null));
+        assertNull(callWith(new InternalCallFilter(new InternalCallToken(SECRET)), null));
     }
 
     @Test
-    void aServiceWithNoSecretConfiguredAcceptsNothing() throws Exception {
-        assertNull(callWith(new InternalCallFilter(""), ""));
+    void aServiceRefusesToStartWithoutTheSecret() {
+        assertThrows(IllegalStateException.class, () -> new InternalCallToken(""));
+        assertThrows(IllegalStateException.class, () -> new InternalCallToken(null));
     }
 
     @Test
     void aPersonIsNeverTurnedIntoTheBank() throws Exception {
         CallerContext.set(new AuthenticatedCaller("journey", 1L, 7L, "CUSTOMER"));
 
-        AuthenticatedCaller caller = callWith(new InternalCallFilter(SECRET), SECRET);
+        AuthenticatedCaller caller = callWith(new InternalCallFilter(new InternalCallToken(SECRET)), SECRET);
 
         assertEquals("CUSTOMER", caller.role());
         assertEquals(7L, caller.customerId());

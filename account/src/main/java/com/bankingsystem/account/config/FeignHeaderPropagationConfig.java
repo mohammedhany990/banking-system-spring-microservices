@@ -2,13 +2,13 @@ package com.bankingsystem.account.config;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.bankingsystem.security.InternalCall;
+import com.bankingsystem.security.InternalCallToken;
 
 import feign.RequestInterceptor;
 
@@ -25,8 +25,8 @@ public class FeignHeaderPropagationConfig {
 
     private final String internalToken;
 
-    public FeignHeaderPropagationConfig(@Value("${banking.internal-token:${INTERNAL_SERVICE_TOKEN:}}") String internalToken) {
-        this.internalToken = internalToken == null ? "" : internalToken;
+    public FeignHeaderPropagationConfig(InternalCallToken internalCallToken) {
+        this.internalToken = internalCallToken.value();
     }
 
     @Bean

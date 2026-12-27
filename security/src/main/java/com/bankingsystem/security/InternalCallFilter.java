@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -27,8 +26,8 @@ public class InternalCallFilter extends OncePerRequestFilter {
 
     private final String expectedToken;
 
-    public InternalCallFilter(@Value("${banking.internal-token:${INTERNAL_SERVICE_TOKEN:}}") String expectedToken) {
-        this.expectedToken = expectedToken == null ? "" : expectedToken;
+    public InternalCallFilter(InternalCallToken internalCallToken) {
+        this.expectedToken = internalCallToken.value();
     }
 
     @Override
@@ -45,7 +44,7 @@ public class InternalCallFilter extends OncePerRequestFilter {
     }
 
     private boolean matches(String supplied) {
-        if (expectedToken.isBlank() || !StringUtils.hasText(supplied)) {
+        if (!StringUtils.hasText(supplied)) {
             return false;
         }
         return MessageDigest.isEqual(expectedToken.getBytes(StandardCharsets.UTF_8),
