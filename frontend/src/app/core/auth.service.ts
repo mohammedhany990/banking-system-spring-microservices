@@ -69,7 +69,7 @@ export class AuthService {
   }
 
   register(fullName: string, email: string, password: string) {
-    return this.api.post<UserProfile>('/user-service/api/v1/auth/register', { fullName, username, email, password });
+    return this.api.post<UserProfile>('/user-service/api/v1/auth/register', { fullName, email, password });
   }
 
   requestPasswordReset(email: string) {
