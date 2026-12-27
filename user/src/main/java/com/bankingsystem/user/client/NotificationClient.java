@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.user.dto.SecurityNotificationRequest;
 
-@FeignClient(name = "notification-service")
+@FeignClient(name = "notification-service", contextId = "securityNoticeClient")
 public interface NotificationClient {
 
     @PostMapping("/api/v1/notifications")
