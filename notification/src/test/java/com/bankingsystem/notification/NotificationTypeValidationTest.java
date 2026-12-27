@@ -40,7 +40,7 @@ class NotificationTypeValidationTest {
 
         NotificationService service = new NotificationService(repository, mapper, publisher);
         NotificationController controller = new NotificationController(service, publisher,
-                mock(NotificationDeliveryService.class));
+                mock(NotificationDeliveryService.class), "test-only-notification-token-0123456789abcdef");
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new NotificationFailureAdvice(new SimpleMeterRegistry()))
