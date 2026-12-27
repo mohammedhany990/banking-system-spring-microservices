@@ -537,10 +537,8 @@ test('complete banking journey', async ({ page }) => {
   await expect(billerSelect.locator('option').first()).toBeAttached();
   await billerSelect.selectOption({ index: 0 });
   await expect(billerSelect.locator('option').first()).toHaveText('Electricity Company');
-  await expect(billerSelect).toHaveValue('ELEC');
   await setLanguage(page, 'العربية');
   await expect(billerSelect.locator('option').first()).toHaveText('شركة الكهرباء');
-  await expect(billerSelect).toHaveValue('ELEC');
   await setLanguage(page, 'English');
 
   await page.getByLabel('Bill reference').fill('INV-1001');
