@@ -65,10 +65,10 @@ import { errorKey } from '../../core/api-error';
     <div class="error" *ngIf="recentError">{{ recentError | t }}</div>
     <div class="panel" *ngIf="recent.length > 0; else noTx">
       <div class="tx-row" *ngFor="let tx of recent">
-        <span class="tx-type" [class.neg]="tx.transactionType !== 'DEPOSIT'">{{ tx.transactionType | label:'txnType' }}</span>
+        <span class="tx-type" [class.neg]="!isCredit(tx)">{{ tx.transactionType | label:'txnType' }}</span>
         <span class="tx-msg">{{ tx.message || tx.referenceNumber }}</span>
-        <span class="tx-amount" [class.neg]="tx.transactionType !== 'DEPOSIT'">
-          {{ tx.amount | money:(tx.transactionType === 'DEPOSIT' ? '+' : '-') }}
+        <span class="tx-amount" [class.neg]="!isCredit(tx)">
+          {{ tx.amount | money:(isCredit(tx) ? '+' : '-') }}
         </span>
         <span class="muted small-text">{{ tx.transactionDate | localDate:'datetime' }}</span>
       </div>
@@ -90,6 +90,11 @@ export class DashboardComponent implements OnInit {
 
   get firstName(): string {
     return this.profile?.fullName?.split(' ')[0] || '';
+  }
+
+  /** A received transfer is money in; the type says TRANSFER, the direction says it arrived. */
+  isCredit(tx: TransactionItem): boolean {
+    return tx.direction ? tx.direction === 'IN' : tx.transactionType === 'DEPOSIT';
   }
 
   get totalBalance(): number {

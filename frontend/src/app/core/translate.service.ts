@@ -499,7 +499,9 @@ const EN: Record<string, string> = {
   'statements.footNote': 'This statement is generated from the bank record and lists every transaction in the period above.',
   'statements.printSave': 'Print / Save as PDF',
   'statements.runningBalance': 'Balance',
-  'statements.closingBalance': 'Current balance',
+  'statements.openingBalance': 'Opening balance',
+  'statements.closingBalance': 'Closing balance',
+  'statements.truncated': 'This period holds {total} transactions and the table lists the first {shown}. The opening and closing balances cover the whole period.',
   'statements.page': 'Page',
   'statements.openPdf': 'Statement',
 };
@@ -1000,7 +1002,9 @@ const AR: Record<string, string> = {
   'statements.footNote': 'هذا الكشف صادر من سجلات البنك ويعرض كل معاملة في الفترة أعلاه.',
   'statements.printSave': 'طباعة أو حفظ كـ PDF',
   'statements.runningBalance': 'الرصيد',
-  'statements.closingBalance': 'الرصيد الحالي',
+  'statements.openingBalance': 'رصيد بداية الفترة',
+  'statements.closingBalance': 'رصيد نهاية الفترة',
+  'statements.truncated': 'هذه الفترة بها {total} حركة ويعرض الجدول أول {shown} منها، ورصيد بداية الفترة ورصيد نهايتها يخصان الفترة كاملة.',
   'statements.page': 'صفحة',
   'statements.openPdf': 'كشف الحساب',
 };
