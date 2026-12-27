@@ -81,7 +81,7 @@ import { SecurityService, OpenSession, SignInAttempt } from '../../core/security
             {{ s.label }}
             <span class="badge" *ngIf="s.current">{{ 'sec.current' | t }}</span>
           </td>
-          <td>{{ s.location || s.ipAddress || '—' }}</td>
+          <td>{{ s.location || ('sec.unknownLocation' | t) }}</td>
           <td>{{ s.lastSeen | localDate:'datetime' }}</td>
           <td>
             <button *ngIf="!s.current" class="link danger" (click)="endSession(s.id)">{{ 'sec.end' | t }}</button>
