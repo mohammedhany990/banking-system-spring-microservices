@@ -4,11 +4,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.transaction.dto.TransferLimitResponse;
+import com.bankingsystem.transaction.entity.Transaction;
 import com.bankingsystem.transaction.entity.TransferLimit;
 import com.bankingsystem.transaction.exception.ForbiddenOperationException;
 import com.bankingsystem.transaction.exception.TransferLimitExceededException;
@@ -53,7 +55,7 @@ public class TransferLimitService {
     }
 
     @Transactional
-    public TransferLimitResponse set(BigDecimal dailyLimit, BigDecimal monthlyLimit, boolean confirmTransfers) {
+    public TransferLimitResponse set(BigDecimal dailyLimit, BigDecimal monthlyLimit, Boolean confirmTransfers) {
         Long customerId = requireCustomer();
         if (dailyLimit != null && dailyLimit.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("The daily limit must be greater than zero");
@@ -68,7 +70,9 @@ public class TransferLimitService {
                 .orElseGet(() -> TransferLimit.builder().customerId(customerId).build());
         limit.setDailyLimit(dailyLimit);
         limit.setMonthlyLimit(monthlyLimit);
-        limit.setConfirmTransfers(confirmTransfers);
+        if (confirmTransfers != null) {
+            limit.setConfirmTransfers(confirmTransfers);
+        }
         limit.setUpdatedAt(LocalDateTime.now());
         TransferLimit saved = transferLimitRepository.saveAndFlush(limit);
         log.info("Transfer limits for customer {} saved as daily {} monthly {} confirm {}",
@@ -85,7 +89,23 @@ public class TransferLimitService {
         if (customerId == null || amount == null) {
             return;
         }
-        TransferLimit limit = transferLimitRepository.findByCustomerId(customerId).orElse(null);
+        checkAgainst(transferLimitRepository.findByCustomerId(customerId).orElse(null), customerId, amount);
+    }
+
+    /**
+     * The ceiling and the row that reserves the money, decided once. The customer's ceiling row is
+     * locked, the period's total is measured while the lock is held, and the pending row is written
+     * before the lock is released, so a second transfer from the same customer waits here instead of
+     * measuring the same total and fitting under the ceiling a second time.
+     */
+    @Transactional
+    public Transaction reserve(Long customerId, BigDecimal amount, Supplier<Transaction> pendingRow) {
+        TransferLimit limit = transferLimitRepository.findByCustomerIdForUpdate(customerId).orElse(null);
+        checkAgainst(limit, customerId, amount);
+        return transactionRepository.save(pendingRow.get());
+    }
+
+    private void checkAgainst(TransferLimit limit, Long customerId, BigDecimal amount) {
         if (limit == null || (limit.getDailyLimit() == null && limit.getMonthlyLimit() == null)) {
             return;
         }

@@ -359,6 +359,10 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.tx-upcoming').first()).toBeVisible();
   await expect(page.getByText('Rent share')).toBeVisible();
   await page.goto('/transfer');
+  // the destination is masked on the list, never the full number
+  const scheduledRow = page.locator('.row-between', { hasText: 'Rent share' }).first();
+  await expect(scheduledRow).toContainText('****' + secondAcctNumber.slice(-4));
+  await expect(scheduledRow).not.toContainText(secondAcctNumber);
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('.badge.off', { hasText: 'Cancelled' }).first()).toBeVisible();
   await shot(page, '06d-scheduled-transfer');
@@ -396,6 +400,177 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Transfer completed.')).toBeVisible();
   await shot(page, '06e-transfer-code');
+
+  // 5g-2. The code answers one transfer: change the amount after asking for it and it is refused
+  await page.goto('/transfer');
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
+  await page.getByLabel('Amount').fill('30');
+  await page.getByLabel('Description').fill('Bound to 30');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('We emailed you a code for this transfer. Type it here to send.')).toBeVisible();
+  const boundCode = await transferCodeFromMail();
+  await page.getByLabel('Amount').fill('40');
+  await page.getByLabel('Code from the email').fill(boundCode);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('That code was sent for a different transfer. Ask for a new one.')).toBeVisible();
+  await shot(page, '06f-transfer-code-bound');
+  // the same code still sends the transfer it was actually sent for
+  await page.getByLabel('Amount').fill('30');
+  await page.getByLabel('Code from the email').fill(boundCode);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer completed.')).toBeVisible();
+
+  // 5g-3. A dated transfer cannot be used to get around the code the customer asked for
+  await page.goto('/transfer');
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
+  await page.getByLabel('Amount').fill('25');
+  await page.getByLabel('Send later').check();
+  await page.getByLabel('Date').fill(laterDate);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('You ask for a code on every transfer, so a dated transfer is not available. Send it now instead.')).toBeVisible();
+
+  // 5k. Crediting someone else's account is refused, and a transfer to them still works
+  {
+    const other = await request.newContext();
+    const stamp = Date.now().toString(36);
+    const reg = await other.post('/user-service/api/v1/auth/register', {
+      data: { fullName: 'Other Customer', username: `other${stamp}`, email: `other${stamp}@example.com`, password: 'Other!2345' }
+    });
+    expect(reg.ok()).toBeTruthy();
+    const otherCustomerId = (await reg.json()).data.customerId;
+    const login = await other.post('/user-service/api/v1/auth/login', {
+      data: { username: `other${stamp}`, password: 'Other!2345' }
+    });
+    const otherToken = (await login.json()).data.accessToken;
+    const created = await other.post(`/account-service/api/v1/accounts`, {
+      headers: { Authorization: `Bearer ${otherToken}` },
+      data: { customerId: otherCustomerId, accountType: 'SAVINGS', balance: 0, active: true }
+    });
+    expect(created.ok()).toBeTruthy();
+    const otherAccount = (await created.json()).data;
+
+    // an account opened by a customer opens empty, whatever balance the request asked for
+    const rich = await other.post('/account-service/api/v1/accounts', {
+      headers: { Authorization: `Bearer ${otherToken}` },
+      data: { customerId: otherCustomerId, accountType: 'CURRENT', balance: 1000000, active: true }
+    });
+    expect(rich.ok()).toBeTruthy();
+    expect(Number((await rich.json()).data.balance)).toBe(0);
+
+    // this customer's own token must not be able to add money to that account
+    const token = await page.evaluate(() => localStorage.getItem('accessToken'));
+    const me = await page.evaluate(() => localStorage.getItem('customerId'));
+    const steal = await request.newContext();
+    const credit = await steal.post(`/account-service/api/v1/accounts/${otherAccount.id}/credit`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { amount: 1000 }
+    });
+    expect(credit.status()).toBe(403);
+    const bank = await steal.post(`/account-service/api/v1/accounts/${otherAccount.id}/internal-credit`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { amount: 1000 }
+    });
+    expect(bank.status()).toBe(403);
+
+    // not even their own account: a customer does not create money
+    const myAccounts = await steal.get(`/account-service/api/v1/accounts/customer/${me}`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    const mine = (await myAccounts.json()).data[0];
+    const own = await steal.post(`/account-service/api/v1/accounts/${mine.id}/credit`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { amount: 1000 }
+    });
+    expect(own.status()).toBe(403);
+
+    // the bank still credits, through an administrator acting as the bank
+    const adminLogin = await steal.post('/user-service/api/v1/auth/login', { data: ADMIN });
+    const adminToken = (await adminLogin.json()).data.accessToken;
+    const byAdmin = await steal.post(`/account-service/api/v1/accounts/${mine.id}/credit`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: { amount: 5 }
+    });
+    expect(byAdmin.ok()).toBeTruthy();
+
+    // and a normal transfer to that customer still goes through (the code is proved in 5g, so it
+    // is off here: this step is about the credit path)
+    await steal.put('/transaction-service/api/v1/transfer-limits', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { dailyLimit: 5000, monthlyLimit: 20000, confirmTransfers: false }
+    });
+    await page.goto('/transfer');
+    await page.getByRole('button', { name: 'To an account number' }).click();
+    await page.getByLabel('Destination account number').fill(otherAccount.accountNumber);
+    await page.getByLabel('Amount').fill('30');
+    await page.getByLabel('Description').fill('To another customer');
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(page.getByText('Transfer completed.')).toBeVisible();
+    await steal.put('/transaction-service/api/v1/transfer-limits', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { dailyLimit: 5000, monthlyLimit: 20000, confirmTransfers: true }
+    });
+    await steal.dispose();
+    await other.dispose();
+  }
+
+  // 5l. A ceiling is one decision with the debit, and a save only changes what it sends
+  {
+    const api = await request.newContext({
+      baseURL: process.env.BASE_URL || 'http://localhost:4200',
+      extraHTTPHeaders: { Authorization: 'Bearer ' + await page.evaluate(() => localStorage.getItem('accessToken')) }
+    });
+    const limitsUrl = '/transaction-service/api/v1/transfer-limits';
+    const me = await page.evaluate(() => localStorage.getItem('customerId'));
+    const accounts = (await (await api.get(`/account-service/api/v1/accounts/customer/${me}`)).json()).data;
+    const fromAccountId = accounts.slice().sort((a: { balance: number }, b: { balance: number }) => b.balance - a.balance)[0].id;
+    const before = (await (await api.get(limitsUrl)).json()).data;
+    expect(before.confirmTransfers).toBe(true);
+
+    // a client that changes only the daily ceiling must not switch the emailed code off
+    await api.put(limitsUrl, { data: { dailyLimit: before.dailyLimit } });
+    const afterCeilingOnlySave = (await (await api.get(limitsUrl)).json()).data;
+    expect(afterCeilingOnlySave.confirmTransfers).toBe(true);
+    console.log('confirmTransfers after a ceiling-only save: ' + afterCeilingOnlySave.confirmTransfers);
+
+    // room for exactly one of these, and five of them arrive at once
+    const sentToday = Number(afterCeilingOnlySave.sentToday);
+    await api.put(limitsUrl, { data: { dailyLimit: sentToday + 60, monthlyLimit: 20000, confirmTransfers: false } });
+    const results = await Promise.all(Array.from({ length: 5 }, () => api.post(
+      '/transaction-service/api/v1/transactions/transfer-to-account',
+      { data: { fromAccountId, toAccountNumber: secondAcctNumber, amount: 50, description: 'Ceiling race' } })));
+    const statuses = results.map(r => r.status());
+    const accepted = statuses.filter(s => s === 200 || s === 201).length;
+    console.log('ceiling race statuses: ' + statuses.join(','));
+    expect(accepted).toBe(1);
+    const afterRace = (await (await api.get(limitsUrl)).json()).data;
+    expect(Number(afterRace.sentToday) - sentToday).toBe(50);
+
+    // back to what the rest of the journey expects
+    await api.put(limitsUrl, { data: { dailyLimit: 5000, monthlyLimit: 20000, confirmTransfers: true } });
+    await api.dispose();
+  }
+
+  // 5m. A customer cannot put a notification in front of another customer
+  {
+    const api = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
+    const myToken = await page.evaluate(() => localStorage.getItem('accessToken'));
+    const me = Number(await page.evaluate(() => localStorage.getItem('customerId')));
+    const body = (customerId: number, title: string) => ({
+      customerId, customerEmail: 'someone@example.com', title, message: title, type: 'GENERAL'
+    });
+    const mine = await api.post('/notification-service/api/v1/notifications', {
+      headers: { Authorization: `Bearer ${myToken}` }, data: body(me, 'Mine to keep')
+    });
+    expect(mine.status()).toBe(201);
+    const someoneElse = await api.post('/notification-service/api/v1/notifications', {
+      headers: { Authorization: `Bearer ${myToken}` }, data: body(me + 1, 'Not mine to send')
+    });
+    expect(someoneElse.status()).toBe(403);
+    const anonymous = await api.post('/notification-service/api/v1/notifications', {
+      data: body(me, 'Not signed in')
+    });
+    expect([401, 403]).toContain(anonymous.status());
+    await api.dispose();
+  }
 
   // 5h. The history is a page at a time: the older rows are reachable, not lost past the tenth
   {

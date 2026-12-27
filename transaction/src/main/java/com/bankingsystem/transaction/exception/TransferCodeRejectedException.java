@@ -15,6 +15,8 @@ public class TransferCodeRejectedException extends ApiFailure {
     public static final String EXPIRED = "TRANSFER_CODE_EXPIRED";
     public static final String USED = "TRANSFER_CODE_USED";
     public static final String LOCKED = "TRANSFER_CODE_LOCKED";
+    public static final String MISMATCH = "TRANSFER_CONFIRMATION_MISMATCH";
+    public static final String SCHEDULED_NOT_ALLOWED = "SCHEDULED_TRANSFER_NEEDS_CONFIRMATION";
 
     public TransferCodeRejectedException(String code, String message) {
         super(HttpStatus.UNPROCESSABLE_ENTITY, code, message);

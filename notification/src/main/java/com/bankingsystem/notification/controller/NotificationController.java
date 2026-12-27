@@ -21,6 +21,9 @@ import com.bankingsystem.notification.dto.PasswordResetEmailRequest;
 import com.bankingsystem.notification.dto.TransferCodeEmailRequest;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.contract.ServiceSecret;
+import com.bankingsystem.notification.helper.CallerIdentity;
+import com.bankingsystem.security.InternalCall;
+import com.bankingsystem.security.InternalCallToken;
 
 @RestController
 @RequestMapping("/api/v1/notifications")
@@ -30,21 +33,36 @@ public class NotificationController {
     private final NotificationPublisher notificationPublisher;
     private final NotificationDeliveryService notificationDeliveryService;
     private final String notificationToken;
+    private final InternalCallToken internalCallToken;
 
     public NotificationController(
             NotificationService notificationService,
             NotificationPublisher notificationPublisher,
             NotificationDeliveryService notificationDeliveryService,
-            @Value("${INTERNAL_NOTIFICATION_TOKEN:${PASSWORD_RESET_NOTIFICATION_TOKEN:}}") String notificationToken) {
+            @Value("${INTERNAL_NOTIFICATION_TOKEN:${PASSWORD_RESET_NOTIFICATION_TOKEN:}}") String notificationToken,
+            InternalCallToken internalCallToken) {
         this.notificationService = notificationService;
         this.notificationPublisher = notificationPublisher;
         this.notificationDeliveryService = notificationDeliveryService;
         this.notificationToken = ServiceSecret.require("INTERNAL_NOTIFICATION_TOKEN", notificationToken, 32);
+        this.internalCallToken = internalCallToken;
     }
 
+    /**
+     * The bank's own services raise notifications for a customer; a customer may only raise one
+     * for themselves. Anything else is refused, so this endpoint cannot be used to put words in
+     * front of another customer.
+     */
     @PostMapping
     public ResponseEntity<ApiResponse<Void>> createNotification(
-            @RequestBody CreateNotificationDto dto) {
+            @RequestHeader(value = InternalCall.HEADER, required = false) String serviceToken,
+            @Valid @RequestBody CreateNotificationDto dto) {
+        if (!internalCallToken.matches(serviceToken)) {
+            Long caller = CallerIdentity.customerId();
+            if (caller == null || !caller.equals(dto.getCustomerId())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+        }
         notificationService.createNotification(dto);
         ApiResponse<Void> response = ApiResponse.<Void>builder()
                 .success(true)

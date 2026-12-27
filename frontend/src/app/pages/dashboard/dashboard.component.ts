@@ -8,7 +8,7 @@ import { BankingService, Account, TransactionItem, UpcomingPayment } from '../..
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
-import { errorKey } from '../../core/api-error';
+import { errorKey, failureReasonKey } from '../../core/api-error';
 
 /** A movement with the account it belongs to, because the list covers every account. */
 interface RecentRow extends TransactionItem {
@@ -59,9 +59,11 @@ interface RecentRow extends TransactionItem {
       <div class="row-between tx-upcoming" *ngFor="let payment of upcoming">
         <span>
           <span class="badge" [class.off]="payment.kind !== 'SCHEDULED_TRANSFER'">{{ payment.kind | label:'paymentKind' }}</span>
+          <span class="badge off" *ngIf="payment.state === 'FAILED'">{{ 'paymentState.failed' | t }}</span>
           <span class="num">{{ payment.amount | money }}</span>
           <span class="muted" *ngIf="payment.toAccountNumber"> · <span class="num">{{ payment.toAccountNumber }}</span></span>
           <span class="muted" *ngIf="payment.description"> · {{ payment.description }}</span>
+          <span class="muted" *ngIf="payment.state === 'FAILED'"> · {{ reasonKey(payment.failureReason) | t }}</span>
         </span>
         <span class="muted small-text">{{ payment.dueOn | localDate }}</span>
       </div>
@@ -86,6 +88,12 @@ interface RecentRow extends TransactionItem {
   <p class="muted" *ngIf="!profile && !loadError">{{ 'common.loading' | t }}</p>`
 })
 export class DashboardComponent implements OnInit {
+
+  /** The sentence for the code that says why a payment did not go out. */
+  reasonKey(code: string | null): string {
+    return failureReasonKey(code);
+  }
+
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 

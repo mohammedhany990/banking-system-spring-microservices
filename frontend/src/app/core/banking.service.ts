@@ -83,8 +83,10 @@ export interface UpcomingPayment {
   dueOn: string;
   amount: number;
   kind: string;
+  state: string;
   description: string | null;
   toAccountNumber: string | null;
+  failureReason: string | null;
 }
 
 export interface TransferConfirmation {
@@ -106,9 +108,7 @@ export interface TransferRow {
 
 export interface ScheduledTransfer {
   id: number;
-  customerId: number;
   fromAccountId: number;
-  toAccountId: number;
   toAccountNumber: string;
   amount: number;
   description: string | null;
