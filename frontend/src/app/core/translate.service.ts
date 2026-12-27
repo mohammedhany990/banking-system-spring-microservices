@@ -115,6 +115,7 @@ const EN: Record<string, string> = {
   'txnType.deposit': 'Deposit',
   'txnType.transfer': 'Transfer',
   'txnType.withdraw': 'Withdrawal',
+  'txnType.billPayment': 'Bill payment',
   'cardStatus.active': 'Active',
   'cardStatus.frozen': 'Frozen',
   'cardStatus.blocked': 'Blocked',
@@ -307,6 +308,14 @@ const EN: Record<string, string> = {
   'error.malformed_request': 'The request could not be read.',
   'error.invalid_credentials': 'Wrong username or password.',
   'error.reference': 'Reference',
+  'history.type': 'Type',
+  'history.anyType': 'All types',
+  'history.fromAmount': 'Amount from',
+  'history.toAmount': 'Amount to',
+  'history.search': 'Search',
+  'history.searchHint': 'Description or reference',
+  'history.apply': 'Apply filters',
+  'history.clear': 'Clear',
 };
 
 const AR: Record<string, string> = {
@@ -421,6 +430,7 @@ const AR: Record<string, string> = {
   'txnType.deposit': 'إيداع',
   'txnType.transfer': 'تحويل',
   'txnType.withdraw': 'سحب',
+  'txnType.billPayment': 'سداد فاتورة',
   'cardStatus.active': 'نشطة',
   'cardStatus.frozen': 'مجمّدة',
   'cardStatus.blocked': 'محظورة',
@@ -613,6 +623,14 @@ const AR: Record<string, string> = {
   'error.malformed_request': 'تعذّرت قراءة الطلب.',
   'error.invalid_credentials': 'اسم المستخدم أو كلمة المرور غير صحيحة.',
   'error.reference': 'المرجع',
+  'history.type': 'النوع',
+  'history.anyType': 'كل الأنواع',
+  'history.fromAmount': 'المبلغ من',
+  'history.toAmount': 'المبلغ إلى',
+  'history.search': 'بحث',
+  'history.searchHint': 'الوصف أو المرجع',
+  'history.apply': 'تطبيق الفلاتر',
+  'history.clear': 'مسح',
 };
 
 @Injectable({ providedIn: 'root' })

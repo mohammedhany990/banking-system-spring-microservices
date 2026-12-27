@@ -26,6 +26,20 @@ import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-fo
       <div class="form-row">
         <label>{{ 'statements.start' | t }}<input type="date" [(ngModel)]="from" (change)="loadPage(0)"></label>
         <label>{{ 'statements.end' | t }}<input type="date" [(ngModel)]="to" (change)="loadPage(0)"></label>
+        <label>{{ 'history.type' | t }}
+          <select [(ngModel)]="type" (change)="loadPage(0)">
+            <option value="">{{ 'history.anyType' | t }}</option>
+            <option value="DEPOSIT">{{ 'txnType.deposit' | t }}</option>
+            <option value="WITHDRAWAL">{{ 'txnType.withdraw' | t }}</option>
+            <option value="TRANSFER">{{ 'txnType.transfer' | t }}</option>
+            <option value="BILL_PAYMENT">{{ 'txnType.billPayment' | t }}</option>
+          </select>
+        </label>
+        <label>{{ 'history.fromAmount' | t }}<input type="number" min="0" step="0.01" [(ngModel)]="minAmount" (change)="loadPage(0)"></label>
+        <label>{{ 'history.toAmount' | t }}<input type="number" min="0" step="0.01" [(ngModel)]="maxAmount" (change)="loadPage(0)"></label>
+        <label>{{ 'history.search' | t }}<input type="text" [(ngModel)]="search" (keyup.enter)="loadPage(0)" [placeholder]="'history.searchHint' | t"></label>
+        <button class="inline-btn" (click)="loadPage(0)">{{ 'history.apply' | t }}</button>
+        <button class="link" (click)="clearFilters()">{{ 'history.clear' | t }}</button>
         <button class="inline-btn" (click)="downloadCsv()">{{ 'statements.downloadCsv' | t }}</button>
       </div>
       <table class="table" *ngIf="page && page.content.length > 0">
@@ -60,6 +74,10 @@ export class AccountDetailComponent implements OnInit {
   page: Page<TransactionItem> | null = null;
   from = '';
   to = '';
+  type = '';
+  minAmount: number | null = null;
+  maxAmount: number | null = null;
+  search = '';
   private id = 0;
 
   ngOnInit() {
@@ -69,8 +87,22 @@ export class AccountDetailComponent implements OnInit {
   }
 
   loadPage(n: number) {
-    this.banking.history(this.id, this.asIso(this.from), this.asIso(this.to, true), n, 20)
-      .subscribe(p => this.page = p);
+    this.banking.history(this.id, this.asIso(this.from), this.asIso(this.to, true), n, 20, {
+      type: this.type || undefined,
+      minAmount: this.minAmount ?? undefined,
+      maxAmount: this.maxAmount ?? undefined,
+      search: this.search.trim() || undefined
+    }).subscribe(p => this.page = p);
+  }
+
+  clearFilters() {
+    this.from = '';
+    this.to = '';
+    this.type = '';
+    this.minAmount = null;
+    this.maxAmount = null;
+    this.search = '';
+    this.loadPage(0);
   }
 
   downloadCsv() {

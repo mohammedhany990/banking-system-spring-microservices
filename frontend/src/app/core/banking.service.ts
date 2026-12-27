@@ -180,10 +180,15 @@ export class BankingService {
       { fromAccountId, toAccountId, amount, description }, key);
   }
 
-  history(accountId: number, from: string | null, to: string | null, page: number, size: number): Observable<Page<TransactionItem>> {
+  history(accountId: number, from: string | null, to: string | null, page: number, size: number,
+      filters: { type?: string; minAmount?: number; maxAmount?: number; search?: string } = {}): Observable<Page<TransactionItem>> {
     const params: Record<string, string | number> = { page, size };
     if (from) { params['from'] = from; }
     if (to) { params['to'] = to; }
+    if (filters.type) { params['type'] = filters.type; }
+    if (filters.minAmount != null) { params['minAmount'] = filters.minAmount; }
+    if (filters.maxAmount != null) { params['maxAmount'] = filters.maxAmount; }
+    if (filters.search) { params['search'] = filters.search; }
     return this.api.get<Page<TransactionItem>>(`/transaction-service/api/v1/transactions/account/${accountId}`, params);
   }
 
