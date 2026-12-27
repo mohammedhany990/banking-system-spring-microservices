@@ -30,13 +30,26 @@ public class CardAuthorisationLedger {
     private final CardAuthorisationRepository cardAuthorisationRepository;
     private final CardSettings cardSettings;
 
-    public CardAuthorisation record(CardAuthorisation authorisation) {
+    /**
+     * Writes the payment down before the account is asked for the money. It commits on its own,
+     * so if the rest of the authorisation fails the row is still there and says what happened.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public CardAuthorisation recordPending(CardAuthorisation authorisation) {
+        authorisation.setOutcome(AuthorisationOutcome.PENDING);
         return cardAuthorisationRepository.save(authorisation);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordDeclined(CardAuthorisation authorisation) {
-        cardAuthorisationRepository.save(authorisation);
+    public CardAuthorisation recordApproved(CardAuthorisation authorisation) {
+        authorisation.setOutcome(AuthorisationOutcome.APPROVED);
+        return cardAuthorisationRepository.save(authorisation);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public CardAuthorisation recordDeclined(CardAuthorisation authorisation) {
+        authorisation.setOutcome(AuthorisationOutcome.DECLINED);
+        return cardAuthorisationRepository.save(authorisation);
     }
 
     /** The most recent payments this card was asked for, newest first. */

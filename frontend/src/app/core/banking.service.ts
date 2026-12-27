@@ -400,7 +400,8 @@ export class BankingService {
   }
 
   markNotificationRead(id: string): Observable<AppNotification> {
-    return this.api.put<AppNotification>(`/notification-service/api/v1/notifications/${id}/read`, {});
+    return this.api.put<AppNotification>(
+      `/notification-service/api/v1/notifications/${id}/read?isRead=true`, {});
   }
 
   myAuditEvents(): Observable<AuditEvent[]> {
