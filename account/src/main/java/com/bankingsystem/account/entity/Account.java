@@ -49,7 +49,8 @@ public class Account {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "opening_status", nullable = false)
-    private AccountOpeningStatus openingStatus;
+    @Builder.Default
+    private AccountOpeningStatus openingStatus = AccountOpeningStatus.OPEN;
 
     @Column(name = "decision_reason")
     private String decisionReason;
