@@ -290,8 +290,9 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('Rent share')).toBeVisible();
   await page.goto('/transfer');
   // the destination is masked on the list, never the full number
-  await expect(page.locator('.row-between').first()).toContainText('****' + secondAcctNumber.slice(-4));
-  await expect(page.locator('.row-between').first()).not.toContainText(secondAcctNumber);
+  const scheduledRow = page.locator('.row-between', { hasText: 'Rent share' }).first();
+  await expect(scheduledRow).toContainText('****' + secondAcctNumber.slice(-4));
+  await expect(scheduledRow).not.toContainText(secondAcctNumber);
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('.badge.off', { hasText: 'Cancelled' }).first()).toBeVisible();
   await shot(page, '06d-scheduled-transfer');
@@ -413,7 +414,7 @@ test('complete banking journey', async ({ page }) => {
     const limitsUrl = '/transaction-service/api/v1/transfer-limits';
     const me = await page.evaluate(() => localStorage.getItem('customerId'));
     const accounts = (await (await api.get(`/account-service/api/v1/accounts/customer/${me}`)).json()).data;
-    const fromAccountId = accounts[0].id;
+    const fromAccountId = accounts.slice().sort((a: { balance: number }, b: { balance: number }) => b.balance - a.balance)[0].id;
     const before = (await (await api.get(limitsUrl)).json()).data;
     expect(before.confirmTransfers).toBe(true);
 
