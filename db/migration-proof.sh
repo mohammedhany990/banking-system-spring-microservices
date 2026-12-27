@@ -31,6 +31,16 @@ select setval(pg_get_serial_sequence('bank_accounts', 'id'), 900002);
 SQL
 
 psql_db transaction <<'SQL'
+insert into transactions (id, account_id, transaction_date, amount, type, description, status,
+                          reference_number, idempotency_key) values
+    (900001, 900001, now(), 100.00, 'DEPOSIT',  'Seeded completed', 'SUCCESS', 'SEED-1', 'seed-key-1'),
+    (900002, 900001, now(),  25.00, 'WITHDRAWAL','Seeded failed',    'FAILED',  'SEED-2', 'seed-key-2'),
+    (900003, 900001, now(),  10.00, 'DEPOSIT',  'Seeded pending',   'PENDING', 'SEED-3', 'seed-key-3'),
+    (900004, 900001, now(),   5.00, 'TRANSFER', 'Seeded reversed',  'REVERSED','SEED-4', 'seed-key-4');
+select setval(pg_get_serial_sequence('transactions', 'id'), 900004);
+SQL
+
+psql_db transaction <<'SQL'
 insert into beneficiaries (id, customer_id, account_number, nickname, account_id, created_at) values
     (900001, 999999, '202600000001', 'Legacy payee', 900001, now());
 select setval(pg_get_serial_sequence('beneficiaries', 'id'), 900001);

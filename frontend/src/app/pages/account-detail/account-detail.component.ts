@@ -52,7 +52,7 @@ import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-fo
             <td>{{ tx.transactionDate | localDate:'datetime' }}</td>
             <td>{{ tx.transactionType | label:'txnType' }} · {{ tx.referenceNumber | acctNo }}</td>
             <td [class.neg]="tx.transactionType !== 'DEPOSIT'"><span class="amount-cell">{{ tx.amount | money:(tx.transactionType === 'DEPOSIT' ? '+' : '-') }}</span></td>
-            <td><span class="badge" [class.off]="tx.transactionStatus !== 'SUCCESS'">{{ tx.transactionStatus | label:'txnStatus' }}</span></td>
+            <td><span class="badge" [class.off]="tx.transactionStatus !== 'COMPLETED'">{{ tx.transactionStatus | label:'txnStatus' }}</span></td>
           </tr>
         </tbody>
       </table>

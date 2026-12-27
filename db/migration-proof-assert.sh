@@ -47,6 +47,21 @@ expect "seeded beneficiary survived"          transaction "select count(*) from 
 
 expect "notification message is text"         notification "select count(*) from information_schema.columns where table_name = 'notifications' and column_name = 'message' and data_type = 'text'" 1
 
+echo "Checking the transaction state rename"
+expect "seeded transactions survived"         transaction "select count(*) from transactions where id between 900001 and 900004" 4
+expect "a completed transaction is COMPLETED" transaction "select count(*) from transactions where id = 900001 and status = 'COMPLETED'" 1
+expect "a refused transaction is REJECTED"    transaction "select count(*) from transactions where id = 900002 and status = 'REJECTED'" 1
+expect "pending is unchanged"                 transaction "select count(*) from transactions where id = 900003 and status = 'PENDING'" 1
+expect "reversed is unchanged"                transaction "select count(*) from transactions where id = 900004 and status = 'REVERSED'" 1
+expect "no old word is left behind"           transaction "select count(*) from transactions where status in ('SUCCESS','FAILED')" 0
+
+echo "Checking the rename can be undone"
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d transaction -q < db/undo/V3__rename_transaction_status_values.sql
+expect "undo restores the old labels"         transaction "select count(*) from transactions where id = 900001 and status = 'SUCCESS'" 1
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d transaction -q < transaction/src/main/resources/db/migration/V3__rename_transaction_status_values.sql
+expect "and applying it again is clean"       transaction "select count(*) from transactions where id = 900001 and status = 'COMPLETED'" 1
+expect "still four rows, none lost"           transaction "select count(*) from transactions where id between 900001 and 900004" 4
+
 echo "Checking every IBAN check digit"
 ibans="$(docker compose exec -T postgres psql -U "$DB_USER" -d bankaccount -tAc "select iban from accounts")"
 if ! python3 - "$ibans" <<'PY'

@@ -49,7 +49,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
           <td>{{ p.billerName }}</td>
           <td>{{ p.billReference }}</td>
           <td>{{ p.amount | money }}</td>
-          <td><span class="badge" [class.off]="p.status !== 'SUCCESS'">{{ p.status | label:'billStatus' }}</span></td>
+          <td><span class="badge" [class.off]="p.status !== 'COMPLETED'">{{ p.status | label:'billStatus' }}</span></td>
         </tr>
       </tbody>
     </table>

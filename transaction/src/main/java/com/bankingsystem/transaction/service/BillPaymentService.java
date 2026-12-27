@@ -69,7 +69,7 @@ public class BillPaymentService {
                 .billerName(billerName)
                 .billReference(billReference.trim())
                 .amount(amount)
-                .status("SUCCESS")
+                .status("COMPLETED")
                 .paidAt(LocalDateTime.now())
                 .idempotencyKey(idempotencyKey)
                 .build());
