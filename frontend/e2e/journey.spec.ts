@@ -533,12 +533,14 @@ test('complete banking journey', async ({ page }) => {
   //     before it is charged, so a single click cannot take money out of the account.
   await page.goto('/bills');
   await expect(page.getByRole('heading', { name: 'Bill payment' })).toBeVisible();
-  const billerSelect = page.getByLabel('Biller');
+  // The biller list is found by position: its label is translated with the rest of the page,
+  // so a label-based locator stops matching the moment the language changes.
+  const billerSelect = page.locator('.panel select').first();
   await expect(billerSelect.locator('option').first()).toBeAttached();
   await billerSelect.selectOption({ index: 0 });
   await expect(billerSelect.locator('option').first()).toHaveText('Electricity Company');
   await setLanguage(page, 'العربية');
-  await expect(billerSelect.locator('option').first()).toHaveText('شركة الكهرباء');
+  await expect(page.locator('.panel select').first().locator('option').first()).toHaveText('شركة الكهرباء');
   await setLanguage(page, 'English');
 
   await page.getByLabel('Bill reference').fill('INV-1001');
