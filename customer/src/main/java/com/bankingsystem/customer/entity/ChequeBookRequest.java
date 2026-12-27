@@ -55,4 +55,8 @@ public class ChequeBookRequest {
 
     @Column(name = "decision_reason", length = 500)
     private String decisionReason;
+
+    /** The language the request was filed in, so the bank answers in it. */
+    @Column(nullable = false, length = 8)
+    private String language;
 }
