@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class CreateAccountDto {
+public class CreateAccountRequest {
 
     @NotNull(message = "Customer ID is required")
     private Long customerId;

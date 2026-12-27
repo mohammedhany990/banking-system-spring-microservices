@@ -15,7 +15,7 @@ import com.bankingsystem.card.entity.CardType;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-public class CardRequestDto {
+public class CreateCardRequest {
 
     // @NotBlank(message = "Card holder name is required")
     //private String cardHolderName;

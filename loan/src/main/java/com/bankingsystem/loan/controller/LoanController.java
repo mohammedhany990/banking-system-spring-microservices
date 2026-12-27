@@ -9,8 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.bankingsystem.loan.dto.LoanRepaymentDto;
-import com.bankingsystem.loan.dto.LoanRequestDto;
-import com.bankingsystem.loan.dto.LoanResponseDto;
+import com.bankingsystem.loan.dto.CreateLoanRequest;
+import com.bankingsystem.loan.dto.LoanDto;
 import com.bankingsystem.loan.dto.RepaymentScheduleDto;
 
 import lombok.RequiredArgsConstructor;
@@ -23,44 +23,44 @@ public class LoanController {
     private final LoanService loanService;
 
     @GetMapping
-    public ResponseEntity<List<LoanResponseDto>> getAllLoans() {
-        List<LoanResponseDto> response = loanService.getAllLoans();
+    public ResponseEntity<List<LoanDto>> getAllLoans() {
+        List<LoanDto> response = loanService.getAllLoans();
         return ResponseEntity.ok(response);
     }
     
     @PostMapping("/apply")
-    public ResponseEntity<LoanResponseDto> applyLoan(@RequestBody LoanRequestDto loanRequest) {
-        LoanResponseDto response = loanService.applyLoan(loanRequest);
+    public ResponseEntity<LoanDto> applyLoan(@RequestBody CreateLoanRequest loanRequest) {
+        LoanDto response = loanService.applyLoan(loanRequest);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/{loanId}")
-    public ResponseEntity<LoanResponseDto> getLoanById(@PathVariable Long loanId) {
-        LoanResponseDto response = loanService.getLoanById(loanId);
+    public ResponseEntity<LoanDto> getLoanById(@PathVariable Long loanId) {
+        LoanDto response = loanService.getLoanById(loanId);
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/customer/{customerId}")
-    public ResponseEntity<List<LoanResponseDto>> getLoansByCustomerId(@PathVariable Long customerId) {
-        List<LoanResponseDto> response = loanService.getLoansByCustomerId(customerId);
+    public ResponseEntity<List<LoanDto>> getLoansByCustomerId(@PathVariable Long customerId) {
+        List<LoanDto> response = loanService.getLoansByCustomerId(customerId);
         return ResponseEntity.ok(response);
     }
 
     @PutMapping("/{loanId}/approve")
-    public ResponseEntity<LoanResponseDto> approveLoan(@PathVariable Long loanId) {
-        LoanResponseDto response = loanService.approveLoan(loanId);
+    public ResponseEntity<LoanDto> approveLoan(@PathVariable Long loanId) {
+        LoanDto response = loanService.approveLoan(loanId);
         return ResponseEntity.ok(response);
     }
 
     @PutMapping("/{loanId}/reject")
-    public ResponseEntity<LoanResponseDto> rejectLoan(@PathVariable Long loanId) {
-        LoanResponseDto response = loanService.rejectLoan(loanId);
+    public ResponseEntity<LoanDto> rejectLoan(@PathVariable Long loanId) {
+        LoanDto response = loanService.rejectLoan(loanId);
         return ResponseEntity.ok(response);
     }
 
     @PutMapping("/{loanId}/paid")
-    public ResponseEntity<LoanResponseDto> markLoanAsPaid(@PathVariable Long loanId) {
-        LoanResponseDto response = loanService.markLoanAsPaid(loanId);
+    public ResponseEntity<LoanDto> markLoanAsPaid(@PathVariable Long loanId) {
+        LoanDto response = loanService.markLoanAsPaid(loanId);
         return ResponseEntity.ok(response);
     }
 
@@ -87,15 +87,15 @@ public class LoanController {
         return ResponseEntity.ok(response);
     }
     @GetMapping("/status/{status}")
-    public ResponseEntity<List<LoanResponseDto>> getLoansByStatus(@PathVariable String status) {
+    public ResponseEntity<List<LoanDto>> getLoansByStatus(@PathVariable String status) {
        
-        List<LoanResponseDto> response = loanService.getLoansByStatus(status);
+        List<LoanDto> response = loanService.getLoansByStatus(status);
         return ResponseEntity.ok(response);
     }
     
     @PutMapping("/{loanId}/cancel")
-    public ResponseEntity<LoanResponseDto> cancelLoan(@PathVariable Long loanId) {
-        LoanResponseDto response = loanService.cancelLoan(loanId);
+    public ResponseEntity<LoanDto> cancelLoan(@PathVariable Long loanId) {
+        LoanDto response = loanService.cancelLoan(loanId);
         return ResponseEntity.ok(response);
     }
    

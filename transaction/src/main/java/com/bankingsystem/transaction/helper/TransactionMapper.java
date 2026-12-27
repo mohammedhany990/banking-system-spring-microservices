@@ -53,7 +53,6 @@ import org.springframework.data.domain.Page;
 import java.math.BigDecimal;
 import java.util.List;
 
-import com.bankingsystem.transaction.dto.CustomerDetails;
 import com.bankingsystem.transaction.dto.CustomerDto;
 import com.bankingsystem.transaction.dto.DepositRequest;
 

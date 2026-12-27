@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import org.springframework.stereotype.Component;
 
 import com.bankingsystem.account.dto.AccountDto;
-import com.bankingsystem.account.dto.CreateAccountDto;
+import com.bankingsystem.account.dto.CreateAccountRequest;
 import com.bankingsystem.account.entity.Account;
 
 @Component
@@ -38,7 +38,7 @@ public class AccountMapper {
                 .active(bankAccountDto.isActive())
                 .build();
     }
-    public Account toEntity(CreateAccountDto createAccountDto) {
+    public Account toEntity(CreateAccountRequest createAccountDto) {
         if (createAccountDto == null) {
             return null;
         }

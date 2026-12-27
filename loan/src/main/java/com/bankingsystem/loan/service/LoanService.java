@@ -11,8 +11,8 @@ import com.bankingsystem.loan.client.CustomerClient;
 import com.bankingsystem.loan.dto.AccountDto;
 import com.bankingsystem.loan.dto.CustomerDto;
 import com.bankingsystem.loan.dto.LoanRepaymentDto;
-import com.bankingsystem.loan.dto.LoanRequestDto;
-import com.bankingsystem.loan.dto.LoanResponseDto;
+import com.bankingsystem.loan.dto.CreateLoanRequest;
+import com.bankingsystem.loan.dto.LoanDto;
 import com.bankingsystem.loan.dto.RepaymentScheduleDto;
 import com.bankingsystem.loan.entity.Loan;
 import com.bankingsystem.loan.entity.LoanRepayment;
@@ -39,7 +39,7 @@ public class LoanService  {
     private final CustomerClient customerClient;
     private final LoanMapper loanMapper;
 
-    public LoanResponseDto applyLoan(LoanRequestDto loanRequest) {
+    public LoanDto applyLoan(CreateLoanRequest loanRequest) {
         validateLoanRequest(loanRequest);
         CallerIdentity.requireOwnership(loanRequest.getCustomerId());
 
@@ -65,10 +65,10 @@ public class LoanService  {
 
         Loan savedLoan = loanRepository.save(loan);
 
-        return loanMapper.loanToLoanResponseDto(savedLoan);
+        return loanMapper.loanToLoanDto(savedLoan);
     }
 
-    private void validateLoanRequest(LoanRequestDto loanRequest) {
+    private void validateLoanRequest(CreateLoanRequest loanRequest) {
         if (loanRequest.getAmount() == null || loanRequest.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new LoanValidationException("Loan amount must be greater than zero");
         }
@@ -80,20 +80,20 @@ public class LoanService  {
         }
     }
 
-    public LoanResponseDto getLoanById(Long loanId) {
+    public LoanDto getLoanById(Long loanId) {
         Loan loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new LoanValidationException("Loan not found with id: " + loanId));
         CallerIdentity.requireOwnership(loan.getCustomerId());
-        return loanMapper.loanToLoanResponseDto(loan);
+        return loanMapper.loanToLoanDto(loan);
     }
 
-    public List<LoanResponseDto> getLoansByCustomerId(Long customerId) {
+    public List<LoanDto> getLoansByCustomerId(Long customerId) {
         CallerIdentity.requireOwnership(customerId);
         List<Loan> loans = loanRepository.findByCustomerId(customerId);
-        return loanMapper.loansToLoanResponseDtos(loans);
+        return loanMapper.loansToLoanDtos(loans);
     }
 
-    public LoanResponseDto approveLoan(Long loanId) {
+    public LoanDto approveLoan(Long loanId) {
         Loan loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new LoanValidationException("Loan not found with id: " + loanId));
 
@@ -106,10 +106,10 @@ public class LoanService  {
         Loan updatedLoan = loanRepository.save(loan);
         generateScheduleIfMissing(updatedLoan);
 
-        return loanMapper.loanToLoanResponseDto(updatedLoan);
+        return loanMapper.loanToLoanDto(updatedLoan);
     }
 
-    public LoanResponseDto rejectLoan(Long loanId) {
+    public LoanDto rejectLoan(Long loanId) {
         CallerIdentity.requireAdmin();
         Loan loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new LoanValidationException("Loan not found with id: " + loanId));
@@ -121,10 +121,10 @@ public class LoanService  {
         loan.setStatus(LoanStatus.REJECTED);
         Loan updatedLoan = loanRepository.save(loan);
 
-        return loanMapper.loanToLoanResponseDto(updatedLoan);
+        return loanMapper.loanToLoanDto(updatedLoan);
     }
 
-    public LoanResponseDto markLoanAsPaid(Long loanId) {
+    public LoanDto markLoanAsPaid(Long loanId) {
         CallerIdentity.requireAdmin();
         Loan loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new LoanValidationException("Loan not found with id: " + loanId));
@@ -136,7 +136,7 @@ public class LoanService  {
         loan.setStatus(LoanStatus.PAID);
         Loan updatedLoan = loanRepository.save(loan);
 
-        return loanMapper.loanToLoanResponseDto(updatedLoan);
+        return loanMapper.loanToLoanDto(updatedLoan);
     }
 
     public LoanRepaymentDto makeRepayment(LoanRepaymentDto repaymentRequest) {
@@ -196,13 +196,13 @@ public class LoanService  {
         return loanMapper.loanRepaymentToLoanRepaymentDto(updatedRepayment);
     }
 
-    public List<LoanResponseDto> getAllLoans() {
+    public List<LoanDto> getAllLoans() {
         CallerIdentity.requireAdmin();
         List<Loan> loans = loanRepository.findAll();
-        return loanMapper.loansToLoanResponseDtos(loans);
+        return loanMapper.loansToLoanDtos(loans);
     }
 
-    public LoanResponseDto cancelLoan(Long loanId) {
+    public LoanDto cancelLoan(Long loanId) {
         Loan loan = loanRepository.findById(loanId)
                 .orElseThrow(() -> new LoanValidationException("Loan not found with id: " + loanId));
         CallerIdentity.requireOwnership(loan.getCustomerId());
@@ -214,7 +214,7 @@ public class LoanService  {
         loan.setStatus(LoanStatus.CANCELLED);
         Loan updatedLoan = loanRepository.save(loan);
 
-        return loanMapper.loanToLoanResponseDto(updatedLoan);
+        return loanMapper.loanToLoanDto(updatedLoan);
     }
 
     public List<RepaymentScheduleDto> getRepaymentSchedule(Long loanId) {
@@ -257,7 +257,7 @@ public class LoanService  {
         }
     }
 
-    public List<LoanResponseDto> getLoansByStatus(String status) {
+    public List<LoanDto> getLoansByStatus(String status) {
         CallerIdentity.requireAdmin();
         LoanStatus loanStatus;
         try {
@@ -266,7 +266,7 @@ public class LoanService  {
             throw new LoanValidationException("Invalid loan status: " + status);
         }
         List<Loan> loans = loanRepository.findByStatus(loanStatus);
-        return loanMapper.loansToLoanResponseDtos(loans);
+        return loanMapper.loansToLoanDtos(loans);
     }
 
 }

@@ -12,8 +12,8 @@ import com.bankingsystem.card.client.CustomerClient;
 import com.bankingsystem.card.client.NotificationClient;
 import com.bankingsystem.card.client.TransactionClient;
 import com.bankingsystem.card.dto.AccountDto;
-import com.bankingsystem.card.dto.CardRequestDto;
-import com.bankingsystem.card.dto.CardResponse;
+import com.bankingsystem.card.dto.CreateCardRequest;
+import com.bankingsystem.card.dto.CardDto;
 import com.bankingsystem.card.dto.CreateNotificationDto;
 import com.bankingsystem.card.dto.TransactionResponse;
 import com.bankingsystem.card.dto.transactions.CustomerDto;
@@ -47,7 +47,7 @@ public class CardService {
     private final TransactionClient transactionClient;
     private final NotificationClient notificationClient;
 
-    public CardResponse createCard(CardRequestDto cardRequestDto) {
+    public CardDto createCard(CreateCardRequest cardRequestDto) {
         AccountDto bankAccount = getAccountOrThrow(cardRequestDto.getAccountId());
         CallerIdentity.requireOwnership(bankAccount.getCustomerId());
         CustomerDto customer = getCustomerOrThrow(bankAccount.getCustomerId());
@@ -65,13 +65,13 @@ public class CardService {
         return masked(savedCard);
     }
 
-    public CardResponse getCardById(Long cardId) {
+    public CardDto getCardById(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         return masked(card);
     }
 
-    public List<CardResponse> getCardsByAccountId(Long accountId) {
+    public List<CardDto> getCardsByAccountId(Long accountId) {
         AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         return cardRepository.findByAccountId(accountId).stream().map(this::masked).toList();
@@ -95,7 +95,7 @@ public class CardService {
                 "your card ending in " + last4(card.getCardNumber()) + " has been blocked.");
     }
 
-    public CardResponse freezeCard(Long cardId) {
+    public CardDto freezeCard(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         if (card.getStatus() != CardStatus.ACTIVE) {
@@ -108,7 +108,7 @@ public class CardService {
         return masked(saved);
     }
 
-    public CardResponse unfreezeCard(Long cardId) {
+    public CardDto unfreezeCard(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         if (card.getStatus() != CardStatus.FROZEN) {
@@ -121,7 +121,7 @@ public class CardService {
         return masked(saved);
     }
 
-    public CardResponse setSpendingLimit(Long cardId, BigDecimal spendingLimit) {
+    public CardDto setSpendingLimit(Long cardId, BigDecimal spendingLimit) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         if (spendingLimit != null && spendingLimit.compareTo(BigDecimal.ZERO) <= 0) {
@@ -140,7 +140,7 @@ public class CardService {
                 "your card ending in " + last4(card.getCardNumber()) + " has been deleted successfully.");
     }
 
-    public CardResponse updateCardStatus(Long cardId, String status) {
+    public CardDto updateCardStatus(Long cardId, String status) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         CardStatus newStatus;
@@ -155,7 +155,7 @@ public class CardService {
         return masked(updatedCard);
     }
 
-    public CardResponse regenerateCard(Long oldCardId) {
+    public CardDto regenerateCard(Long oldCardId) {
         Card oldCard = findOrThrow(oldCardId);
         requireCardOwnership(oldCard);
 
@@ -282,8 +282,8 @@ public class CardService {
         }
     }
 
-    private CardResponse masked(Card card) {
-        CardResponse response = cardMapper.toCardResponse(card);
+    private CardDto masked(Card card) {
+        CardDto response = cardMapper.toCardDto(card);
         response.setCardNumber("**** **** **** " + last4(card.getCardNumber()));
         return response;
     }

@@ -7,8 +7,8 @@ import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
 
 import com.bankingsystem.loan.dto.LoanRepaymentDto;
-import com.bankingsystem.loan.dto.LoanRequestDto;
-import com.bankingsystem.loan.dto.LoanResponseDto;
+import com.bankingsystem.loan.dto.CreateLoanRequest;
+import com.bankingsystem.loan.dto.LoanDto;
 import com.bankingsystem.loan.dto.RepaymentScheduleDto;
 import com.bankingsystem.loan.dto.RepaymentStatus;
 import com.bankingsystem.loan.entity.Loan;
@@ -19,11 +19,11 @@ public interface LoanMapper {
 
     LoanMapper INSTANCE = Mappers.getMapper(LoanMapper.class);
 
-    Loan loanRequestDtoToLoan(LoanRequestDto dto);
+    Loan loanRequestDtoToLoan(CreateLoanRequest dto);
 
-    LoanResponseDto loanToLoanResponseDto(Loan loan);
+    LoanDto loanToLoanDto(Loan loan);
 
-    List<LoanResponseDto> loansToLoanResponseDtos(List<Loan> loans);
+    List<LoanDto> loansToLoanDtos(List<Loan> loans);
     
     LoanRepaymentDto loanRepaymentToLoanRepaymentDto(LoanRepayment entity);
     

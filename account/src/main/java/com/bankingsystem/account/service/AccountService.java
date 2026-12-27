@@ -3,7 +3,7 @@ package com.bankingsystem.account.service;
 import com.bankingsystem.account.client.CustomerClient;
 import com.bankingsystem.account.client.NotificationClient;
 import com.bankingsystem.account.dto.AccountDto;
-import com.bankingsystem.account.dto.CreateAccountDto;
+import com.bankingsystem.account.dto.CreateAccountRequest;
 import com.bankingsystem.account.dto.CreateNotificationDto;
 import com.bankingsystem.account.dto.CustomerDto;
 import com.bankingsystem.account.entity.AccountType;
@@ -49,7 +49,7 @@ public class AccountService {
     private final NotificationClient notificationClient;
 
     @Transactional
-    public AccountDto createAccount(CreateAccountDto dto) {
+    public AccountDto createAccount(CreateAccountRequest dto) {
         if (dto.getBalance().compareTo(BigDecimal.ZERO) < 0) {
             throw new InvalidAccountOperationException("Initial balance cannot be negative");
         }

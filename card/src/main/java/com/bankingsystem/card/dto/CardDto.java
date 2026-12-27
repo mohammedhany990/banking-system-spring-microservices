@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-public class CardResponse {
+public class CardDto {
  private Long id;
     private String cardNumber;
     private String cardHolderName;

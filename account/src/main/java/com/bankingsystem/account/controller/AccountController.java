@@ -8,7 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.bankingsystem.account.dto.AccountDto;
-import com.bankingsystem.account.dto.CreateAccountDto;
+import com.bankingsystem.account.dto.CreateAccountRequest;
 import com.bankingsystem.account.dto.AmountRequest;
 import com.bankingsystem.contract.ApiResponse;
 
@@ -23,7 +23,7 @@ public class AccountController {
     private final AccountService bankAccountService;
 
     @PostMapping
-    public ResponseEntity<ApiResponse<AccountDto>> createAccount(@Valid @RequestBody CreateAccountDto bankAccountDto) {
+    public ResponseEntity<ApiResponse<AccountDto>> createAccount(@Valid @RequestBody CreateAccountRequest bankAccountDto) {
         AccountDto createdAccount = bankAccountService.createAccount(bankAccountDto);
         ApiResponse<AccountDto> response = ApiResponse.<AccountDto>builder()
                 .success(true)
