@@ -2,7 +2,8 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { BankingService, Loan, Page, AuditEvent } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
-import { LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe } from '../../core/local-format.pipe';
+import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-admin',

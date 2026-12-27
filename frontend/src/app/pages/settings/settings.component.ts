@@ -6,7 +6,8 @@ import { AuthService, UserProfile } from '../../core/auth.service';
 import { BankingService, AuditEvent } from '../../core/banking.service';
 import { TranslateService } from '../../core/translate.service';
 import { TranslatePipe } from '../../core/translate.pipe';
-import { LocalDatePipe, LabelPipe } from '../../core/local-format.pipe';
+import { LocalDatePipe } from '../../core/local-format.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-settings',
