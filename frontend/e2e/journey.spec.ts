@@ -133,7 +133,13 @@ test('complete banking journey', async ({ page }) => {
 
   // 2. Open two accounts
   await page.goto('/accounts');
-  await page.getByRole('button', { name: 'Submit' }).click();
+  console.log('customerId in storage: ' + await page.evaluate(() => localStorage.getItem('customerId')));
+  const [firstOpen] = await Promise.all([
+    page.waitForResponse(r => r.url().includes('/api/v1/accounts') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Submit' }).click(),
+  ]);
+  console.log('POST accounts -> ' + firstOpen.status() + ' ' + (await firstOpen.text()).slice(0, 400));
+  await shot(page, '03a-accounts-after-open');
   await expect(page.getByText('Account opened successfully.')).toBeVisible();
   await page.getByLabel('Type').selectOption('CURRENT');
   await page.getByRole('button', { name: 'Submit' }).click();
