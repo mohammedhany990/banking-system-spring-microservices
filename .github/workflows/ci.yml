@@ -135,9 +135,17 @@ jobs:
           [ "$ok" = "1" ]
       - name: Prove a failure is counted by its code
         run: |
+          token=$(curl -s -X POST http://localhost:8888/user-service/api/v1/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"username":"cismoke","password":"Passw0rd!123"}' \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          # A call that must fail, so there is a failure to count.
+          curl -s -o /dev/null -H "Authorization: Bearer $token" \
+            http://localhost:8888/account-service/api/v1/accounts/99999999
           curl -s http://localhost:8888/account-service/actuator/prometheus -o metrics.txt
-          grep -q '^bank_api_failures_total' metrics.txt && echo "ok   failures counted by code" \
-            && grep '^bank_api_failures_total' metrics.txt | head -3
+          grep -q '^bank_api_failures_total' metrics.txt || { echo "FAIL no failure counter"; exit 1; }
+          echo "ok   failures counted by code"
+          grep '^bank_api_failures_total' metrics.txt | head -3 || true
       - name: Upload journey screenshots
         if: always()
         uses: actions/upload-artifact@v4
