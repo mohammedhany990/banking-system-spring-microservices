@@ -46,6 +46,10 @@ import { ThemeService } from '../core/theme.service';
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6 15h4"/></svg>
           <span>{{ 'nav.cards' | t }}</span>
         </a>
+        <a routerLink="/requests" routerLinkActive="active" (click)="menuOpen = false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h9L19.5 7v14.5h-13.5z"/><path d="M15 2.5V7h4.5"/><path d="M9 11.5h6"/><path d="M9 15.5h4"/></svg>
+          <span>{{ 'nav.requests' | t }}</span>
+        </a>
         <a routerLink="/loans" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
           <span>{{ 'nav.loans' | t }}</span>

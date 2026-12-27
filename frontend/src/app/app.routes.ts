@@ -9,6 +9,7 @@ import { StatementComponent } from './pages/statement/statement.component';
 import { TransferComponent } from './pages/transfer/transfer.component';
 import { StandingOrdersComponent } from './pages/standing-orders/standing-orders.component';
 import { CardsComponent } from './pages/cards/cards.component';
+import { RequestsComponent } from './pages/requests/requests.component';
 import { LoansComponent } from './pages/loans/loans.component';
 import { BillsComponent } from './pages/bills/bills.component';
 import { StatementsComponent } from './pages/statements/statements.component';
@@ -35,6 +36,7 @@ export const routes: Routes = [
       { path: 'transfer', component: TransferComponent },
       { path: 'standing-orders', component: StandingOrdersComponent },
       { path: 'cards', component: CardsComponent },
+      { path: 'requests', component: RequestsComponent },
       { path: 'loans', component: LoansComponent },
       { path: 'bills', component: BillsComponent },
       { path: 'statements', component: StatementsComponent },
