@@ -310,12 +310,12 @@ public class TransactionService {
     }
 
     public void executeStandingOrder(com.bankingsystem.transaction.entity.StandingOrder order) {
+        AccountDto sender = getAccountOrThrow(order.getFromAccountId());
         String idempotencyKey = "standing-order-" + order.getId() + "-" + order.getNextExecutionDate();
-        if (findDuplicate(idempotencyKey) != null) {
+        if (findDuplicate(sender.getCustomerId(), idempotencyKey) != null) {
             log.info("Standing order {} for {} has already been paid", order.getId(), order.getNextExecutionDate());
             return;
         }
-        AccountDto sender = getAccountOrThrow(order.getFromAccountId());
         AccountDto receiver = getAccountOrThrow(order.getToAccountId());
         transferInternal(sender, receiver, order.getAmount(),
                 order.getDescription() != null ? order.getDescription() : "Standing order",
