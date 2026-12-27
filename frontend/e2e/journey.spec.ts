@@ -379,8 +379,17 @@ test('complete banking journey', async ({ page }) => {
     expect(created.ok()).toBeTruthy();
     const otherAccount = (await created.json()).data;
 
+    // an account opened by a customer opens empty, whatever balance the request asked for
+    const rich = await other.post('/account-service/api/v1/accounts', {
+      headers: { Authorization: `Bearer ${otherToken}` },
+      data: { customerId: otherCustomerId, accountType: 'CURRENT', balance: 1000000, active: true }
+    });
+    expect(rich.ok()).toBeTruthy();
+    expect(Number((await rich.json()).data.balance)).toBe(0);
+
     // this customer's own token must not be able to add money to that account
     const token = await page.evaluate(() => localStorage.getItem('accessToken'));
+    const me = await page.evaluate(() => localStorage.getItem('customerId'));
     const steal = await request.newContext();
     const credit = await steal.post(`/account-service/api/v1/accounts/${otherAccount.id}/credit`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -393,7 +402,29 @@ test('complete banking journey', async ({ page }) => {
     });
     expect(bank.status()).toBe(403);
 
-    // and a normal transfer to that customer still goes through
+    // not even their own account: a customer does not create money
+    const mine = (await (await steal.get(`/account-service/api/v1/accounts/customer/${me}`)).json()).data[0];
+    const own = await steal.post(`/account-service/api/v1/accounts/${mine.id}/credit`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { amount: 1000 }
+    });
+    expect(own.status()).toBe(403);
+
+    // the bank still credits, through an administrator acting as the bank
+    const adminLogin = await steal.post('/user-service/api/v1/auth/login', { data: ADMIN });
+    const adminToken = (await adminLogin.json()).data.accessToken;
+    const byAdmin = await steal.post(`/account-service/api/v1/accounts/${mine.id}/credit`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: { amount: 5 }
+    });
+    expect(byAdmin.ok()).toBeTruthy();
+
+    // and a normal transfer to that customer still goes through (the code is proved in 5g, so it
+    // is off here: this step is about the credit path)
+    await steal.put('/transaction-service/api/v1/transfer-limits', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { dailyLimit: 5000, monthlyLimit: 20000, confirmTransfers: false }
+    });
     await page.goto('/transfer');
     await page.getByRole('button', { name: 'To an account number' }).click();
     await page.getByLabel('Destination account number').fill(otherAccount.accountNumber);
@@ -401,6 +432,10 @@ test('complete banking journey', async ({ page }) => {
     await page.getByLabel('Description').fill('To another customer');
     await page.getByRole('button', { name: 'Submit' }).click();
     await expect(page.getByText('Transfer completed.')).toBeVisible();
+    await steal.put('/transaction-service/api/v1/transfer-limits', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { dailyLimit: 5000, monthlyLimit: 20000, confirmTransfers: true }
+    });
     await steal.dispose();
     await other.dispose();
   }
