@@ -1,10 +1,13 @@
 package com.bankingsystem.card.exception;
 
-public class TransferFailedException extends RuntimeException {
+import com.bankingsystem.contract.ApiFailure;
+import org.springframework.http.HttpStatus;
+
+public class TransferFailedException extends ApiFailure {
     public TransferFailedException() {
-        super();
+        super(HttpStatus.BAD_GATEWAY, "TRANSFER_FAILED", "TransferFailed");
     }
     public TransferFailedException(String message) {
-        super(message);
+        super(HttpStatus.BAD_GATEWAY, "TRANSFER_FAILED", message);
     }
 }

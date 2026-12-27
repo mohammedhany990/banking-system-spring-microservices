@@ -38,8 +38,45 @@ function totpCode(secret: string): string {
   return code.toString().padStart(6, '0');
 }
 
+async function setLanguage(page: Page, language: 'العربية' | 'English') {
+  const layout = page.locator('.layout');
+  // Below 860px the switcher only exists inside the drawer, and the drawer covers the menu button while open.
+  const drawerLayout = (page.viewportSize()?.width ?? 1280) <= 860;
+  const drawerWasOpen = drawerLayout && await layout.evaluate(el => el.classList.contains('menu-open'));
+  if (drawerLayout && !drawerWasOpen) {
+    await page.locator('.menu-btn').click();
+  }
+  if (drawerLayout) {
+    await expect(layout).toHaveClass(/menu-open/);
+  }
+  const languageButton = page.getByRole('button', { name: language, exact: true });
+  await expect(languageButton).toBeVisible();
+  await languageButton.click();
+  if (drawerLayout && !drawerWasOpen) {
+    await page.locator('.sidebar-close').click();
+    await expect(layout).not.toHaveClass(/menu-open/);
+    // The drawer slides for 280ms; screenshots taken inside that window catch it half open.
+    await page.waitForTimeout(350);
+  }
+}
+
 async function shot(page: Page, name: string) {
+  const currentLanguage = await page.locator('html').getAttribute('lang');
+  if (currentLanguage === 'ar') {
+    await page.screenshot({ path: `e2e/screenshots/${name}-ar.png`, fullPage: true });
+    await setLanguage(page, 'English');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await page.screenshot({ path: `e2e/screenshots/${name}.png`, fullPage: true });
+    await setLanguage(page, 'العربية');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    return;
+  }
   await page.screenshot({ path: `e2e/screenshots/${name}.png`, fullPage: true });
+  await setLanguage(page, 'العربية');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.screenshot({ path: `e2e/screenshots/${name}-ar.png`, fullPage: true });
+  await setLanguage(page, 'English');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 }
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -96,7 +133,13 @@ test('complete banking journey', async ({ page }) => {
 
   // 2. Open two accounts
   await page.goto('/accounts');
-  await page.getByRole('button', { name: 'Submit' }).click();
+  console.log('customerId in storage: ' + await page.evaluate(() => localStorage.getItem('customerId')));
+  const [firstOpen] = await Promise.all([
+    page.waitForResponse(r => r.url().includes('/api/v1/accounts') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Submit' }).click(),
+  ]);
+  console.log('POST accounts -> ' + firstOpen.status() + ' ' + (await firstOpen.text()).slice(0, 400));
+  await shot(page, '03a-accounts-after-open');
   await expect(page.getByText('Account opened successfully.')).toBeVisible();
   await page.getByLabel('Type').selectOption('CURRENT');
   await page.getByRole('button', { name: 'Submit' }).click();
@@ -130,7 +173,7 @@ test('complete banking journey', async ({ page }) => {
   // 5. Account history and CSV download from the account page
   await page.goto('/accounts');
   await page.locator('.acct-link').first().click();
-  await expect(page.getByRole('heading', { name: /SAVINGS/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /savings/i })).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toBeVisible();
   await shot(page, '06-account-history');
   const [download] = await Promise.all([
@@ -139,13 +182,33 @@ test('complete banking journey', async ({ page }) => {
   ]);
   expect(download.suggestedFilename()).toContain('statement-');
 
+  // 5b. The history filters narrow the table, and clearing brings it back
+  const allRows = await page.locator('.table tbody tr').count();
+  await page.getByLabel('Type').selectOption('DEPOSIT');
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page.locator('.table tbody tr').first()).toBeVisible();
+  const depositRows = await page.locator('.table tbody tr').count();
+  expect(depositRows).toBeLessThanOrEqual(allRows);
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(page.locator('.table tbody tr')).toHaveCount(allRows);
+
+  // 5c. The statement page stands on its own: account, IBAN, period, running balance, page number
+  await page.getByRole('link', { name: 'Statement', exact: true }).click();
+  await expect(page).toHaveURL(/\/statement/);
+  await expect(page.getByRole('heading', { name: 'Account statement' })).toBeVisible();
+  await expect(page.locator('.statement-account')).toContainText('IBAN');
+  await expect(page.getByText('All transactions to date')).toBeVisible();
+  await expect(page.locator('.statement-table thead')).toContainText('Balance');
+  await expect(page.locator('.statement-foot .page-number')).toContainText('Page 1 / 1');
+  await shot(page, '06b-statement');
+
   // 6. Cards: issue and freeze
   await page.goto('/cards');
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Card issued.')).toBeVisible();
   await expect(page.locator('.bank-card').first()).toBeVisible();
   await page.getByRole('button', { name: 'Freeze' }).first().click();
-  await expect(page.locator('.bank-card .badge', { hasText: 'FROZEN' }).first()).toBeVisible();
+  await expect(page.locator('.bank-card .badge', { hasText: 'Frozen' }).first()).toBeVisible();
   await shot(page, '07-cards-frozen');
 
   // 7. Loans: calculator and application
@@ -197,7 +260,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Pay bill' }).click();
   await expect(page.getByText('Bill paid.')).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toContainText('INV-1001');
-  await expect(page.locator('.table tbody tr').first()).toContainText('SUCCESS');
+  await expect(page.locator('.table tbody tr').first()).toContainText('Paid');
   await shot(page, '11-bills');
 
   // 11. Statements page: pick an account and download the CSV
@@ -249,12 +312,12 @@ test('complete banking journey', async ({ page }) => {
   await signOut(page);
   await signIn(page, USER.username, USER.password, secret);
   await page.goto('/loans');
-  const approvedLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'APPROVED' });
+  const approvedLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Approved' });
   await expect(approvedLoan).toBeVisible();
   await approvedLoan.getByRole('button', { name: 'Repayment schedule' }).click();
   await expect(approvedLoan.locator('.table tbody tr')).toHaveCount(12);
   await expect(approvedLoan.locator('.table tbody tr').first()).toContainText(/\d+\.\d{2}/);
-  await expect(approvedLoan.locator('.table tbody tr').first()).toContainText('PENDING');
+  await expect(approvedLoan.locator('.table tbody tr').first()).toContainText('Not paid');
   await shot(page, '16-loan-schedule');
 
   // 16. Dark theme across the inner pages
@@ -288,9 +351,14 @@ test('complete banking journey', async ({ page }) => {
     await page.setViewportSize(vp);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
+    // The recent list is a paged call; a page that failed to load must not read as "no transactions".
+    await expect(page.locator('.tx-row').first()).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.goto('/transfer');
     await expectNoHorizontalScroll(page);
+    if (vp.width === 375) {
+      await page.screenshot({ path: 'e2e/screenshots/25-mobile-transfer.png', fullPage: true });
+    }
   }
 
   // 19. Phone: the drawer opens, lists every page, navigates and closes

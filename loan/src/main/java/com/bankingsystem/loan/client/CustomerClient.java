@@ -1,7 +1,7 @@
 package com.bankingsystem.loan.client;
 
 import com.bankingsystem.loan.dto.CustomerDto;
-import com.bankingsystem.loan.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

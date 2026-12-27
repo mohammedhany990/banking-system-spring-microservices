@@ -133,6 +133,53 @@ Every setting is an environment variable documented in `.env.example`. The compo
 
 Secrets live only in your local `.env` (gitignored). The repo never carries real credentials.
 
+## Metrics and tracing
+
+Every service answers `/actuator/prometheus`. Read one service directly, or through the gateway:
+
+```bash
+curl -s http://localhost:8888/account-service/actuator/prometheus | grep '^http_server_requests'
+```
+
+What is there: request rate and latency per endpoint, error rate (by status, and by our own
+`bank_api_failures_total` counter keyed by the failure code), HikariCP connection pool
+saturation, and the JVM basics. Logback event counters, HTTP sessions, JVM class counts and
+process file descriptors are switched off: they are noise for this project.
+
+Every log line carries the service name, trace id and span id, and the browser starts the
+trace, so a failing call in the UI shows the trace id of that call under the error message.
+One id, then:
+
+```bash
+docker compose logs | grep <trace-id>
+```
+
+### Statements and PDF
+
+The statement page prints through the browser: Print / Save as PDF opens the browser's dialog
+and the file comes from its own engine. That is deliberate, not a shortcut. A server-side PDF
+library renders Arabic letters unjoined and in the wrong order, and I checked that by building
+one and looking at the page: the Arabic was missing and only the numbers came through. The
+browser shapes both languages correctly.
+
+If a one-click server-generated PDF is wanted later, the honest route is a headless browser in
+the stack, because the shaping is the part that fails, not the PDF writing.
+
+### Seeing the waterfall (optional)
+
+The Zipkin container is behind a compose profile and does not start by default. It is one
+container with no storage backend to run, and on a laptop that already carries Postgres,
+Redis, RabbitMQ and seven services it should not be memory nobody asked for.
+
+```bash
+TRACING_EXPORT=true docker compose --profile tracing up -d
+# then open http://localhost:9411
+```
+
+Stop exporting with `docker compose stop zipkin` and unset `TRACING_EXPORT`, or just start
+the stack without the profile. With export off, the services still trace and still write
+trace ids to their logs; only the export to Zipkin is off.
+
 ## Local development (without Docker)
 
 You need Java 21, Maven (wrapper included), Node 20, PostgreSQL 16 and RabbitMQ.
@@ -167,7 +214,7 @@ config-repo/      Centralized per-service configuration
 eureka-server/    Service discovery
 user/             Auth, users, 2FA, refresh tokens, audit trail
 customer/         Customer profiles
-bankaccount/      Accounts and atomic balance operations
+account/          Accounts and atomic balance operations
 transaction/      Transfers, history, statements, beneficiaries, standing orders, bill pay
 card/             Card issuing and management
 loan/             Loans, calculator, repayment schedules

@@ -59,7 +59,7 @@ A service starts with or without the config server; the config server is where o
 ## 4. Money correctness
 
 - Balances change only through atomic single-statement `UPDATE ... SET balance = balance + ?` / `- ?` statements with a floor check (`balance >= amount` for debits). There is no "set absolute balance" endpoint.
-- A 32-thread Testcontainers race test (`BankAccountConcurrencyIT`) proves concurrent debits never drive a balance negative; it runs on CI where Docker is available.
+- A 32-thread Testcontainers race test (`AccountConcurrencyIT`) proves concurrent debits never drive a balance negative; it runs on CI where Docker is available.
 - Transfers debit the sender, credit the receiver, and compensate the sender if the credit fails, recording both legs.
 - Money operations accept an `Idempotency-Key` header; duplicate submissions return the original result instead of double-charging (unique constraint backed).
 - Insufficient funds returns HTTP 422; accessing another customer's resource returns 403.
@@ -76,8 +76,8 @@ All responses except loans and the CSV statement use the envelope `{ "success", 
 | | `GET .../auth/me` | current profile |
 | | `POST .../auth/totp/setup`, `.../totp/enable`, `.../totp/disable` | 2FA lifecycle |
 | | `POST .../auth/change-password` | |
-| Accounts | `GET /bank-account-service/api/v1/bank-accounts/customer/{id}` | own accounts |
-| | `POST /api/v1/bank-accounts` | open account |
+| Accounts | `GET /account-service/api/v1/accounts/customer/{id}` | own accounts |
+| | `POST /api/v1/accounts` | open account |
 | | `PATCH .../{id}/activate`, `.../{id}/deactivate` | |
 | Transactions | `POST /transaction-service/api/v1/transactions/deposit|withdraw|transfer` | `Idempotency-Key` header |
 | | `GET .../transactions/account/{id}?from&to&page&size` | paged history |

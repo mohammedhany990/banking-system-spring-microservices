@@ -1,14 +1,24 @@
 package com.bankingsystem.notification.controller;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.UUID;
 
-import com.bankingsystem.notification.service.NotificationService;
+import jakarta.validation.Valid;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
+
+import com.bankingsystem.notification.service.NotificationDeliveryService;
+import com.bankingsystem.notification.service.NotificationPublisher;
+import com.bankingsystem.notification.service.NotificationService;
 import com.bankingsystem.notification.dto.CreateNotificationDto;
 import com.bankingsystem.notification.dto.NotificationDto;
-import com.bankingsystem.notification.helper.ApiResponse;
+import com.bankingsystem.notification.dto.PasswordResetEmailRequest;
+import com.bankingsystem.contract.ApiResponse;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -17,6 +27,11 @@ import lombok.RequiredArgsConstructor;
 public class NotificationController {
 
     private final NotificationService notificationService;
+    private final NotificationPublisher notificationPublisher;
+    private final NotificationDeliveryService notificationDeliveryService;
+
+    @Value("${PASSWORD_RESET_NOTIFICATION_TOKEN:}")
+    private String passwordResetNotificationToken;
 
     @PostMapping
     public ResponseEntity<ApiResponse<Void>> createNotification(
@@ -29,6 +44,25 @@ public class NotificationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+
+    @PostMapping("/internal/password-reset-email")
+    public ResponseEntity<Void> sendPasswordResetEmail(
+            @RequestHeader(value = "X-Password-Reset-Notification-Token", required = false) String suppliedToken,
+            @Valid @RequestBody PasswordResetEmailRequest request) {
+        if (!StringUtils.hasText(passwordResetNotificationToken)) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        if (!StringUtils.hasText(suppliedToken)
+                || !MessageDigest.isEqual(passwordResetNotificationToken.getBytes(StandardCharsets.UTF_8),
+                        suppliedToken.getBytes(StandardCharsets.UTF_8))) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!notificationDeliveryService.isEmailEnabled()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        notificationPublisher.sendPasswordResetEmail(request);
+        return ResponseEntity.accepted().build();
+    }
 
     @GetMapping("/customer/{customerId}")
     public ResponseEntity<ApiResponse<List<NotificationDto>>> getNotificationsByCustomerId(

@@ -1,7 +1,10 @@
 package com.bankingsystem.transaction.exception;
 
-public class TransactionNotFoundException extends RuntimeException {
+import com.bankingsystem.contract.ApiFailure;
+import org.springframework.http.HttpStatus;
+
+public class TransactionNotFoundException extends ApiFailure {
     public TransactionNotFoundException(String message) {
-        super(message);
+        super(HttpStatus.NOT_FOUND, "TRANSACTION_NOT_FOUND", message);
     }
 }

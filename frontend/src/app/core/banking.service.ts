@@ -3,13 +3,16 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { ApiService, API } from './api.service';
 
-export interface BankAccount {
+export interface Account {
   id: number;
   customerId: number;
   accountNumber: string;
+  iban?: string;
   balance: number;
   accountType: string;
   active: boolean;
+  openingStatus?: string;
+  decisionReason?: string;
 }
 
 export interface TransactionItem {
@@ -91,7 +94,7 @@ export interface BankCard {
 export interface Loan {
   id: number;
   customerId: number;
-  bankAccountId: number;
+  accountId: number;
   amount: number;
   termInMonths: number;
   interestRate: number;
@@ -147,21 +150,21 @@ export class BankingService {
   private api = inject(ApiService);
   private http = inject(HttpClient);
 
-  getMyAccounts(customerId: number): Observable<BankAccount[]> {
-    return this.api.get<BankAccount[]>(`/bank-account-service/api/v1/bank-accounts/customer/${customerId}`);
+  getMyAccounts(customerId: number): Observable<Account[]> {
+    return this.api.get<Account[]>(`/account-service/api/v1/accounts/customer/${customerId}`);
   }
 
-  getAccount(id: number): Observable<BankAccount> {
-    return this.api.get<BankAccount>(`/bank-account-service/api/v1/bank-accounts/${id}`);
+  getAccount(id: number): Observable<Account> {
+    return this.api.get<Account>(`/account-service/api/v1/accounts/${id}`);
   }
 
-  createAccount(customerId: number, accountType: string): Observable<BankAccount> {
-    return this.api.post<BankAccount>('/bank-account-service/api/v1/bank-accounts',
+  createAccount(customerId: number, accountType: string): Observable<Account> {
+    return this.api.post<Account>('/account-service/api/v1/accounts',
       { customerId, accountType, balance: 0, active: true });
   }
 
-  setAccountActive(id: number, active: boolean): Observable<BankAccount> {
-    return this.api.patch<BankAccount>(`/bank-account-service/api/v1/bank-accounts/${id}/${active ? 'activate' : 'deactivate'}`);
+  setAccountActive(id: number, active: boolean): Observable<Account> {
+    return this.api.patch<Account>(`/account-service/api/v1/accounts/${id}/${active ? 'activate' : 'deactivate'}`);
   }
 
   deposit(accountId: number, amount: number, description: string, key: string): Observable<TransactionItem> {
@@ -179,10 +182,21 @@ export class BankingService {
       { fromAccountId, toAccountId, amount, description }, key);
   }
 
-  history(accountId: number, from: string | null, to: string | null, page: number, size: number): Observable<Page<TransactionItem>> {
+  transferToAccount(fromAccountId: number, toAccountNumber: string, amount: number, description: string,
+      key: string): Observable<TransactionItem> {
+    return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/transfer-to-account',
+      { fromAccountId, toAccountNumber, amount, description }, key);
+  }
+
+  history(accountId: number, from: string | null, to: string | null, page: number, size: number,
+      filters: { type?: string; minAmount?: number; maxAmount?: number; search?: string } = {}): Observable<Page<TransactionItem>> {
     const params: Record<string, string | number> = { page, size };
     if (from) { params['from'] = from; }
     if (to) { params['to'] = to; }
+    if (filters.type) { params['type'] = filters.type; }
+    if (filters.minAmount != null) { params['minAmount'] = filters.minAmount; }
+    if (filters.maxAmount != null) { params['maxAmount'] = filters.maxAmount; }
+    if (filters.search) { params['search'] = filters.search; }
     return this.api.get<Page<TransactionItem>>(`/transaction-service/api/v1/transactions/account/${accountId}`, params);
   }
 
@@ -260,9 +274,9 @@ export class BankingService {
     return this.http.get<Loan[]>(`${API}/loan-service/api/v1/loans/customer/${customerId}`);
   }
 
-  applyLoan(customerId: number, bankAccountId: number, amount: number, termInMonths: number, interestRate: number): Observable<Loan> {
+  applyLoan(customerId: number, accountId: number, amount: number, termInMonths: number, interestRate: number): Observable<Loan> {
     return this.http.post<Loan>(`${API}/loan-service/api/v1/loans/apply`,
-      { customerId, bankAccountId, amount, termInMonths, interestRate });
+      { customerId, accountId, amount, termInMonths, interestRate });
   }
 
   loanQuote(amount: number, termInMonths: number, interestRate: number): Observable<LoanQuote> {

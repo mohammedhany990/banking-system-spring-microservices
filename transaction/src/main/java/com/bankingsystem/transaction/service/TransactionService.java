@@ -11,19 +11,24 @@ import com.bankingsystem.transaction.exception.ForbiddenOperationException;
 import com.bankingsystem.transaction.exception.InsufficientBalanceException;
 import com.bankingsystem.transaction.exception.InvalidTransactionException;
 import com.bankingsystem.transaction.exception.TransferException;
-import com.bankingsystem.transaction.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.contract.PageResponse;
 import com.bankingsystem.transaction.helper.CallerIdentity;
-import com.bankingsystem.transaction.repository.TransactionRepo;
+import com.bankingsystem.transaction.repository.TransactionRepository;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import jakarta.persistence.criteria.Predicate;
+
 import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -33,7 +38,7 @@ import java.util.UUID;
 @Slf4j
 public class TransactionService {
 
-    private final TransactionRepo transactionRepo;
+    private final TransactionRepository transactionRepository;
     private final AccountClient accountClient;
     private final CustomerClient customerClient;
     private final NotificationClient notificationClient;
@@ -46,20 +51,20 @@ public class TransactionService {
             return duplicateResponse(duplicate);
         }
 
-        BankAccountDto account = getAccountOrThrow(request.getAccountId());
+        AccountDto account = getAccountOrThrow(request.getAccountId());
         CallerIdentity.requireOwnership(account.getCustomerId());
         if (!account.isActive()) {
             throw new InvalidTransactionException("Cannot deposit to an inactive account");
         }
         CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
-        BankAccountDto updated = creditAccount(account.getId(), request.getAmount());
+        AccountDto updated = creditAccount(account.getId(), request.getAmount());
 
         Transaction transaction = saveTransaction(Transaction.builder()
                 .accountId(account.getId())
                 .amount(request.getAmount())
                 .type(TransactionType.DEPOSIT)
-                .status(TransactionStatus.SUCCESS)
+                .status(TransactionStatus.COMPLETED)
                 .description(request.getDescription())
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
@@ -81,20 +86,20 @@ public class TransactionService {
             return duplicateResponse(duplicate);
         }
 
-        BankAccountDto account = getAccountOrThrow(request.getAccountId());
+        AccountDto account = getAccountOrThrow(request.getAccountId());
         CallerIdentity.requireOwnership(account.getCustomerId());
         if (!account.isActive()) {
             throw new InvalidTransactionException("Cannot withdraw from an inactive account");
         }
         CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
-        BankAccountDto updated = debitAccount(account.getId(), request.getAmount());
+        AccountDto updated = debitAccount(account.getId(), request.getAmount());
 
         Transaction transaction = saveTransaction(Transaction.builder()
                 .accountId(account.getId())
                 .amount(request.getAmount())
                 .type(TransactionType.WITHDRAWAL)
-                .status(TransactionStatus.SUCCESS)
+                .status(TransactionStatus.COMPLETED)
                 .description(request.getDescription())
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
@@ -123,13 +128,51 @@ public class TransactionService {
             return duplicateResponse(duplicate);
         }
 
-        BankAccountDto sender = getAccountOrThrow(request.getFromAccountId());
+        AccountDto sender = getAccountOrThrow(request.getFromAccountId());
         CallerIdentity.requireOwnership(sender.getCustomerId());
         return transferInternal(sender, getAccountOrThrow(request.getToAccountId()), request.getAmount(),
                 request.getDescription(), idempotencyKey);
     }
 
-    public TransactionResponse transferInternal(BankAccountDto sender, BankAccountDto receiver, BigDecimal amount,
+    /**
+     * A transfer to an account number: a saved payee or someone else's account. The number is
+     * resolved by the account service, which is the only place that knows what an account
+     * number means, and the same atomic move is used as for a transfer between own accounts.
+     */
+    public TransactionResponse transferToAccount(TransferToAccountRequest request, String idempotencyKey) {
+        if (request == null || request.getFromAccountId() == null || request.getAmount() == null
+                || request.getAmount().compareTo(BigDecimal.ZERO) <= 0
+                || request.getToAccountNumber() == null || request.getToAccountNumber().isBlank()) {
+            throw new InvalidTransactionException("A source account, a destination account number and a positive amount are required");
+        }
+        Transaction duplicate = findDuplicate(idempotencyKey);
+        if (duplicate != null) {
+            return duplicateResponse(duplicate);
+        }
+
+        AccountDto sender = getAccountOrThrow(request.getFromAccountId());
+        CallerIdentity.requireOwnership(sender.getCustomerId());
+
+        AccountDto receiver;
+        try {
+            ApiResponse<AccountDto> resolved = accountClient.resolve(request.getToAccountNumber().trim());
+            receiver = resolved == null ? null : resolved.getData();
+        } catch (FeignException.NotFound e) {
+            throw new InvalidTransactionException("No account matches that number");
+        }
+        if (receiver == null) {
+            throw new InvalidTransactionException("No account matches that number");
+        }
+        if (receiver.getId().equals(sender.getId())) {
+            throw new InvalidTransactionException("Cannot transfer to the same account");
+        }
+        String description = request.getDescription() == null || request.getDescription().isBlank()
+                ? "Transfer to " + request.getToAccountNumber().trim()
+                : request.getDescription();
+        return transferInternal(sender, receiver, request.getAmount(), description, idempotencyKey);
+    }
+
+    public TransactionResponse transferInternal(AccountDto sender, AccountDto receiver, BigDecimal amount,
             String description, String idempotencyKey) {
         TransferRequest shim = null;
         if (!sender.isActive()) {
@@ -142,7 +185,7 @@ public class TransactionService {
         CustomerDto senderCustomer = getCustomerOrThrow(sender.getCustomerId());
         CustomerDto receiverCustomer = getCustomerOrThrow(receiver.getCustomerId());
 
-        BankAccountDto updatedSender = debitAccount(sender.getId(), amount);
+        AccountDto updatedSender = debitAccount(sender.getId(), amount);
 
         try {
             creditAccount(receiver.getId(), amount);
@@ -160,7 +203,7 @@ public class TransactionService {
                     .relatedAccountId(receiver.getId())
                     .amount(amount)
                     .type(TransactionType.TRANSFER)
-                    .status(TransactionStatus.FAILED)
+                    .status(TransactionStatus.REJECTED)
                     .description(description)
                     .transactionDate(LocalDateTime.now())
                     .referenceNumber(newReference())
@@ -174,19 +217,19 @@ public class TransactionService {
                 .relatedAccountId(receiver.getId())
                 .amount(amount)
                 .type(TransactionType.TRANSFER)
-                .status(TransactionStatus.SUCCESS)
+                .status(TransactionStatus.COMPLETED)
                 .description(description)
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
                 .build(), idempotencyKey);
 
-        transactionRepo.save(Transaction.builder()
+        transactionRepository.save(Transaction.builder()
                 .accountId(receiver.getId())
                 .relatedAccountId(sender.getId())
                 .amount(amount)
                 .type(TransactionType.TRANSFER)
-                .status(TransactionStatus.SUCCESS)
+                .status(TransactionStatus.COMPLETED)
                 .description(description)
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(senderTransaction.getReferenceNumber())
@@ -203,25 +246,25 @@ public class TransactionService {
                 senderCustomer, "Transfer successful");
     }
 
-    public BankAccountDto getAccountForInternal(Long accountId) {
+    public AccountDto getAccountForInternal(Long accountId) {
         return getAccountOrThrow(accountId);
     }
 
     public void executeStandingOrder(com.bankingsystem.transaction.entity.StandingOrder order) {
-        BankAccountDto sender = getAccountOrThrow(order.getFromAccountId());
-        BankAccountDto receiver = getAccountOrThrow(order.getToAccountId());
+        AccountDto sender = getAccountOrThrow(order.getFromAccountId());
+        AccountDto receiver = getAccountOrThrow(order.getToAccountId());
         transferInternal(sender, receiver, order.getAmount(),
                 order.getDescription() != null ? order.getDescription() : "Standing order",
                 "standing-order-" + order.getId() + "-" + order.getNextExecutionDate());
     }
 
     public void executeBillDebit(Long accountId, BigDecimal amount, String description, String idempotencyKey) {
-        BankAccountDto updated = debitAccount(accountId, amount);
+        AccountDto updated = debitAccount(accountId, amount);
         saveTransaction(Transaction.builder()
                 .accountId(accountId)
                 .amount(amount)
                 .type(TransactionType.BILL_PAYMENT)
-                .status(TransactionStatus.SUCCESS)
+                .status(TransactionStatus.COMPLETED)
                 .description(description)
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
@@ -230,20 +273,66 @@ public class TransactionService {
         log.info("Bill debit of {} on account {} new balance {}", amount, accountId, updated.getBalance());
     }
 
-    public Page<TransactionResponse> getAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
+    public PageResponse<TransactionResponse> getAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
             int page, int size) {
-        BankAccountDto account = getAccountOrThrow(accountId);
+        return searchAccountHistory(accountId, from, to, null, null, null, null, page, size);
+    }
+
+    /**
+     * The account's transactions, narrowed by what the person asked for: a period, a type, an
+     * amount range, or a word that appears in the description or the reference.
+     */
+    public PageResponse<TransactionResponse> searchAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
+            TransactionType type, BigDecimal minAmount, BigDecimal maxAmount, String search,
+            int page, int size) {
+        AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         PageRequest pageable = PageRequest.of(page, Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.DESC, "transactionDate"));
-        Page<Transaction> transactions = (from != null && to != null)
-                ? transactionRepo.findByAccountIdAndTransactionDateBetween(accountId, from, to, pageable)
-                : transactionRepo.findByAccountId(accountId, pageable);
-        return transactions.map(t -> buildResponse(t, null, account.getAccountNumber(), null, null));
+        Page<TransactionResponse> found = transactionRepository.findAll(
+                matching(accountId, from, to, type, minAmount, maxAmount, search), pageable)
+                .map(t -> buildResponse(t, null, account.getAccountNumber(), null, null));
+        return new PageResponse<>(found.getContent(), found.getNumber(), found.getSize(),
+                found.getTotalElements(), found.getTotalPages());
+    }
+
+    /**
+     * The filters as one specification. Each filter is only added when the person set it, so a
+     * request with no filters asks the database nothing beyond the account, and no null travels
+     * into the query as a typed parameter.
+     */
+    private Specification<Transaction> matching(Long accountId, LocalDateTime from, LocalDateTime to,
+            TransactionType type, BigDecimal minAmount, BigDecimal maxAmount, String search) {
+        return (root, query, builder) -> {
+            List<Predicate> conditions = new ArrayList<>();
+            conditions.add(builder.equal(root.get("accountId"), accountId));
+            if (from != null) {
+                conditions.add(builder.greaterThanOrEqualTo(root.get("transactionDate"), from));
+            }
+            if (to != null) {
+                conditions.add(builder.lessThanOrEqualTo(root.get("transactionDate"), to));
+            }
+            if (type != null) {
+                conditions.add(builder.equal(root.get("type"), type));
+            }
+            if (minAmount != null) {
+                conditions.add(builder.greaterThanOrEqualTo(root.get("amount"), minAmount));
+            }
+            if (maxAmount != null) {
+                conditions.add(builder.lessThanOrEqualTo(root.get("amount"), maxAmount));
+            }
+            if (search != null && !search.isBlank()) {
+                String pattern = "%" + search.trim().toLowerCase() + "%";
+                conditions.add(builder.or(
+                        builder.like(builder.lower(root.get("description")), pattern),
+                        builder.like(builder.lower(root.get("referenceNumber")), pattern)));
+            }
+            return builder.and(conditions.toArray(new Predicate[0]));
+        };
     }
 
     public String getAccountStatementCsv(Long accountId, LocalDateTime from, LocalDateTime to) {
-        BankAccountDto account = getAccountOrThrow(accountId);
+        AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         if (from == null) {
             from = LocalDateTime.of(1970, 1, 1, 0, 0);
@@ -251,7 +340,7 @@ public class TransactionService {
         if (to == null) {
             to = LocalDateTime.now();
         }
-        List<Transaction> transactions = transactionRepo
+        List<Transaction> transactions = transactionRepository
                 .findByAccountIdAndTransactionDateBetweenOrderByTransactionDateAsc(accountId, from, to);
         StringBuilder csv = new StringBuilder("date,reference,type,status,amount,related_account,description\n");
         for (Transaction t : transactions) {
@@ -267,9 +356,9 @@ public class TransactionService {
     }
 
     public List<TransactionResponse> getTransactionsByAccountId(Long accountId) {
-        BankAccountDto account = getAccountOrThrow(accountId);
+        AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
-        return transactionRepo.findByAccountId(accountId).stream()
+        return transactionRepository.findByAccountId(accountId).stream()
                 .map(t -> buildResponse(t, null, account.getAccountNumber(), null, null))
                 .toList();
     }
@@ -278,7 +367,7 @@ public class TransactionService {
         if (!CallerIdentity.isAdmin()) {
             throw new ForbiddenOperationException("Only administrators can search across all transactions");
         }
-        return transactionRepo.findByTransactionDateBetween(dateRangeRequest.getFrom(), dateRangeRequest.getTo())
+        return transactionRepository.findByTransactionDateBetween(dateRangeRequest.getFrom(), dateRangeRequest.getTo())
                 .stream()
                 .map(t -> buildResponse(t, null, null, null, null))
                 .toList();
@@ -294,7 +383,7 @@ public class TransactionService {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             return null;
         }
-        return transactionRepo.findByIdempotencyKey(idempotencyKey).orElse(null);
+        return transactionRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
     }
 
     private TransactionResponse duplicateResponse(Transaction existing) {
@@ -305,10 +394,10 @@ public class TransactionService {
 
     private Transaction saveTransaction(Transaction transaction, String idempotencyKey) {
         try {
-            return transactionRepo.save(transaction);
+            return transactionRepository.save(transaction);
         } catch (DataIntegrityViolationException e) {
             if (idempotencyKey != null) {
-                Transaction existing = transactionRepo.findByIdempotencyKey(idempotencyKey).orElse(null);
+                Transaction existing = transactionRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
                 if (existing != null) {
                     return existing;
                 }
@@ -317,9 +406,9 @@ public class TransactionService {
         }
     }
 
-    private BankAccountDto getAccountOrThrow(Long id) {
+    private AccountDto getAccountOrThrow(Long id) {
         try {
-            ApiResponse<BankAccountDto> response = accountClient.getAccountById(id);
+            ApiResponse<AccountDto> response = accountClient.getAccountById(id);
             if (response == null || !response.isSuccess() || response.getData() == null) {
                 throw new InvalidTransactionException("Account not found for id: " + id);
             }
@@ -339,9 +428,9 @@ public class TransactionService {
         return response.getData();
     }
 
-    private BankAccountDto debitAccount(Long accountId, BigDecimal amount) {
+    private AccountDto debitAccount(Long accountId, BigDecimal amount) {
         try {
-            ApiResponse<BankAccountDto> response = accountClient.debit(accountId, new AmountRequest(amount));
+            ApiResponse<AccountDto> response = accountClient.debit(accountId, new AmountRequest(amount));
             if (response == null || !response.isSuccess() || response.getData() == null) {
                 throw new IllegalStateException("Account service is unavailable");
             }
@@ -353,8 +442,8 @@ public class TransactionService {
         }
     }
 
-    private BankAccountDto creditAccount(Long accountId, BigDecimal amount) {
-        ApiResponse<BankAccountDto> response = accountClient.credit(accountId, new AmountRequest(amount));
+    private AccountDto creditAccount(Long accountId, BigDecimal amount) {
+        ApiResponse<AccountDto> response = accountClient.credit(accountId, new AmountRequest(amount));
         if (response == null || !response.isSuccess() || response.getData() == null) {
             throw new IllegalStateException("Account service is unavailable");
         }
@@ -375,7 +464,7 @@ public class TransactionService {
                 .referenceNumber(transaction.getReferenceNumber())
                 .customerName(customer == null ? null : customer.getFullName())
                 .accountNumber(accountNumber == null ? null : mask(accountNumber))
-                .success(transaction.getStatus() == TransactionStatus.SUCCESS)
+                .success(transaction.getStatus() == TransactionStatus.COMPLETED)
                 .message(message)
                 .build();
     }

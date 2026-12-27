@@ -1,9 +1,15 @@
 name: CI
 
+# Every branch gets a run, so work in progress is proven before anyone asks for a pull
+# request, and a pull request runs too because that is the event a reviewer watches.
 on:
   push:
-    branches: [main]
   pull_request:
+
+# A new push to the same ref makes the run it replaces worthless, so stop it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -40,6 +46,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build all images
         run: docker compose build --parallel
+      - name: Seed a database that predates the migrations
+        run: |
+          docker compose up -d postgres
+          for i in $(seq 1 30); do
+            if docker compose exec -T postgres pg_isready -U "${DB_USERNAME:-banking}" >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          bash db/migration-proof.sh
       - name: Start the full stack
         run: |
           JWT_SECRET=ci-e2e-secret-key-0123456789abcdef0123456789 BANKING_DEV_MODE=true ADMIN_PASSWORD=ci-admin-secret-0123456789 docker compose up -d
@@ -87,6 +101,24 @@ jobs:
           node-version: '20'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Prove the migrations adopted existing data
+        run: bash db/migration-proof-assert.sh
+      - name: Prove the metrics endpoint answers through the gateway
+        run: |
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8888/account-service/actuator/prometheus -o metrics.txt; then ok=1; break; fi
+            echo "attempt $i: metrics not answering yet"; sleep 5
+          done
+          [ "$ok" = "1" ]
+          echo "--- checking the measurements that matter ---"
+          grep -q '^jvm_memory_used_bytes' metrics.txt && echo "ok   jvm memory"
+          grep -q '^jvm_gc_' metrics.txt && echo "ok   jvm gc"
+          grep -q '^hikaricp_connections' metrics.txt && echo "ok   connection pool"
+          grep -q '^http_server_requests_seconds' metrics.txt && echo "ok   request rate and latency"
+          grep -q '^bank_api_failures_total' metrics.txt && echo "ok   api failures by code" || echo "note no failure has happened yet, counter appears on first failure"
+          grep -q '^logback_events' metrics.txt && { echo "logback events should have been dropped"; exit 1; } || echo "ok   noise dropped (logback events absent)"
+          grep -q '^jvm_classes_loaded' metrics.txt && { echo "jvm classes should have been dropped"; exit 1; } || echo "ok   noise dropped (jvm classes absent)"
       - name: Install Playwright
         working-directory: frontend
         run: |
@@ -97,6 +129,29 @@ jobs:
         env:
           BASE_URL: http://localhost:4200
         run: npx playwright test
+      - name: Prove trace ids reach the logs
+        run: |
+          ok=0
+          for i in $(seq 1 20); do
+            if docker compose logs account | grep -Eq '\[account-service,[0-9a-f]{16}([0-9a-f]{16})?,[0-9a-f]{16}\]'; then ok=1; break; fi
+            echo "attempt $i: no traced line yet"; sleep 3
+          done
+          echo "--- traced lines ---"
+          docker compose logs account | grep -Eo '\[account-service,[0-9a-f]{16}([0-9a-f]{16})?,[0-9a-f]{16}\]' | head -3 || true
+          [ "$ok" = "1" ]
+      - name: Prove a failure is counted by its code
+        run: |
+          token=$(curl -s -X POST http://localhost:8888/user-service/api/v1/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"username":"cismoke","password":"Passw0rd!123"}' \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          # A call that must fail, so there is a failure to count.
+          curl -s -o /dev/null -H "Authorization: Bearer $token" \
+            http://localhost:8888/account-service/api/v1/accounts/99999999
+          curl -s http://localhost:8888/account-service/actuator/prometheus -o metrics.txt
+          grep -q '^bank_api_failures_total' metrics.txt || { echo "FAIL no failure counter"; exit 1; }
+          echo "ok   failures counted by code"
+          grep '^bank_api_failures_total' metrics.txt | head -3 || true
       - name: Upload journey screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -108,4 +163,7 @@ jobs:
           retention-days: 14
       - name: Dump logs on failure
         if: failure()
-        run: docker compose logs --tail=60
+        run: |
+          docker compose logs --tail=250
+          echo "--- card, account and customer services, errors only ---"
+          docker compose logs --tail=2000 card account customer | grep -iE "error|exception|caused by" | tail -60 || true

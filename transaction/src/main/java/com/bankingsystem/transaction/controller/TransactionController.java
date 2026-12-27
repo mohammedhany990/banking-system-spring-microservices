@@ -1,9 +1,9 @@
 package com.bankingsystem.transaction.controller;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -21,8 +21,11 @@ import com.bankingsystem.transaction.dto.DepositRequest;
 import com.bankingsystem.transaction.dto.TransactionDateRangeRequest;
 import com.bankingsystem.transaction.dto.TransactionResponse;
 import com.bankingsystem.transaction.dto.TransferRequest;
+import com.bankingsystem.transaction.dto.TransferToAccountRequest;
+import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.dto.WithdrawRequest;
-import com.bankingsystem.transaction.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.contract.PageResponse;
 import com.bankingsystem.transaction.service.TransactionService;
 
 import jakarta.validation.Valid;
@@ -68,17 +71,33 @@ public class TransactionController {
                 .build());
     }
 
+    @PostMapping("/transfer-to-account")
+    public ResponseEntity<ApiResponse<TransactionResponse>> transferToAccount(
+            @Valid @RequestBody TransferToAccountRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
+                .success(true)
+                .message("Transfer successful")
+                .data(transactionService.transferToAccount(request, idempotencyKey))
+                .build());
+    }
+
     @GetMapping("/account/{accountId}")
-    public ResponseEntity<ApiResponse<Page<TransactionResponse>>> getAccountHistory(
+    public ResponseEntity<ApiResponse<PageResponse<TransactionResponse>>> getAccountHistory(
             @PathVariable Long accountId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+            @RequestParam(required = false) TransactionType type,
+            @RequestParam(required = false) BigDecimal minAmount,
+            @RequestParam(required = false) BigDecimal maxAmount,
+            @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.<Page<TransactionResponse>>builder()
+        return ResponseEntity.ok(ApiResponse.<PageResponse<TransactionResponse>>builder()
                 .success(true)
                 .message("Transactions fetched successfully")
-                .data(transactionService.getAccountHistory(accountId, from, to, page, size))
+                .data(transactionService.searchAccountHistory(
+                        accountId, from, to, type, minAmount, maxAmount, search, page, size))
                 .build());
     }
 

@@ -11,11 +11,11 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class StandingOrderScheduler {
 
-    private final PaymentExtrasService paymentExtrasService;
+    private final StandingOrderService standingOrderService;
 
     @Scheduled(cron = "0 0 * * * *")
     public void runDueStandingOrders() {
-        int executed = paymentExtrasService.executeDueStandingOrders();
+        int executed = standingOrderService.executeDue();
         if (executed > 0) {
             log.info("Executed {} standing orders", executed);
         }

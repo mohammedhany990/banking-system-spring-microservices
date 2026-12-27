@@ -1,7 +1,7 @@
 package com.bankingsystem.loan.client;
 
 import com.bankingsystem.loan.dto.CustomerDto;
-import com.bankingsystem.loan.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import org.springframework.stereotype.Component;
 
 @Component

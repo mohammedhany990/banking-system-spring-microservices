@@ -60,6 +60,14 @@ export class AuthService {
     return this.api.post<UserProfile>('/user-service/api/v1/auth/register', { fullName, username, email, password });
   }
 
+  requestPasswordReset(email: string) {
+    return this.api.post<void>('/user-service/api/v1/auth/forgot-password', { email });
+  }
+
+  resetPassword(email: string, code: string, newPassword: string) {
+    return this.api.post<void>('/user-service/api/v1/auth/reset-password', { email, code, newPassword });
+  }
+
   login(username: string, password: string, totpCode?: string) {
     return this.http.post<{ success: boolean; message: string; data: LoginResponse }>(
       `${API}/user-service/api/v1/auth/login`, { username, password, totpCode }).pipe(

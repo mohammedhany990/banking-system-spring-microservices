@@ -2,20 +2,24 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { BankingService, BankAccount, Page, TransactionItem } from '../../core/banking.service';
+import { BankingService, Account, Page, TransactionItem } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
 
 @Component({
   selector: 'app-account-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
   template: `
   <a routerLink="/accounts" class="muted">← {{ 'common.back' | t }}</a>
   <div *ngIf="account">
-    <h1>{{ account.accountType }} · {{ account.accountNumber }}</h1>
+    <h1>{{ account.accountType | label:'accountType' }} · <span class="num">{{ account.accountNumber | acctNo }}</span></h1>
+    <p class="muted" *ngIf="account.iban">{{ 'accounts.iban' | t }}: <span class="num">{{ account.iban | acctNo:true }}</span></p>
     <div class="stat-card total">
       <div class="stat-label">{{ 'accounts.balance' | t }}</div>
-      <div class="stat-value">{{ account.balance | number:'1.2-2' }} <span>{{ 'common.egp' | t }}</span></div>
+      <div class="stat-value"><span>{{ account.balance | money }}</span></div>
     </div>
 
     <h2>{{ 'accountDetail.history' | t }}</h2>
@@ -23,8 +27,25 @@ import { TranslatePipe } from '../../core/translate.pipe';
       <div class="form-row">
         <label>{{ 'statements.start' | t }}<input type="date" [(ngModel)]="from" (change)="loadPage(0)"></label>
         <label>{{ 'statements.end' | t }}<input type="date" [(ngModel)]="to" (change)="loadPage(0)"></label>
+        <label>{{ 'history.type' | t }}
+          <select [(ngModel)]="type" (change)="loadPage(0)">
+            <option value="">{{ 'history.anyType' | t }}</option>
+            <option value="DEPOSIT">{{ 'txnType.deposit' | t }}</option>
+            <option value="WITHDRAWAL">{{ 'txnType.withdraw' | t }}</option>
+            <option value="TRANSFER">{{ 'txnType.transfer' | t }}</option>
+            <option value="BILL_PAYMENT">{{ 'txnType.billPayment' | t }}</option>
+          </select>
+        </label>
+        <label>{{ 'history.fromAmount' | t }}<input type="number" min="0" step="0.01" [(ngModel)]="minAmount" (change)="loadPage(0)"></label>
+        <label>{{ 'history.toAmount' | t }}<input type="number" min="0" step="0.01" [(ngModel)]="maxAmount" (change)="loadPage(0)"></label>
+        <label>{{ 'history.search' | t }}<input type="text" [(ngModel)]="search" (keyup.enter)="loadPage(0)" [placeholder]="'history.searchHint' | t"></label>
+        <button class="inline-btn" (click)="loadPage(0)">{{ 'history.apply' | t }}</button>
+        <button class="link" (click)="clearFilters()">{{ 'history.clear' | t }}</button>
         <button class="inline-btn" (click)="downloadCsv()">{{ 'statements.downloadCsv' | t }}</button>
+        <a class="inline-btn" [routerLink]="['/accounts', id, 'statement']"
+           [queryParams]="{ from: from || null, to: to || null }">{{ 'statements.openPdf' | t }}</a>
       </div>
+      <div class="error" *ngIf="historyError">{{ historyError | t }}</div>
       <table class="table" *ngIf="page && page.content.length > 0">
         <thead><tr>
           <th>{{ 'common.date' | t }}</th><th>{{ 'common.description' | t }}</th>
@@ -32,14 +53,14 @@ import { TranslatePipe } from '../../core/translate.pipe';
         </tr></thead>
         <tbody>
           <tr *ngFor="let tx of page.content">
-            <td>{{ tx.transactionDate | date:'yyyy-MM-dd HH:mm' }}</td>
-            <td>{{ tx.transactionType }} · {{ tx.referenceNumber }}</td>
-            <td [class.neg]="tx.transactionType !== 'DEPOSIT'"><span class="amount-cell">{{ tx.transactionType === 'DEPOSIT' ? '+' : '-' }}{{ tx.amount | number:'1.2-2' }}</span></td>
-            <td><span class="badge" [class.off]="tx.transactionStatus !== 'SUCCESS'">{{ tx.transactionStatus }}</span></td>
+            <td>{{ tx.transactionDate | localDate:'datetime' }}</td>
+            <td>{{ tx.transactionType | label:'txnType' }} · {{ tx.referenceNumber | acctNo }}</td>
+            <td [class.neg]="tx.transactionType !== 'DEPOSIT'"><span class="amount-cell">{{ tx.amount | money:(tx.transactionType === 'DEPOSIT' ? '+' : '-') }}</span></td>
+            <td><span class="badge" [class.off]="tx.transactionStatus !== 'COMPLETED'">{{ tx.transactionStatus | label:'txnStatus' }}</span></td>
           </tr>
         </tbody>
       </table>
-      <p class="muted" *ngIf="page && page.content.length === 0">{{ 'common.none' | t }}</p>
+      <p class="muted" *ngIf="page && page.content.length === 0 && !historyError">{{ 'common.none' | t }}</p>
       <div class="pager" *ngIf="page && page.totalPages > 1">
         <button class="link" (click)="loadPage(page.number - 1)" [disabled]="page.number === 0">‹</button>
         <span>{{ page.number + 1 }} / {{ page.totalPages }}</span>
@@ -53,11 +74,16 @@ export class AccountDetailComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private banking = inject(BankingService);
 
-  account: BankAccount | null = null;
+  account: Account | null = null;
   page: Page<TransactionItem> | null = null;
   from = '';
   to = '';
-  private id = 0;
+  type = '';
+  minAmount: number | null = null;
+  maxAmount: number | null = null;
+  search = '';
+  historyError = '';
+  id = 0;
 
   ngOnInit() {
     this.id = Number(this.route.snapshot.paramMap.get('id'));
@@ -66,8 +92,26 @@ export class AccountDetailComponent implements OnInit {
   }
 
   loadPage(n: number) {
-    this.banking.history(this.id, this.asIso(this.from), this.asIso(this.to, true), n, 20)
-      .subscribe(p => this.page = p);
+    this.historyError = '';
+    this.banking.history(this.id, this.asIso(this.from), this.asIso(this.to, true), n, 20, {
+      type: this.type || undefined,
+      minAmount: this.minAmount ?? undefined,
+      maxAmount: this.maxAmount ?? undefined,
+      search: this.search.trim() || undefined
+    }).subscribe({
+      next: p => this.page = p,
+      error: e => { this.page = null; this.historyError = errorKey(e); }
+    });
+  }
+
+  clearFilters() {
+    this.from = '';
+    this.to = '';
+    this.type = '';
+    this.minAmount = null;
+    this.maxAmount = null;
+    this.search = '';
+    this.loadPage(0);
   }
 
   downloadCsv() {

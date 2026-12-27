@@ -11,9 +11,9 @@ import com.bankingsystem.card.client.AccountClient;
 import com.bankingsystem.card.client.CustomerClient;
 import com.bankingsystem.card.client.NotificationClient;
 import com.bankingsystem.card.client.TransactionClient;
-import com.bankingsystem.card.dto.BankAccountDto;
-import com.bankingsystem.card.dto.CardRequestDto;
-import com.bankingsystem.card.dto.CardResponse;
+import com.bankingsystem.card.dto.AccountDto;
+import com.bankingsystem.card.dto.CreateCardRequest;
+import com.bankingsystem.card.dto.CardDto;
 import com.bankingsystem.card.dto.CreateNotificationDto;
 import com.bankingsystem.card.dto.TransactionResponse;
 import com.bankingsystem.card.dto.transactions.CustomerDto;
@@ -21,15 +21,15 @@ import com.bankingsystem.card.dto.transactions.DepositRequest;
 import com.bankingsystem.card.dto.transactions.WithdrawRequest;
 import com.bankingsystem.card.entity.Card;
 import com.bankingsystem.card.entity.CardStatus;
-import com.bankingsystem.card.exception.BankAccountNotFoundException;
+import com.bankingsystem.card.exception.AccountNotFoundException;
 import com.bankingsystem.card.exception.CardExpiredException;
 import com.bankingsystem.card.exception.CardNotActiveException;
 import com.bankingsystem.card.exception.CardNotFoundException;
-import com.bankingsystem.card.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.card.helper.CallerIdentity;
 import com.bankingsystem.card.helper.CardMapper;
-import com.bankingsystem.card.helper.CardUtils;
-import com.bankingsystem.card.repository.CardRepo;
+import com.bankingsystem.card.issuing.CardNumberGenerator;
+import com.bankingsystem.card.repository.CardRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,48 +40,48 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class CardService {
 
-    private final CardRepo cardRepo;
+    private final CardRepository cardRepository;
     private final AccountClient accountClient;
     private final CustomerClient customerClient;
     private final CardMapper cardMapper;
     private final TransactionClient transactionClient;
     private final NotificationClient notificationClient;
 
-    public CardResponse createCard(CardRequestDto cardRequestDto) {
-        BankAccountDto bankAccount = getAccountOrThrow(cardRequestDto.getAccountId());
+    public CardDto createCard(CreateCardRequest cardRequestDto) {
+        AccountDto bankAccount = getAccountOrThrow(cardRequestDto.getAccountId());
         CallerIdentity.requireOwnership(bankAccount.getCustomerId());
         CustomerDto customer = getCustomerOrThrow(bankAccount.getCustomerId());
 
-        Card card = CardUtils.generateCard(
+        Card card = CardNumberGenerator.issue(
                 cardRequestDto.getAccountId(),
                 cardRequestDto.getCardType(),
                 cardRequestDto.getCardNetwork(),
                 customer.getFirstName() + " " + customer.getLastName());
 
-        Card savedCard = cardRepo.save(card);
+        Card savedCard = cardRepository.save(card);
         notify(customer, "New Card Created",
                 "Dear " + customer.getFirstName() + ", your new card ending in " + last4(savedCard.getCardNumber())
                         + " has been successfully created.");
         return masked(savedCard);
     }
 
-    public CardResponse getCardById(Long cardId) {
+    public CardDto getCardById(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         return masked(card);
     }
 
-    public List<CardResponse> getCardsByAccountId(Long accountId) {
-        BankAccountDto account = getAccountOrThrow(accountId);
+    public List<CardDto> getCardsByAccountId(Long accountId) {
+        AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
-        return cardRepo.findByAccountId(accountId).stream().map(this::masked).toList();
+        return cardRepository.findByAccountId(accountId).stream().map(this::masked).toList();
     }
 
     public void deactivateCard(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         card.setStatus(CardStatus.INACTIVE);
-        cardRepo.save(card);
+        cardRepository.save(card);
         notifyCardOwner(card, "Card Deactivated",
                 "your card ending in " + last4(card.getCardNumber()) + " has been deactivated.");
     }
@@ -90,57 +90,57 @@ public class CardService {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         card.setStatus(CardStatus.BLOCKED);
-        cardRepo.save(card);
+        cardRepository.save(card);
         notifyCardOwner(card, "Card Blocked",
                 "your card ending in " + last4(card.getCardNumber()) + " has been blocked.");
     }
 
-    public CardResponse freezeCard(Long cardId) {
+    public CardDto freezeCard(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         if (card.getStatus() != CardStatus.ACTIVE) {
             throw new CardNotActiveException("Only an active card can be frozen.");
         }
         card.setStatus(CardStatus.FROZEN);
-        Card saved = cardRepo.save(card);
+        Card saved = cardRepository.save(card);
         notifyCardOwner(card, "Card Frozen",
                 "your card ending in " + last4(card.getCardNumber()) + " has been frozen. You can unfreeze it anytime.");
         return masked(saved);
     }
 
-    public CardResponse unfreezeCard(Long cardId) {
+    public CardDto unfreezeCard(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         if (card.getStatus() != CardStatus.FROZEN) {
             throw new CardNotActiveException("Only a frozen card can be unfrozen.");
         }
         card.setStatus(CardStatus.ACTIVE);
-        Card saved = cardRepo.save(card);
+        Card saved = cardRepository.save(card);
         notifyCardOwner(card, "Card Unfrozen",
                 "your card ending in " + last4(card.getCardNumber()) + " is active again.");
         return masked(saved);
     }
 
-    public CardResponse setSpendingLimit(Long cardId, BigDecimal spendingLimit) {
+    public CardDto setSpendingLimit(Long cardId, BigDecimal spendingLimit) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         if (spendingLimit != null && spendingLimit.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Spending limit must be positive, or empty to remove it.");
         }
         card.setSpendingLimit(spendingLimit);
-        Card saved = cardRepo.save(card);
+        Card saved = cardRepository.save(card);
         return masked(saved);
     }
 
     public void deleteCard(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
-        cardRepo.delete(card);
+        cardRepository.delete(card);
         notifyCardOwner(card, "Card Deleted",
                 "your card ending in " + last4(card.getCardNumber()) + " has been deleted successfully.");
     }
 
-    public CardResponse updateCardStatus(Long cardId, String status) {
+    public CardDto updateCardStatus(Long cardId, String status) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         CardStatus newStatus;
@@ -150,24 +150,24 @@ public class CardService {
             throw new IllegalArgumentException("Invalid card status: " + status);
         }
         card.setStatus(newStatus);
-        Card updatedCard = cardRepo.save(card);
+        Card updatedCard = cardRepository.save(card);
         notifyCardOwner(card, "Card Status Updated", "your card status has been updated to " + newStatus + ".");
         return masked(updatedCard);
     }
 
-    public CardResponse regenerateCard(Long oldCardId) {
+    public CardDto regenerateCard(Long oldCardId) {
         Card oldCard = findOrThrow(oldCardId);
         requireCardOwnership(oldCard);
 
-        Card newCard = CardUtils.generateCard(
+        Card newCard = CardNumberGenerator.issue(
                 oldCard.getAccountId(),
                 oldCard.getCardType(),
                 oldCard.getCardNetwork(),
                 oldCard.getCardHolderName());
 
-        Card savedNewCard = cardRepo.save(newCard);
+        Card savedNewCard = cardRepository.save(newCard);
         oldCard.setStatus(CardStatus.INACTIVE);
-        cardRepo.save(oldCard);
+        cardRepository.save(oldCard);
 
         notifyCardOwner(oldCard, "Card Regenerated",
                 "your card ending in " + last4(oldCard.getCardNumber())
@@ -235,7 +235,7 @@ public class CardService {
     }
 
     private Card findOrThrow(Long cardId) {
-        return cardRepo.findById(cardId)
+        return cardRepository.findById(cardId)
                 .orElseThrow(() -> new CardNotFoundException("Card with ID " + cardId + " not found."));
     }
 
@@ -243,10 +243,10 @@ public class CardService {
         CallerIdentity.requireOwnership(getAccountOrThrow(card.getAccountId()).getCustomerId());
     }
 
-    private BankAccountDto getAccountOrThrow(Long accountId) {
-        ApiResponse<BankAccountDto> response = accountClient.getAccountById(accountId);
+    private AccountDto getAccountOrThrow(Long accountId) {
+        ApiResponse<AccountDto> response = accountClient.getAccountById(accountId);
         if (response == null || response.getData() == null) {
-            throw new BankAccountNotFoundException("Bank account with ID " + accountId + " not found.");
+            throw new AccountNotFoundException("Bank account with ID " + accountId + " not found.");
         }
         return response.getData();
     }
@@ -254,7 +254,7 @@ public class CardService {
     private CustomerDto getCustomerOrThrow(Long customerId) {
         ApiResponse<CustomerDto> response = customerClient.getCustomerById(customerId);
         if (response == null || response.getData() == null) {
-            throw new BankAccountNotFoundException("Customer with ID " + customerId + " not found.");
+            throw new AccountNotFoundException("Customer with ID " + customerId + " not found.");
         }
         return response.getData();
     }
@@ -282,8 +282,8 @@ public class CardService {
         }
     }
 
-    private CardResponse masked(Card card) {
-        CardResponse response = cardMapper.toCardResponse(card);
+    private CardDto masked(Card card) {
+        CardDto response = cardMapper.toCardDto(card);
         response.setCardNumber("**** **** **** " + last4(card.getCardNumber()));
         return response;
     }

@@ -18,7 +18,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@Table(name = "loans")
+@Table(name = "loan_repayments")
 public class LoanRepayment {
 
     @Id

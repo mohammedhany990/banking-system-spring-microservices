@@ -12,7 +12,7 @@ import com.bankingsystem.notification.entity.Notification;
 import com.bankingsystem.notification.entity.NotificationType;
 import com.bankingsystem.notification.exception.InvalidNotificationException;
 import com.bankingsystem.notification.helper.NotificationMapper;
-import com.bankingsystem.notification.repository.NotificationRepo;
+import com.bankingsystem.notification.repository.NotificationRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class NotificationService {
 
-    private final NotificationRepo notificationRepo;
+    private final NotificationRepository notificationRepository;
     private final NotificationMapper notificationMapper;
     private final NotificationPublisher notificationPublisher;
 
@@ -47,7 +47,7 @@ public class NotificationService {
 
         notification.setRead(false);
 
-        Notification savedNotification = notificationRepo.save(notification);
+        Notification savedNotification = notificationRepository.save(notification);
 
         NotificationDto notificationDto = notificationMapper.toDto(savedNotification);
 
@@ -76,7 +76,7 @@ public class NotificationService {
             throw new InvalidNotificationException("Customer ID must not be null");
         }
 
-        List<Notification> notifications = notificationRepo.findByCustomerId(customerId);
+        List<Notification> notifications = notificationRepository.findByCustomerId(customerId);
         return notificationMapper.toDtoList(notifications);
     }
 
@@ -85,11 +85,11 @@ public class NotificationService {
             throw new InvalidNotificationException("Notification ID must not be null");
         }
 
-        Notification notification = notificationRepo.findById(notificationId)
+        Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new InvalidNotificationException("Notification not found"));
 
         notification.setRead(isRead);
-        Notification updatedNotification = notificationRepo.save(notification);
+        Notification updatedNotification = notificationRepository.save(notification);
         return notificationMapper.toDto(updatedNotification);
     }
 }

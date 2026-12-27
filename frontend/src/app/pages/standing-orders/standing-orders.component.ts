@@ -2,13 +2,17 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount, StandingOrder } from '../../core/banking.service';
+import { BankingService, Account, StandingOrder } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-standing-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'so.title' | t }}</h1>
 
@@ -17,12 +21,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
     <div class="form-row">
       <label>{{ 'so.fromAccount' | t }}
         <select [(ngModel)]="fromAccountId">
-          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
       <label>{{ 'so.toAccount' | t }}
         <select [(ngModel)]="toAccountId">
-          <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
     </div>
@@ -39,21 +43,22 @@ import { TranslatePipe } from '../../core/translate.pipe';
     <label>{{ 'common.description' | t }}<input [(ngModel)]="description"></label>
     <button (click)="create()" [disabled]="!valid">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="created">{{ 'so.created' | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <div class="panel" *ngFor="let o of orders">
     <div class="row-between">
       <div>
-        <strong>{{ o.amount | number:'1.2-2' }} {{ 'common.egp' | t }}</strong>
-        <span class="muted"> · {{ o.frequency }} · {{ o.description }}</span>
+        <strong>{{ o.amount | money }}</strong>
+        <span class="muted"> · {{ o.frequency | label:'frequency' }} · {{ o.description }}</span>
         <div class="muted small-text">
-          {{ 'so.nextRun' | t }}: {{ o.nextExecutionDate | date:'yyyy-MM-dd' }}
-          <span *ngIf="o.lastExecutedDate"> · {{ 'so.lastRun' | t }}: {{ o.lastExecutedDate | date:'yyyy-MM-dd' }}</span>
+          {{ 'so.nextRun' | t }}: {{ o.nextExecutionDate | localDate }}
+          <span *ngIf="o.lastExecutedDate"> · {{ 'so.lastRun' | t }}: {{ o.lastExecutedDate | localDate }}</span>
         </div>
       </div>
       <div class="row-actions">
-        <span class="badge" [class.off]="!o.active">{{ o.active ? 'Active' : 'Stopped' }}</span>
+        <span class="badge" [class.off]="!o.active">{{ (o.active ? 'so.active' : 'so.stopped') | t }}</span>
         <button class="link" *ngIf="o.active" (click)="cancel(o.id)">{{ 'common.cancel' | t }}</button>
       </div>
     </div>
@@ -64,7 +69,7 @@ export class StandingOrdersComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   orders: StandingOrder[] = [];
   fromAccountId: number | null = null;
   toAccountId: number | null = null;
@@ -75,11 +80,11 @@ export class StandingOrdersComponent implements OnInit {
   created = false;
   error = '';
 
-  get activeAccounts(): BankAccount[] {
+  get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
   }
 
-  get otherAccounts(): BankAccount[] {
+  get otherAccounts(): Account[] {
     return this.activeAccounts.filter(a => a.id !== this.fromAccountId);
   }
 
@@ -105,7 +110,7 @@ export class StandingOrdersComponent implements OnInit {
     this.banking.createStandingOrder(this.fromAccountId!, this.toAccountId!, Number(this.amount),
       this.description, this.frequency, this.firstDate).subscribe({
       next: () => { this.created = true; this.load(); },
-      error: e => this.error = e?.error?.message || 'Error'
+      error: e => this.error = errorKey(e)
     });
   }
 

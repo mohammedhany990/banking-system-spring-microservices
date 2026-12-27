@@ -1,6 +1,6 @@
 package com.bankingsystem.customer.client;
 import com.bankingsystem.customer.dto.CreateNotificationDto;
-import com.bankingsystem.customer.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

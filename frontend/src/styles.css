@@ -220,6 +220,16 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   display: inline-flex; align-items: center; justify-content: center;
   box-shadow: 0 4px 10px rgba(79, 70, 229, .4);
 }
+.auth-language {
+  position: absolute; inset-block-end: 32px; inset-inline-start: 52px; z-index: 2;
+  display: flex; gap: 8px; width: min(220px, calc(100% - 104px));
+  padding: 12px 6px 0; border-top: 1px solid rgba(255, 255, 255, .16);
+}
+.auth-language .lang-btn {
+  flex: 1; background: var(--ink-2); color: var(--ink-text); border: 1px solid var(--ink-border);
+  box-shadow: none; width: auto; padding: 8px 12px; font-size: .85rem;
+}
+.auth-language .lang-btn:hover:not(:disabled) { color: #fff; border-color: rgba(255, 255, 255, .25); filter: none; transform: none; }
 .auth-side { display: flex; align-items: center; justify-content: center; padding: 32px 20px; }
 .auth-card {
   background: var(--surface);
@@ -233,9 +243,15 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .auth-card .brand { display: none; }
 .auth-card h1 { font-size: 1.35rem; }
 .auth-card button { margin-top: 20px; }
+.auth-card .link-button {
+  width: auto; margin-top: 0; padding: 0; background: transparent; color: var(--brand);
+  border: 0; box-shadow: none; font-weight: 650; text-decoration: underline;
+}
+.auth-card .link-button:hover:not(:disabled) { color: var(--brand-strong); filter: none; transform: none; }
 @media (max-width: 920px) {
   .auth-page { grid-template-columns: 1fr; }
   .auth-showcase { padding: 26px 24px; gap: 12px; }
+  .auth-language { position: relative; inset: auto; width: 220px; margin-top: 4px; padding: 12px 6px 0; }
   .auth-headline { font-size: 1.4rem; }
   .auth-tagline, .auth-features { display: none; }
 }
@@ -374,6 +390,11 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .acct-link { font-weight: 650; text-decoration: none; font-size: 1.02rem; letter-spacing: -.01em; }
 .acct-link:hover { text-decoration: underline; }
 .form-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.form-row > .inline-btn { flex: 1 0 100%; }
+
+/* Latin digits inside a right-to-left page: keep the number intact without putting
+   invisible direction marks in the text, which would be copied along with it. */
+.num, .amount-cell, .stat-value, .bc-number, .bc-meta span { unicode-bidi: isolate; }
 .form-row label { flex: 1; min-width: 160px; margin-top: 6px; }
 .table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .9rem; }
 .table th {
@@ -480,13 +501,13 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 
 /* ---------- tabs (segmented) ---------- */
 .tabs {
-  display: inline-flex; gap: 4px; margin-bottom: 10px;
+  display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 4px; margin-bottom: 10px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   padding: 4px; border-radius: 13px;
 }
 button.tab {
-  width: auto; background: transparent; color: var(--muted);
+  width: auto; max-width: 100%; background: transparent; color: var(--muted);
   padding: 8px 18px; border-radius: 10px; box-shadow: none; font-size: .88rem;
 }
 button.tab:hover:not(:disabled) { color: var(--text); filter: none; transform: none; }
@@ -536,8 +557,8 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 .bank-card::after {
   content: '';
   position: absolute; width: 160px; height: 160px; border-radius: 50%;
-  border: 26px solid rgba(255, 255, 255, .07);
-  bottom: -90px; inset-inline-start: -50px;
+  border: 26px solid rgba(255, 255, 255, .05);
+  bottom: -110px; inset-inline-start: -60px;
 }
 .bank-card > * { position: relative; z-index: 1; }
 .bank-card.frozen { filter: grayscale(.55) brightness(.92); }
@@ -552,8 +573,10 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 }
 .bc-number { font-size: 1.22rem; letter-spacing: .12em; margin: 14px 0 12px; font-weight: 600; font-feature-settings: 'tnum' 1; }
 .bc-meta { display: flex; justify-content: space-between; font-size: .84rem; opacity: .92; }
+.bc-demo { margin-top: 6px; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: #ffe7a3; opacity: .95; }
 .bc-meta.muted { color: #d9e0f5; opacity: 1; margin-top: 4px; }
-.bc-actions { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+.bc-actions { margin-top: 16px; padding-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;
+  border-top: 1px solid rgba(255, 255, 255, .18); }
 .bc-actions button { width: auto; padding: 8px 16px; font-size: .85rem; }
 .bc-actions button.link { color: #e3e9fb; }
 .bc-actions button.link:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
@@ -661,3 +684,25 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 [dir='rtl'] .tx-type,
 [dir='rtl'] .badge { letter-spacing: 0; }
 .tx-amount, .amount-cell { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
+/* Statement sheet: a page you can hand to someone, printed or saved as PDF by the browser. */
+.statement-page { background: #fff; color: #16183a; border-radius: 14px; padding: 34px 38px; box-shadow: var(--shadow); margin-bottom: 18px; }
+.statement-page .statement-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.statement-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; border-bottom: 2px solid #e6e8f4; padding-bottom: 18px; }
+.statement-head h1 { margin: 0 0 4px; font-size: 1.5rem; }
+.statement-account { text-align: end; font-size: .92rem; line-height: 1.6; }
+.statement-period { display: flex; gap: 10px; align-items: center; margin: 18px 0 8px; font-size: .9rem; color: #4a4d6b; }
+.statement-period .spacer, .print-bar .spacer { flex: 1; }
+.statement-table { margin-top: 10px; }
+.statement-foot { margin-top: 26px; border-top: 1px solid #e6e8f4; padding-top: 12px; font-size: .8rem; color: #6b6f8d; }
+.print-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.print-bar a.inline-btn { text-decoration: none; display: inline-flex; align-items: center; }
+
+@media print {
+  .no-print, .sidebar, .topbar, .mobile-nav { display: none !important; }
+  .statement-page { box-shadow: none; border-radius: 0; padding: 0; margin: 0; }
+  .statement-page.page-break { break-after: page; page-break-after: always; }
+  .statement-table tr { break-inside: avoid; page-break-inside: avoid; }
+  body { background: #fff; }
+  .table th, .table td { border-color: #cfd3e6; }
+}

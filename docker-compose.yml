@@ -22,6 +22,18 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # Opt-in trace collector. Not started by a normal docker compose up: it needs
+  # TRACING_EXPORT=true and --profile tracing, which the README explains.
+  zipkin:
+    image: openzipkin/zipkin:3
+    container_name: banking-zipkin
+    profiles: ["tracing"]
+    ports:
+      - "9411:9411"
+    networks:
+      - banking
+    restart: unless-stopped
+
   rabbitmq:
     image: rabbitmq:3-management
     container_name: banking-rabbitmq
@@ -33,6 +45,23 @@ services:
       - "15672:15672"
     networks:
       - banking
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: banking-redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-banking}
+    command: ["/bin/sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis-data:/data
+    networks:
+      - banking
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
 
   mailhog:
@@ -113,6 +142,12 @@ services:
       DB_USERNAME: ${DB_USERNAME:-banking}
       DB_PASSWORD: ${DB_PASSWORD:-banking}
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-}
+      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+      # Spans are exported only when the tracing profile is on: TRACING_EXPORT=true with
+      # --profile tracing. Off by default so a normal start pays nothing for a collector.
+      TRACING_EXPORT: ${TRACING_EXPORT:-false}
+      ZIPKIN_ENDPOINT: ${ZIPKIN_ENDPOINT:-http://zipkin:9411/api/v2/spans}
     depends_on: &service-deps
       postgres:
         condition: service_healthy
@@ -126,11 +161,11 @@ services:
       - banking
     restart: unless-stopped
 
-  bankaccount:
+  account:
     build:
       context: .
-      dockerfile: bankaccount/Dockerfile
-    container_name: banking-bankaccount
+      dockerfile: account/Dockerfile
+    container_name: banking-account
     environment: *service-env
     depends_on: *service-deps
     ports:
@@ -193,6 +228,7 @@ services:
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-banking}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-banking}
       NOTIFICATION_EMAIL_ENABLED: ${NOTIFICATION_EMAIL_ENABLED:-false}
+      PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
       MAIL_HOST: ${MAIL_HOST:-mailhog}
       MAIL_PORT: ${MAIL_PORT:-1025}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
@@ -229,6 +265,10 @@ services:
       BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       JWT_ACCESS_TOKEN_MS: ${JWT_ACCESS_TOKEN_MS:-900000}
+      PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-banking}
     depends_on:
       postgres:
         condition: service_healthy
@@ -238,6 +278,10 @@ services:
         condition: service_healthy
       customer:
         condition: service_started
+      notification:
+        condition: service_started
+      redis:
+        condition: service_healthy
     ports:
       - "8087:8087"
     networks:
@@ -263,3 +307,4 @@ networks:
 
 volumes:
   postgres-data:
+  redis-data:

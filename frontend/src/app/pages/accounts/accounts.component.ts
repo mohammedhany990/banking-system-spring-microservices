@@ -3,13 +3,17 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount } from '../../core/banking.service';
+import { BankingService, Account } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
+import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-accounts',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'accounts.title' | t }}</h1>
 
@@ -25,17 +29,21 @@ import { TranslatePipe } from '../../core/translate.pipe';
       <button class="inline-btn" (click)="create()" [disabled]="creating">{{ 'common.submit' | t }}</button>
     </div>
     <div class="success" *ngIf="created">{{ 'accounts.created' | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <div class="panel" *ngFor="let a of accounts">
     <div class="row-between">
       <div>
-        <a [routerLink]="['/accounts', a.id]" class="acct-link">{{ a.accountType }} · {{ a.accountNumber }}</a>
-        <div class="muted">{{ 'accounts.balance' | t }}: {{ a.balance | number:'1.2-2' }} {{ 'common.egp' | t }}</div>
+        <a [routerLink]="['/accounts', a.id]" class="acct-link">{{ a.accountType | label:'accountType' }} · <span class="num">{{ a.accountNumber | acctNo }}</span></a>
+        <div class="muted">{{ 'accounts.balance' | t }}: {{ a.balance | money }}</div>
+        <div class="muted small-text" *ngIf="a.iban">{{ 'accounts.iban' | t }}: <span class="num">{{ a.iban | acctNo:true }}</span></div>
       </div>
       <div class="row-actions">
         <span class="badge" [class.off]="!a.active">{{ (a.active ? 'accounts.active' : 'accounts.inactive') | t }}</span>
+        <span class="badge" *ngIf="a.openingStatus && a.openingStatus !== 'OPEN'"
+              [class.off]="a.openingStatus === 'REJECTED'">{{ a.openingStatus | label:'openingStatus' }}</span>
         <button class="link" (click)="toggle(a)">{{ (a.active ? 'accounts.deactivate' : 'accounts.activate') | t }}</button>
       </div>
     </div>
@@ -46,7 +54,7 @@ export class AccountsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   newType = 'SAVINGS';
   creating = false;
   created = false;
@@ -70,11 +78,11 @@ export class AccountsComponent implements OnInit {
     this.error = '';
     this.banking.createAccount(cid, this.newType).subscribe({
       next: () => { this.creating = false; this.created = true; this.load(); },
-      error: e => { this.creating = false; this.error = e?.error?.message || 'Error'; }
+      error: e => { this.creating = false; this.error = errorKey(e); }
     });
   }
 
-  toggle(a: BankAccount) {
+  toggle(a: Account) {
     this.banking.setAccountActive(a.id, !a.active).subscribe(() => this.load());
   }
 }

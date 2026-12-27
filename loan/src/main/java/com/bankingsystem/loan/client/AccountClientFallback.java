@@ -1,7 +1,7 @@
 package com.bankingsystem.loan.client;
 
-import com.bankingsystem.loan.dto.BankAccountDto;
-import com.bankingsystem.loan.helper.ApiResponse;
+import com.bankingsystem.loan.dto.AccountDto;
+import com.bankingsystem.contract.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -10,10 +10,10 @@ import org.springframework.stereotype.Component;
 public class AccountClientFallback implements AccountClient {
 
     @Override
-    public ApiResponse<BankAccountDto> getAccountById(Long id) {
+    public ApiResponse<AccountDto> getAccountById(Long id) {
         log.error("Fallback triggered: Unable to fetch bank account with ID {}", id);
 
-        return ApiResponse.<BankAccountDto>builder()
+        return ApiResponse.<AccountDto>builder()
                 .success(false)
                 .message("Bank account service is currently unavailable.")
                 .data(null)

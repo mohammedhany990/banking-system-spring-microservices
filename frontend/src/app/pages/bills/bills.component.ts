@@ -2,13 +2,17 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount, Biller, BillPayment } from '../../core/banking.service';
+import { BankingService, Account, Biller, BillPayment } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-bills',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'bills.title' | t }}</h1>
 
@@ -21,7 +25,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
       </label>
       <label>{{ 'common.account' | t }}
         <select [(ngModel)]="accountId">
-          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
     </div>
@@ -31,7 +35,8 @@ import { TranslatePipe } from '../../core/translate.pipe';
     </div>
     <button (click)="pay()" [disabled]="busy || !valid">{{ 'bills.pay' | t }}</button>
     <div class="success" *ngIf="paid">{{ 'bills.paid' | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <h2>{{ 'bills.history' | t }}</h2>
@@ -40,11 +45,11 @@ import { TranslatePipe } from '../../core/translate.pipe';
       <thead><tr><th>{{ 'common.date' | t }}</th><th>{{ 'bills.biller' | t }}</th><th>{{ 'bills.reference' | t }}</th><th>{{ 'common.amount' | t }}</th><th>{{ 'common.status' | t }}</th></tr></thead>
       <tbody>
         <tr *ngFor="let p of payments">
-          <td>{{ p.paidAt | date:'yyyy-MM-dd HH:mm' }}</td>
+          <td>{{ p.paidAt | localDate:'datetime' }}</td>
           <td>{{ p.billerName }}</td>
           <td>{{ p.billReference }}</td>
-          <td>{{ p.amount | number:'1.2-2' }}</td>
-          <td><span class="badge" [class.off]="p.status !== 'SUCCESS'">{{ p.status }}</span></td>
+          <td>{{ p.amount | money }}</td>
+          <td><span class="badge" [class.off]="p.status !== 'COMPLETED'">{{ p.status | label:'billStatus' }}</span></td>
         </tr>
       </tbody>
     </table>
@@ -55,7 +60,7 @@ export class BillsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   billers: Biller[] = [];
   payments: BillPayment[] = [];
   billerCode = '';
@@ -66,7 +71,7 @@ export class BillsComponent implements OnInit {
   paid = false;
   error = '';
 
-  get activeAccounts(): BankAccount[] {
+  get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
   }
 
@@ -102,7 +107,7 @@ export class BillsComponent implements OnInit {
         },
         error: e => {
           this.busy = false;
-          this.error = e?.error?.message || 'Payment failed';
+          this.error = errorKey(e);
         }
       });
   }

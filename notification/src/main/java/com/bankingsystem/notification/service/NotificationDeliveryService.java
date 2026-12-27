@@ -23,6 +23,10 @@ public class NotificationDeliveryService {
     @Value("${notification.email-enabled:false}")
     private boolean emailEnabled;
 
+    public boolean isEmailEnabled() {
+        return emailEnabled;
+    }
+
     public void sendNotification(NotificationDto notificationDto) {
         if (!emailEnabled) {
             log.info("Email delivery disabled; stored in-app notification {} for customer {}",
@@ -37,13 +41,32 @@ public class NotificationDeliveryService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(notificationDto.getCustomerEmail());
-            helper.setSubject("Banking System: " + notificationDto.getTitle());
-            helper.setText(buildHtml(notificationDto), true);
+            helper.setSubject(notificationDto.getType() == com.bankingsystem.notification.entity.NotificationType.PASSWORD_RESET
+                    ? "Hany Bank password reset code"
+                    : "Banking System: " + notificationDto.getTitle());
+            helper.setText(notificationDto.getType() == com.bankingsystem.notification.entity.NotificationType.PASSWORD_RESET
+                    ? buildPasswordResetHtml(notificationDto.getMessage())
+                    : buildHtml(notificationDto), true);
             mailSender.send(message);
             log.info("Sent {} email to customer {}", notificationDto.getType(), notificationDto.getCustomerId());
         } catch (MailException | MessagingException e) {
             throw new RuntimeException("Email sending failed for customer " + notificationDto.getCustomerId(), e);
         }
+    }
+
+    String buildPasswordResetHtml(String code) {
+        String safeCode = escape(code);
+        return "<!doctype html><html lang=\"en\"><body style=\"margin:0;padding:0;background:#f3f5fb;font-family:Arial,sans-serif;color:#17203a\">"
+                + "<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"background:#f3f5fb;padding:28px 12px\"><tr><td align=\"center\">"
+                + "<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"max-width:560px;background:#ffffff;border:1px solid #e4e8f2;border-radius:16px;overflow:hidden\">"
+                + "<tr><td style=\"padding:24px 28px;background:#101b3e;color:#ffffff;font-size:20px;font-weight:700\">Hany Bank</td></tr>"
+                + "<tr><td style=\"padding:28px\"><h1 style=\"margin:0 0 16px;font-size:24px;line-height:1.3;color:#17203a\">Reset your password</h1>"
+                + "<p style=\"margin:0 0 20px;font-size:16px;line-height:1.6;color:#414b63\">Use this code to reset your Hany Bank password. It expires in 10 minutes and can be used once.</p>"
+                + "<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\"><tr><td align=\"center\" style=\"padding:18px 12px;background:#f2f3ff;border:1px solid #e0e2ff;border-radius:12px;font-size:32px;line-height:1.3;letter-spacing:6px;font-weight:700;color:#4634b8\"><span id=\"otp-code\">"
+                + safeCode + "</span></td></tr></table>"
+                + "<p style=\"margin:20px 0 0;font-size:14px;line-height:1.6;color:#59637a\">If you did not ask to reset your password, ignore this email. Your password will not change.</p></td></tr>"
+                + "<tr><td style=\"padding:16px 28px;background:#f8f9fc;color:#737d92;font-size:12px;line-height:1.5\">This is an automated message from Hany Bank.</td></tr>"
+                + "</table></td></tr></table></body></html>";
     }
 
     private String buildHtml(NotificationDto dto) {

@@ -5,7 +5,7 @@ import com.bankingsystem.card.dto.TransactionResponse;
 import com.bankingsystem.card.dto.transactions.DepositRequest;
 import com.bankingsystem.card.dto.transactions.TransferRequest;
 import com.bankingsystem.card.dto.transactions.WithdrawRequest;
-import com.bankingsystem.card.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;

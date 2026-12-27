@@ -7,5 +7,6 @@ public enum NotificationType
     LOAN,
     CARD,
     ACCOUNT,
-    SECURITY
+    SECURITY,
+    PASSWORD_RESET
 }

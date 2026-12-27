@@ -5,7 +5,8 @@ import org.springframework.stereotype.Service;
 
 import com.bankingsystem.notification.config.NotificationConfig;
 import com.bankingsystem.notification.dto.NotificationDto;
-
+import com.bankingsystem.notification.dto.PasswordResetEmailRequest;
+import com.bankingsystem.notification.entity.NotificationType;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -21,5 +22,15 @@ public class NotificationPublisher {
                 notificationConfig.getInternalExchange(),
                 notificationConfig.getInternalNotificationRoutingKey(),
                 notificationDto);
+    }
+
+    public void sendPasswordResetEmail(PasswordResetEmailRequest request) {
+        NotificationDto notification = NotificationDto.builder()
+                .customerEmail(request.getRecipientEmail())
+                .title("Reset your Hany Bank password")
+                .message(request.getCode())
+                .type(NotificationType.PASSWORD_RESET)
+                .build();
+        sendNotification(notification);
     }
 }

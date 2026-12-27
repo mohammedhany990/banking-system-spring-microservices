@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bankingsystem.user.entity.AuditLog;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
-import com.bankingsystem.user.helper.ApiResponse;
-import com.bankingsystem.user.repository.AuditLogRepo;
+import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.user.repository.AuditLogRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,14 +22,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuditController {
 
-    private final AuditLogRepo auditLogRepo;
+    private final AuditLogRepository auditLogRepository;
 
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<java.util.List<AuditLog>>> myEvents(@AuthenticationPrincipal User user) {
         return ResponseEntity.ok(ApiResponse.<java.util.List<AuditLog>>builder()
                 .success(true)
                 .message("Audit events fetched")
-                .data(auditLogRepo.findByUserIdOrderByOccurredAtDesc(user.getId()))
+                .data(auditLogRepository.findByUserIdOrderByOccurredAtDesc(user.getId()))
                 .build());
     }
 
@@ -47,7 +47,7 @@ public class AuditController {
         return ResponseEntity.ok(ApiResponse.<Page<AuditLog>>builder()
                 .success(true)
                 .message("Audit events fetched")
-                .data(auditLogRepo.findAllByOrderByOccurredAtDesc(
+                .data(auditLogRepository.findAllByOrderByOccurredAtDesc(
                         PageRequest.of(page, Math.min(Math.max(size, 1), 200))))
                 .build());
     }

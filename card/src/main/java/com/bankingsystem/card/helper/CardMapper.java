@@ -6,7 +6,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 
-import com.bankingsystem.card.dto.CardResponse;
+import com.bankingsystem.card.dto.CardDto;
 import com.bankingsystem.card.entity.Card;
 
 import org.mapstruct.factory.Mappers;
@@ -15,10 +15,10 @@ public interface CardMapper {
 
     CardMapper INSTANCE = Mappers.getMapper(CardMapper.class);
 
-    CardResponse toCardResponse(Card card);
+    CardDto toCardDto(Card card);
 
-    Card toCard(CardResponse cardResponse);
+    Card toCard(CardDto cardResponse);
 
-    List<CardResponse> toCardResponseList(List<Card> cards);
+    List<CardDto> toCardDtoList(List<Card> cards);
 }
 

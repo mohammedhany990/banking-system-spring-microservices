@@ -8,7 +8,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.bankingsystem.user.entity.AuditLog;
 import com.bankingsystem.user.entity.User;
-import com.bankingsystem.user.repository.AuditLogRepo;
+import com.bankingsystem.user.repository.AuditLogRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -16,14 +16,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuditService {
 
-    private final AuditLogRepo auditLogRepo;
+    private final AuditLogRepository auditLogRepository;
 
     public void record(User user, String eventType, String details) {
         record(user == null ? null : user.getId(), user == null ? null : user.getUsername(), eventType, details);
     }
 
     public void record(Long userId, String username, String eventType, String details) {
-        auditLogRepo.save(AuditLog.builder()
+        auditLogRepository.save(AuditLog.builder()
                 .occurredAt(Instant.now())
                 .userId(userId)
                 .username(username)

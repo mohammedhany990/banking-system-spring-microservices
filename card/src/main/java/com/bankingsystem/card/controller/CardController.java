@@ -15,12 +15,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.bankingsystem.card.dto.CardRequestDto;
-import com.bankingsystem.card.dto.CardResponse;
+import com.bankingsystem.card.dto.CreateCardRequest;
+import com.bankingsystem.card.dto.CardDto;
 import com.bankingsystem.card.dto.TransactionResponse;
 import com.bankingsystem.card.dto.transactions.DepositRequest;
 import com.bankingsystem.card.dto.transactions.WithdrawRequest;
-import com.bankingsystem.card.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
@@ -32,9 +32,9 @@ public class CardController {
     private final CardService cardService;
 
     @PostMapping
-    public ResponseEntity<ApiResponse<CardResponse>> createCard(@RequestBody CardRequestDto request) {
-        CardResponse cardResponse = cardService.createCard(request);
-        ApiResponse<CardResponse> response = ApiResponse.<CardResponse>builder()
+    public ResponseEntity<ApiResponse<CardDto>> createCard(@RequestBody CreateCardRequest request) {
+        CardDto cardResponse = cardService.createCard(request);
+        ApiResponse<CardDto> response = ApiResponse.<CardDto>builder()
                 .success(true)
                 .message("Card created successfully.")
                 .data(cardResponse)
@@ -43,9 +43,9 @@ public class CardController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<CardResponse>> getCardById(@PathVariable Long id) {
-        CardResponse cardResponse = cardService.getCardById(id);
-        ApiResponse<CardResponse> response = ApiResponse.<CardResponse>builder()
+    public ResponseEntity<ApiResponse<CardDto>> getCardById(@PathVariable Long id) {
+        CardDto cardResponse = cardService.getCardById(id);
+        ApiResponse<CardDto> response = ApiResponse.<CardDto>builder()
                 .success(true)
                 .message("Card retrieved successfully.")
                 .data(cardResponse)
@@ -54,9 +54,9 @@ public class CardController {
     }
 
     @GetMapping("/account/{accountId}")
-    public ResponseEntity<ApiResponse<List<CardResponse>>> getCardsByAccountId(@PathVariable Long accountId) {
-        List<CardResponse> cards = cardService.getCardsByAccountId(accountId);
-        ApiResponse<List<CardResponse>> response = ApiResponse.<List<CardResponse>>builder()
+    public ResponseEntity<ApiResponse<List<CardDto>>> getCardsByAccountId(@PathVariable Long accountId) {
+        List<CardDto> cards = cardService.getCardsByAccountId(accountId);
+        ApiResponse<List<CardDto>> response = ApiResponse.<List<CardDto>>builder()
                 .success(true)
                 .message("Cards retrieved successfully.")
                 .data(cards)
@@ -95,11 +95,11 @@ public class CardController {
     }
 
     @PutMapping("/{id}/status")
-    public ResponseEntity<ApiResponse<CardResponse>> updateCardStatus(
+    public ResponseEntity<ApiResponse<CardDto>> updateCardStatus(
             @PathVariable Long id,
             @RequestParam String status) {
-        CardResponse updatedCard = cardService.updateCardStatus(id, status);
-        ApiResponse<CardResponse> response = ApiResponse.<CardResponse>builder()
+        CardDto updatedCard = cardService.updateCardStatus(id, status);
+        ApiResponse<CardDto> response = ApiResponse.<CardDto>builder()
                 .success(true)
                 .message("Card status updated successfully.")
                 .data(updatedCard)
@@ -108,9 +108,9 @@ public class CardController {
     }
 
     @PostMapping("/{oldCardId}/regenerate")
-    public ResponseEntity<ApiResponse<CardResponse>> regenerateCard(@PathVariable Long oldCardId) {
-        CardResponse newCard = cardService.regenerateCard(oldCardId);
-        ApiResponse<CardResponse> response = ApiResponse.<CardResponse>builder()
+    public ResponseEntity<ApiResponse<CardDto>> regenerateCard(@PathVariable Long oldCardId) {
+        CardDto newCard = cardService.regenerateCard(oldCardId);
+        ApiResponse<CardDto> response = ApiResponse.<CardDto>builder()
                 .success(true)
                 .message("Card regenerated successfully.")
                 .data(newCard)
@@ -179,8 +179,8 @@ public class CardController {
 
 
     @PutMapping("/{id}/freeze")
-    public ResponseEntity<ApiResponse<CardResponse>> freezeCard(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.<CardResponse>builder()
+    public ResponseEntity<ApiResponse<CardDto>> freezeCard(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.<CardDto>builder()
                 .success(true)
                 .message("Card frozen successfully")
                 .data(cardService.freezeCard(id))
@@ -188,8 +188,8 @@ public class CardController {
     }
 
     @PutMapping("/{id}/unfreeze")
-    public ResponseEntity<ApiResponse<CardResponse>> unfreezeCard(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.<CardResponse>builder()
+    public ResponseEntity<ApiResponse<CardDto>> unfreezeCard(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.<CardDto>builder()
                 .success(true)
                 .message("Card unfrozen successfully")
                 .data(cardService.unfreezeCard(id))
@@ -197,10 +197,10 @@ public class CardController {
     }
 
     @PutMapping("/{id}/limit")
-    public ResponseEntity<ApiResponse<CardResponse>> setSpendingLimit(
+    public ResponseEntity<ApiResponse<CardDto>> setSpendingLimit(
             @PathVariable Long id,
             @RequestBody java.util.Map<String, java.math.BigDecimal> body) {
-        return ResponseEntity.ok(ApiResponse.<CardResponse>builder()
+        return ResponseEntity.ok(ApiResponse.<CardDto>builder()
                 .success(true)
                 .message("Spending limit updated")
                 .data(cardService.setSpendingLimit(id, body.get("spendingLimit")))

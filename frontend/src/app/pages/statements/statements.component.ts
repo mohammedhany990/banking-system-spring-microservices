@@ -3,20 +3,24 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount } from '../../core/banking.service';
+import { BankingService, Account } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
+import { AccountNumberPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-statements',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, AccountNumberPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'statements.title' | t }}</h1>
   <div class="panel">
     <div class="form-row">
       <label>{{ 'statements.pick' | t }}
         <select [(ngModel)]="accountId">
-          <option *ngFor="let a of accounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of accounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · <span class="num">{{ a.accountNumber | acctNo }}</span></option>
         </select>
       </label>
       <label>{{ 'statements.start' | t }}<input type="date" [(ngModel)]="from"></label>
@@ -24,14 +28,15 @@ import { TranslatePipe } from '../../core/translate.pipe';
       <button class="inline-btn" (click)="download()" [disabled]="!accountId">{{ 'statements.downloadCsv' | t }}</button>
     </div>
     <p class="muted">{{ 'accountDetail.history' | t }}: <a *ngIf="accountId" [routerLink]="['/accounts', accountId]">{{ 'accountDetail.statement' | t }} →</a></p>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>`
 })
 export class StatementsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   accountId: number | null = null;
   from = '';
   to = '';
@@ -54,11 +59,12 @@ export class StatementsComponent implements OnInit {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `statement-${this.accountId}.csv`;
+        const account = this.accounts.find(x => x.id === this.accountId);
+        a.download = `statement-${account ? account.accountNumber : 'account'}.csv`;
         a.click();
         URL.revokeObjectURL(url);
       },
-      error: e => this.error = e?.error?.message || 'Error'
+      error: e => this.error = errorKey(e)
     });
   }
 }

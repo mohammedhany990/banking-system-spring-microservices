@@ -4,7 +4,7 @@ package com.bankingsystem.transaction.client.fallback;
 
 import com.bankingsystem.transaction.client.CustomerClient;
 import com.bankingsystem.transaction.dto.CustomerDto;
-import com.bankingsystem.transaction.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import org.springframework.stereotype.Component;
 
 @Component

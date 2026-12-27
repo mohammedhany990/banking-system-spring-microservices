@@ -3,7 +3,7 @@ package com.bankingsystem.card.client.fallback;
 
 import com.bankingsystem.card.dto.CreateNotificationDto;
 import com.bankingsystem.card.client.NotificationClient;
-import com.bankingsystem.card.helper.ApiResponse;
+import com.bankingsystem.contract.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

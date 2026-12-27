@@ -2,13 +2,17 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount, Loan, LoanQuote, RepaymentScheduleEntry } from '../../core/banking.service';
+import { BankingService, Account, Loan, LoanQuote, RepaymentScheduleEntry } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-loans',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'loans.title' | t }}</h1>
 
@@ -32,7 +36,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
     <div class="form-row">
       <label>{{ 'loans.disburseAccount' | t }}
         <select [(ngModel)]="applyAccountId">
-          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
       <label>{{ 'loans.amount' | t }}<input type="number" min="1" [(ngModel)]="applyAmount"></label>
@@ -41,17 +45,18 @@ import { TranslatePipe } from '../../core/translate.pipe';
     </div>
     <button (click)="apply()" [disabled]="!applyValid">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="applied">{{ 'loans.applied' | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <div class="panel" *ngFor="let l of loans">
     <div class="row-between">
       <div>
-        <strong>{{ l.amount | number:'1.2-2' }} {{ 'common.egp' | t }}</strong>
-        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ 'loans.appliedOn' | t }} {{ l.createdAt | date:'yyyy-MM-dd' }}</span>
+        <strong>{{ l.amount | money }}</strong>
+        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ 'loans.appliedOn' | t }} {{ l.createdAt | localDate }}</span>
       </div>
       <div class="row-actions">
-        <span class="badge" [class.off]="l.status !== 'APPROVED'">{{ l.status }}</span>
+        <span class="badge" [class.off]="l.status !== 'APPROVED'">{{ l.status | label:'loanStatus' }}</span>
         <button class="link" (click)="toggleSchedule(l.id)">{{ 'loans.schedule' | t }}</button>
       </div>
     </div>
@@ -60,9 +65,9 @@ import { TranslatePipe } from '../../core/translate.pipe';
       <tbody>
         <tr *ngFor="let s of schedule; let i = index">
           <td>{{ i + 1 }}</td>
-          <td>{{ s.dueDate | date:'yyyy-MM-dd' }}</td>
-          <td>{{ s.amountDue | number:'1.2-2' }}</td>
-          <td><span class="badge" [class.off]="s.status !== 'PAID'">{{ s.status }}</span></td>
+          <td>{{ s.dueDate | localDate }}</td>
+          <td>{{ s.amountDue | money }}</td>
+          <td><span class="badge" [class.off]="s.status !== 'PAID'">{{ s.status | label:'repaymentStatus' }}</span></td>
         </tr>
       </tbody>
     </table>
@@ -73,7 +78,7 @@ export class LoansComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   loans: Loan[] = [];
   calcAmount = 10000;
   calcTerm = 12;
@@ -88,7 +93,7 @@ export class LoansComponent implements OnInit {
   scheduleLoanId: number | null = null;
   schedule: RepaymentScheduleEntry[] = [];
 
-  get activeAccounts(): BankAccount[] {
+  get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
   }
 
@@ -120,7 +125,7 @@ export class LoansComponent implements OnInit {
     this.banking.applyLoan(cid, this.applyAccountId!, Number(this.applyAmount), Number(this.applyTerm), Number(this.applyRate))
       .subscribe({
         next: () => { this.applied = true; this.load(cid); },
-        error: e => this.error = e?.error?.message || 'Error'
+        error: e => this.error = errorKey(e)
       });
   }
 

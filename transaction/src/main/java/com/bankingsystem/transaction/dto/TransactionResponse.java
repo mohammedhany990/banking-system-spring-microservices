@@ -23,7 +23,7 @@ public class TransactionResponse {
     
     private String transactionType;             // Enum as String (DEPOSIT, WITHDRAWAL, TRANSFER)
     
-    private String transactionStatus;            // Enum as String (SUCCESS, FAILED, PENDING)
+    private String transactionStatus;            // Enum as String (PENDING, COMPLETED, REJECTED, REVERSED)
     
     private LocalDateTime transactionDate;
         

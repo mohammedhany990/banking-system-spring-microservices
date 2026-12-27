@@ -3,13 +3,17 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { forkJoin, of } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount, BankCard } from '../../core/banking.service';
+import { BankingService, Account, BankCard } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
+import { LocalDatePipe } from '../../core/local-format.pipe';
+import { errorKey } from '../../core/api-error';
+import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
   selector: 'app-cards',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'cards.title' | t }}</h1>
 
@@ -18,7 +22,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
     <div class="form-row">
       <label>{{ 'common.account' | t }}
         <select [(ngModel)]="newAccountId">
-          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
       <label>{{ 'cards.network' | t }}
@@ -30,29 +34,31 @@ import { TranslatePipe } from '../../core/translate.pipe';
       </label>
       <label>{{ 'cards.type' | t }}
         <select [(ngModel)]="newType">
-          <option value="DEBIT">Debit</option>
-          <option value="CREDIT">Credit</option>
-          <option value="PAYROLL">Payroll</option>
+          <option value="DEBIT">{{ 'cardType.debit' | t }}</option>
+          <option value="CREDIT">{{ 'cardType.credit' | t }}</option>
+          <option value="PAYROLL">{{ 'cardType.payroll' | t }}</option>
         </select>
       </label>
       <button class="inline-btn" (click)="issue()" [disabled]="!newAccountId">{{ 'common.submit' | t }}</button>
     </div>
     <div class="success" *ngIf="issued">{{ 'cards.issued' | t }}</div>
-    <div class="error" *ngIf="error">{{ error }}</div>
+    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-problem-reference></app-problem-reference>
   </div>
 
   <div class="card-grid">
     <div class="bank-card" *ngFor="let c of cards" [class.frozen]="c.status !== 'ACTIVE'">
       <div class="bc-top">
         <span class="bc-brand">Hany Bank</span>
-        <span class="bc-network">{{ c.cardNetwork }}</span>
-        <span class="badge" [class.off]="c.status !== 'ACTIVE'">{{ c.status }}</span>
+        <span class="bc-network">{{ c.cardNetwork | label:'cardNetwork' }}</span>
+        <span class="badge" [class.off]="c.status !== 'ACTIVE'">{{ c.status | label:'cardStatus' }}</span>
       </div>
       <div class="bc-chip" aria-hidden="true"></div>
-      <div class="bc-number">{{ c.cardNumber }}</div>
+      <div class="bc-number" dir="ltr">{{ c.cardNumber }}</div>
+      <div class="bc-demo">{{ 'cards.demo' | t }}</div>
       <div class="bc-meta">
         <span>{{ c.cardHolderName }}</span>
-        <span>{{ c.expiryDate | date:'MM/yy' }}</span>
+        <span>{{ c.expiryDate | localDate:'monthYear' }}</span>
       </div>
       <div class="bc-meta muted">
         {{ 'cards.limit' | t }}: {{ c.spendingLimit ? (c.spendingLimit | number:'1.0-0') : ('cards.noLimit' | t) }}
@@ -76,7 +82,7 @@ export class CardsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   cards: BankCard[] = [];
   newAccountId: number | null = null;
   newNetwork = 'VISA';
@@ -86,7 +92,7 @@ export class CardsComponent implements OnInit {
   limitEditId: number | null = null;
   limitValue: number | null = null;
 
-  get activeAccounts(): BankAccount[] {
+  get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
   }
 
@@ -112,7 +118,7 @@ export class CardsComponent implements OnInit {
     this.issued = false;
     this.banking.createCard(this.newAccountId!, this.newNetwork, this.newType).subscribe({
       next: () => { this.issued = true; this.reload(); },
-      error: e => this.error = e?.error?.message || 'Error'
+      error: e => this.error = errorKey(e)
     });
   }
 

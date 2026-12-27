@@ -1,9 +1,11 @@
 import { Routes } from '@angular/router';
 import { LoginComponent } from './pages/login/login.component';
 import { RegisterComponent } from './pages/register/register.component';
+import { ForgotPasswordComponent } from './pages/forgot-password/forgot-password.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { AccountsComponent } from './pages/accounts/accounts.component';
 import { AccountDetailComponent } from './pages/account-detail/account-detail.component';
+import { StatementComponent } from './pages/statement/statement.component';
 import { TransferComponent } from './pages/transfer/transfer.component';
 import { StandingOrdersComponent } from './pages/standing-orders/standing-orders.component';
 import { CardsComponent } from './pages/cards/cards.component';
@@ -20,6 +22,7 @@ import { adminGuard } from './core/admin.guard';
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
+  { path: 'forgot-password', component: ForgotPasswordComponent },
   {
     path: '',
     component: ShellComponent,
@@ -28,6 +31,7 @@ export const routes: Routes = [
       { path: '', component: DashboardComponent },
       { path: 'accounts', component: AccountsComponent },
       { path: 'accounts/:id', component: AccountDetailComponent },
+      { path: 'accounts/:id/statement', component: StatementComponent },
       { path: 'transfer', component: TransferComponent },
       { path: 'standing-orders', component: StandingOrdersComponent },
       { path: 'cards', component: CardsComponent },

@@ -7,10 +7,55 @@ eureka:
     enabled: true
 
 spring:
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+    locations: classpath:db/migration
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    enable:
+      # Dropped as noise for this project: logback writes counters nobody reads, there are no
+      # HTTP sessions to count because every call carries a token, class loading numbers never
+      # move after startup, and file descriptor counts belong to the host rather than a service.
+      logback.events: false
+      tomcat.sessions: false
+      jvm.classes: false
+      process.files: false
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0
+    # Spans are always created and always reach the logs. Exporting them to a collector is
+    # what the tracing profile turns on, and nothing is sent anywhere when it is off.
+    export:
+      enabled: ${TRACING_EXPORT:false}
+    propagation:
+      type: w3c
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
+
+logging:
+  pattern:
+    # The trace id and span id from the tracing context, on every line. This is what makes
+    # one request greppable across the gateway and every service it touched.
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
