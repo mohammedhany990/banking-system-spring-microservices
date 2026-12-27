@@ -32,7 +32,7 @@ import io.jsonwebtoken.security.Keys;
  */
 @SpringBootTest(properties = {
         "jwt.secret=test-secret-test-secret-test-secret-123456",
-        "INTERNAL_SERVICE_TOKEN=test-internal-service-token",
+        "INTERNAL_SERVICE_TOKEN=test-internal-service-token-0123456789",
         "eureka.client.enabled=false",
         "spring.cloud.discovery.enabled=false"
 })
