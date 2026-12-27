@@ -27,7 +27,7 @@ import { TranslateService } from '../../core/translate.service';
         <li><span class="tick" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>{{ 'auth.login.featureSecurity' | t }}</li>
       </ul>
       <div class="auth-language">
-        <button type="button" class="lang-btn" (click)="translate.toggle()" [attr.aria-label]="(translate.lang === 'en' ? 'auth.language.toArabic' : 'auth.language.toEnglish') | t">{{ translate.lang === 'en' ? 'العربية' : 'English' }}</button>
+        <button type="button" class="lang-btn" (click)="translate.toggle()">{{ translate.lang === 'en' ? 'العربية' : 'English' }}</button>
       </div>
     </div>
     <div class="auth-side">
