@@ -23,6 +23,8 @@ import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.contract.AuditEntryDto;
 
 import jakarta.validation.Valid;
+import com.bankingsystem.account.helper.CallerIdentity;
+
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -40,6 +42,7 @@ public class AdminAccountController {
 
     @GetMapping("/requests")
     public ResponseEntity<ApiResponse<List<AccountDto>>> pendingRequests() {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<List<AccountDto>>builder()
                 .success(true)
                 .message("Account opening requests")
@@ -50,6 +53,7 @@ public class AdminAccountController {
     @PostMapping("/{accountId}/decision")
     public ResponseEntity<ApiResponse<AccountDto>> decide(@PathVariable Long accountId,
             @Valid @RequestBody AccountDecisionRequest request) {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<AccountDto>builder()
                 .success(true)
                 .message("Decision recorded")
@@ -60,6 +64,7 @@ public class AdminAccountController {
 
     @GetMapping("/customer/{customerId}")
     public ResponseEntity<ApiResponse<List<AccountDto>>> accountsOfCustomer(@PathVariable Long customerId) {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<List<AccountDto>>builder()
                 .success(true)
                 .message("Customer accounts")
@@ -70,6 +75,7 @@ public class AdminAccountController {
     @PostMapping("/customer/{customerId}/freeze")
     public ResponseEntity<ApiResponse<List<AccountDto>>> freeze(@PathVariable Long customerId,
             @Valid @RequestBody AccountStateRequest request) {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<List<AccountDto>>builder()
                 .success(true)
                 .message("Accounts frozen")
@@ -80,6 +86,7 @@ public class AdminAccountController {
     @PostMapping("/customer/{customerId}/reactivate")
     public ResponseEntity<ApiResponse<List<AccountDto>>> reactivate(@PathVariable Long customerId,
             @Valid @RequestBody AccountStateRequest request) {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<List<AccountDto>>builder()
                 .success(true)
                 .message("Accounts reactivated")
@@ -89,6 +96,7 @@ public class AdminAccountController {
 
     @GetMapping("/summary")
     public ResponseEntity<ApiResponse<AccountSummaryDto>> summary() {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<AccountSummaryDto>builder()
                 .success(true)
                 .message("Bank figures")
@@ -104,6 +112,7 @@ public class AdminAccountController {
             @RequestParam(required = false) Instant to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<Page<AuditEntryDto>>builder()
                 .success(true)
                 .message("Account audit entries")

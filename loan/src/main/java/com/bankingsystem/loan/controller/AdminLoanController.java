@@ -21,6 +21,8 @@ import com.bankingsystem.loan.service.AdminLoanService;
 import com.bankingsystem.loan.service.LoanAuditTrail;
 
 import jakarta.validation.Valid;
+import com.bankingsystem.loan.helper.CallerIdentity;
+
 import lombok.RequiredArgsConstructor;
 
 /** Loan applications for an administrator, and the decision on each one. */
@@ -35,6 +37,7 @@ public class AdminLoanController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<LoanDto>>> applications(
             @RequestParam(defaultValue = "PENDING") String status) {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<List<LoanDto>>builder()
                 .success(true)
                 .message("Loan applications")
@@ -44,6 +47,7 @@ public class AdminLoanController {
 
     @GetMapping("/customer/{customerId}")
     public ResponseEntity<ApiResponse<List<LoanDto>>> ofCustomer(@PathVariable Long customerId) {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<List<LoanDto>>builder()
                 .success(true)
                 .message("Customer loans")
@@ -54,6 +58,7 @@ public class AdminLoanController {
     @PostMapping("/{loanId}/decision")
     public ResponseEntity<ApiResponse<LoanDto>> decide(@PathVariable Long loanId,
             @Valid @RequestBody LoanDecisionRequest request) {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<LoanDto>builder()
                 .success(true)
                 .message("Decision recorded")
@@ -69,6 +74,7 @@ public class AdminLoanController {
             @RequestParam(required = false) Instant to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
+        CallerIdentity.requireAdmin();
         return ResponseEntity.ok(ApiResponse.<Page<AuditEntryDto>>builder()
                 .success(true)
                 .message("Loan audit entries")

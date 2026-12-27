@@ -30,6 +30,7 @@ public class AdminCustomerController {
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        AdminCaller.require();
         return ResponseEntity.ok(ApiResponse.<Page<CustomerDto>>builder()
                 .success(true)
                 .message("Customers")
@@ -39,6 +40,7 @@ public class AdminCustomerController {
 
     @GetMapping("/{customerId}")
     public ResponseEntity<ApiResponse<CustomerDto>> find(@PathVariable Long customerId) {
+        AdminCaller.require();
         return ResponseEntity.ok(ApiResponse.<CustomerDto>builder()
                 .success(true)
                 .message("Customer")
@@ -49,6 +51,7 @@ public class AdminCustomerController {
     @PostMapping("/{customerId}/status")
     public ResponseEntity<ApiResponse<CustomerDto>> setStatus(@PathVariable Long customerId,
             @Valid @RequestBody CustomerStatusRequest request) {
+        AdminCaller.require();
         return ResponseEntity.ok(ApiResponse.<CustomerDto>builder()
                 .success(true)
                 .message("Status changed")
