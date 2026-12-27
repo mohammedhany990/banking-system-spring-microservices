@@ -327,6 +327,43 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('Transfer completed.')).toBeVisible();
   await shot(page, '06e-transfer-code');
 
+  // 5h. The history is a page at a time: the older rows are reachable, not lost past the tenth
+  {
+    const pagingApi = await request.newContext({
+      baseURL: process.env.BASE_URL || 'http://localhost:4200',
+      extraHTTPHeaders: { Authorization: 'Bearer ' + await page.evaluate(() => localStorage.getItem('accessToken')) },
+    });
+    const customerId = await page.evaluate(() => localStorage.getItem('customerId'));
+    // Twelve more transfers, so the customer has more than one page of them.
+    const limits = await pagingApi.put('/transaction-service/api/v1/transfer-limits',
+      { data: { dailyLimit: 5000, monthlyLimit: 20000, confirmTransfers: false } });
+    expect(limits.status()).toBe(200);
+    const accounts = (await (await pagingApi.get('/account-service/api/v1/accounts/customer/' + customerId)).json()).data;
+    for (let i = 0; i < 12; i++) {
+      const sent = await pagingApi.post('/transaction-service/api/v1/transactions/transfer-to-account', {
+        headers: { 'Idempotency-Key': 'journey-page-' + RUN + '-' + i },
+        data: { fromAccountId: accounts[0].id, toAccountNumber: secondAcctNumber, amount: 1, description: 'Paging row ' + i },
+      });
+      expect(sent.status()).toBe(200);
+    }
+    await page.goto('/transfer');
+    await expect(page.locator('.tx-transfer')).toHaveCount(10);
+    await page.getByRole('button', { name: 'Show older transfers' }).click();
+    await expect.poll(async () => page.locator('.tx-transfer').count(), { timeout: 15000 }).toBeGreaterThan(10);
+    await shot(page, '06f-transfer-history-paging');
+    await pagingApi.dispose();
+  }
+
+  // 5i. The dashboard's recent list covers every account and names it, instead of printing a reference
+  await page.goto('/');
+  await expect(page.locator('.tx-row').first()).toBeVisible();
+  const recentTexts = await page.locator('.tx-row .tx-msg').allInnerTexts();
+  expect(recentTexts.length).toBeGreaterThan(0);
+  expect(recentTexts.some(text => text.includes('****'))).toBeTruthy();
+  expect(recentTexts.some(text => text.includes('TXN-'))).toBeFalsy();
+  expect(new Set(recentTexts).size).toBeGreaterThan(1);
+  await shot(page, '02b-dashboard-recent');
+
   // 6. Cards: issue and freeze
   await page.goto('/cards');
   await page.getByRole('button', { name: 'Submit' }).click();
@@ -350,6 +387,14 @@ test('complete banking journey', async ({ page }) => {
 
   const cardPanel = page.locator('.card-panel').first();
   await cardPanel.getByRole('button', { name: 'Unfreeze' }).click();
+  await expect(page.locator('.bank-card .badge', { hasText: 'Active' }).first()).toBeVisible();
+
+  // 6a. A refused action says so; before this it looked like a button that did nothing
+  await page.route('**/card-service/api/v1/cards/*/freeze', route => route.abort());
+  await page.getByRole('button', { name: 'Freeze' }).first().click();
+  await expect(page.locator('.card-panel .error').first()).toBeVisible({ timeout: 15000 });
+  await shot(page, '07a-card-refused-says-so');
+  await page.unroute('**/card-service/api/v1/cards/*/freeze');
   await expect(page.locator('.bank-card .badge', { hasText: 'Active' }).first()).toBeVisible();
 
   const internationalControl = cardPanel.locator('.control', { hasText: 'International use' });
@@ -469,6 +514,19 @@ test('complete banking journey', async ({ page }) => {
   await expect(detailsPanel.locator('.table tbody tr').first()).toContainText('Approved');
   await expect(chequePanel.locator('.table tbody tr').first()).toContainText('Approved');
   await shot(page, '07e-requests-approved');
+
+  // 6e. A reason the bank writes itself is a code the screen translates, not an English sentence
+  const secondChange = await requestsApi.post('/customer-service/api/v1/details-changes',
+    { data: { address: 'Second address, held for a rejection' } });
+  expect(secondChange.status()).toBe(201);
+  const secondChangeId = (await secondChange.json()).data.id;
+  const rejectedChange = await adminApi.put('/customer-service/api/v1/details-changes/' + secondChangeId + '/reject');
+  expect(rejectedChange.status()).toBe(200);
+  expect((await rejectedChange.json()).data.decisionReason).toBe('REJECTED_BY_BANK');
+  await page.reload();
+  await expect(detailsPanel.getByText('The bank rejected this request.')).toBeVisible({ timeout: 15000 });
+  await expect(detailsPanel.getByText('Rejected by the bank')).toHaveCount(0);
+  await shot(page, '07f-request-reason');
   await requestsApi.dispose();
   await adminApi.dispose();
 
@@ -494,6 +552,13 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.panel.notif').first()).toBeVisible();
   await shot(page, '09-notifications');
 
+  // 8a. The count sits on the Notifications link, so it is visible without opening the page
+  const unreadBadge = page.locator('.sidebar nav a[href="/notifications"] .nav-count');
+  await expect(unreadBadge).toBeVisible();
+  const badgeBefore = Number(await unreadBadge.innerText());
+  expect(badgeBefore).toBeGreaterThan(0);
+  await shot(page, '09a-unread-badge');
+
   // --- Mark one as read (added with the review fixes: the button never worked before) ---
   {
     const unread = page.locator('.panel.notif', {
@@ -513,8 +578,20 @@ test('complete banking journey', async ({ page }) => {
     has: page.getByRole('button', { name: 'Mark as read' })
   })).toHaveCount(0);
 
+  // 8b. A failed inbox says it failed instead of claiming there is nothing new
+  await page.route('**/notification-service/api/v1/notifications/inbox', route => route.abort());
+  await page.goto('/notifications');
+  await expect(page.getByText('Your notifications could not be loaded')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('You are all caught up.')).toHaveCount(0);
+  await shot(page, '09c-notifications-failed');
+  await page.unroute('**/notification-service/api/v1/notifications/inbox');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('.panel.notif').first()).toBeVisible({ timeout: 15000 });
+
   // 9. Standing orders: create, verify, stop
   await page.goto('/standing-orders');
+  // 8c. With nothing unread left, the badge goes away on the next move
+  await expect(unreadBadge).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Standing orders' })).toBeVisible();
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   await page.getByLabel('To account').selectOption({ index: 0 });

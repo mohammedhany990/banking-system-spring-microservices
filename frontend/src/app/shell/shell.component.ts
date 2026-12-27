@@ -1,7 +1,9 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
+import { NavigationEnd, RouterModule, Router } from '@angular/router';
+import { filter } from 'rxjs/operators';
 import { AuthService, UserProfile } from '../core/auth.service';
+import { BankingService } from '../core/banking.service';
 import { TranslateService } from '../core/translate.service';
 import { TranslatePipe } from '../core/translate.pipe';
 import { ThemeService } from '../core/theme.service';
@@ -71,6 +73,7 @@ import { ThemeService } from '../core/theme.service';
         <a routerLink="/notifications" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/></svg>
           <span>{{ 'nav.notifications' | t }}</span>
+          <span class="nav-count" *ngIf="unread > 0" [attr.aria-label]="unreadLabel">{{ unread > 9 ? '9+' : unread }}</span>
         </a>
         <a routerLink="/settings" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>
@@ -113,16 +116,34 @@ import { ThemeService } from '../core/theme.service';
         <router-outlet></router-outlet>
       </main>
     </div>
-  </div>`
+  </div>`,
+  styles: [`
+    /* The count that sits on the Notifications link, so a customer sees it without opening the page. */
+    .sidebar nav a .nav-count {
+      margin-inline-start: auto;
+      min-width: 20px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #fff;
+      font-size: .68rem;
+      font-weight: 700;
+      line-height: 1.4;
+      text-align: center;
+    }
+  `]
 })
-export class ShellComponent implements OnInit {
+export class ShellComponent implements OnInit, OnDestroy {
   auth = inject(AuthService);
   translate = inject(TranslateService);
   theme = inject(ThemeService);
   private router = inject(Router);
+  private banking = inject(BankingService);
+  private unreadTimer?: ReturnType<typeof setInterval>;
 
   profile: UserProfile | null = null;
   menuOpen = false;
+  unread = 0;
 
   get isAdmin(): boolean {
     return this.auth.role === 'ADMIN';
@@ -135,10 +156,32 @@ export class ShellComponent implements OnInit {
     return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
   }
 
+  get unreadLabel(): string {
+    return this.unread + ' ' + this.translate.t('nav.unread');
+  }
+
   ngOnInit() {
     this.auth.loadProfile().subscribe({
       next: p => this.profile = p,
       error: () => this.router.navigate(['/login'])
+    });
+    this.refreshUnread();
+    // Reading a notification happens on its own page, so the count is refreshed on every move
+    // and once a minute in between rather than only when the shell is built.
+    this.router.events
+      .pipe(filter(event => event instanceof NavigationEnd))
+      .subscribe(() => this.refreshUnread());
+    this.unreadTimer = setInterval(() => this.refreshUnread(), 60000);
+  }
+
+  ngOnDestroy() {
+    if (this.unreadTimer) { clearInterval(this.unreadTimer); }
+  }
+
+  private refreshUnread() {
+    this.banking.unreadNotificationCount().subscribe({
+      next: count => this.unread = count ?? 0,
+      error: () => this.unread = 0
     });
   }
 }

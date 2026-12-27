@@ -18,6 +18,7 @@ import com.bankingsystem.customer.exception.RequestInvalidException;
 import com.bankingsystem.customer.exception.RequestNotFoundException;
 import com.bankingsystem.customer.exception.RequestStateException;
 import com.bankingsystem.customer.helper.CallerIdentity;
+import com.bankingsystem.customer.helper.DecisionReason;
 import com.bankingsystem.customer.repository.CustomerRepository;
 import com.bankingsystem.customer.repository.PersonalDetailsChangeRepository;
 
@@ -82,7 +83,7 @@ public class PersonalDetailsChangeService {
         }
         change.setStatus(ChangeStatus.WITHDRAWN);
         change.setDecidedAt(Instant.now());
-        change.setDecisionReason("Withdrawn by the customer");
+        change.setDecisionReason(DecisionReason.WITHDRAWN_BY_CUSTOMER);
         return toDto(personalDetailsChangeRepository.save(change));
     }
 
@@ -126,7 +127,7 @@ public class PersonalDetailsChangeService {
         }
         change.setStatus(ChangeStatus.REJECTED);
         change.setDecidedAt(Instant.now());
-        change.setDecisionReason(reason == null || reason.isBlank() ? "Rejected by the bank" : reason);
+        change.setDecisionReason(reason == null || reason.isBlank() ? DecisionReason.REJECTED_BY_BANK : reason);
         return toDto(personalDetailsChangeRepository.save(change));
     }
 
