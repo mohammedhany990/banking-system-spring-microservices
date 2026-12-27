@@ -271,7 +271,7 @@ A deployment that anyone can reach leaves both switched off. The front-end nginx
 ## Tests
 
 ```bash
-./mvnw clean verify        # 85 tests in 17 classes
+./mvnw clean verify        # 93 tests in 20 classes
 cd frontend && npm ci && npx ng build
 cd frontend && npx playwright test    # against a running stack
 ```
