@@ -48,8 +48,8 @@ test('security: devices, attempts, and a password change', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Where you are signed in' })).toBeVisible();
   // Two devices: the phone that signed in through the API, and this browser.
   await expect(page.locator('table.sessions tbody tr')).toHaveCount(2);
-  await expect(page.getByText('Chrome on Android')).toBeVisible();
-  await expect(page.getByText('Cairo')).toBeVisible();
+  await expect(page.locator('table.sessions').getByText('Chrome on Android')).toBeVisible();
+  await expect(page.locator('table.sessions').getByText('Cairo')).toBeVisible();
   await expect(page.locator('.badge', { hasText: 'This device' })).toHaveCount(1);
   await shot(page, 'sec-01-devices');
 
