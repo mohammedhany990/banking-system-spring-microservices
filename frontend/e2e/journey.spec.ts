@@ -211,6 +211,63 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.bank-card .badge', { hasText: 'Frozen' }).first()).toBeVisible();
   await shot(page, '07-cards-frozen');
 
+  // 6d. Service requests: a cheque book, a ticket with a reply, and a details change held for review
+  await page.goto('/requests');
+  await expect(page.getByRole('heading', { name: 'Requests and services' })).toBeVisible();
+
+  const chequePanel = page.locator('.panel', { hasText: 'Cheque book' });
+  await chequePanel.getByRole('button', { name: 'Request a cheque book' }).click();
+  await expect(chequePanel.getByText('Cheque book requested.')).toBeVisible();
+  await expect(chequePanel.locator('.table tbody tr').first()).toContainText('CB-');
+
+  const ticketPanel = page.locator('.panel', { hasText: 'Complaints and questions' });
+  await ticketPanel.locator('input').nth(0).fill('A payment I did not make');
+  await ticketPanel.locator('input').nth(1).fill('There is a payment on my statement I do not recognise.');
+  await ticketPanel.getByRole('button', { name: 'Open a ticket' }).click();
+  await expect(ticketPanel.getByText('Ticket opened.')).toBeVisible();
+  await expect(ticketPanel.locator('.table tbody tr').first()).toContainText('TKT-');
+  const ticketThread = ticketPanel.locator('.ticket-thread');
+  await expect(ticketThread).toBeVisible();
+  await ticketThread.locator('input').fill('It happened again today.');
+  await ticketThread.getByRole('button', { name: 'Send reply' }).click();
+  await expect(ticketThread.locator('.reply')).toHaveCount(1);
+  await expect(ticketThread.locator('.reply').first()).toContainText('It happened again today.');
+
+  const detailsPanel = page.locator('.panel', { hasText: 'Personal details' });
+  await detailsPanel.locator('input').nth(2).fill('New address, Shibin al Qanatir');
+  await detailsPanel.getByRole('button', { name: 'Request a change' }).click();
+  await expect(detailsPanel.getByText('Change requested for review.')).toBeVisible();
+  const changeRow = detailsPanel.locator('.table tbody tr').first();
+  await expect(changeRow).toContainText('Under review');
+  await expect(changeRow).toContainText('New address, Shibin al Qanatir');
+  await shot(page, '07d-requests');
+
+  const requestsApi = await request.newContext({
+    baseURL: cardBaseUrl,
+    extraHTTPHeaders: { Authorization: 'Bearer ' + cardToken },
+  });
+  const adminLogin = await requestsApi.post('/user-service/api/v1/auth/login',
+    { data: { username: ADMIN.username, password: ADMIN.password } });
+  const adminToken = (await adminLogin.json()).data.accessToken;
+  const adminApi = await request.newContext({
+    baseURL: cardBaseUrl,
+    extraHTTPHeaders: { Authorization: 'Bearer ' + adminToken },
+  });
+  const myChanges = await (await requestsApi.get('/customer-service/api/v1/details-changes')).json();
+  const approvedChange = await adminApi.put(
+    '/customer-service/api/v1/details-changes/' + myChanges.data[0].id + '/approve');
+  expect(approvedChange.status()).toBe(200);
+  const myCheques = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
+  const approvedCheque = await adminApi.put(
+    '/customer-service/api/v1/cheque-book-requests/' + myCheques.data[0].id + '/approve');
+  expect(approvedCheque.status()).toBe(200);
+  await page.reload();
+  await expect(detailsPanel.locator('.table tbody tr').first()).toContainText('Approved');
+  await expect(chequePanel.locator('.table tbody tr').first()).toContainText('Approved');
+  await shot(page, '07e-requests-approved');
+  await requestsApi.dispose();
+  await adminApi.dispose();
+
   // 7. Loans: calculator and application
   await page.goto('/loans');
   await page.getByRole('button', { name: 'Calculate' }).click();
