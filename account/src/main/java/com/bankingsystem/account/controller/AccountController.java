@@ -1,0 +1,177 @@
+package com.bankingsystem.account.controller;
+
+import java.util.List;
+
+import com.bankingsystem.account.service.AccountService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import com.bankingsystem.account.dto.AccountDto;
+import com.bankingsystem.account.dto.CreateAccountDto;
+import com.bankingsystem.account.dto.AmountRequest;
+import com.bankingsystem.contract.ApiResponse;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/api/v1/accounts")
+@RequiredArgsConstructor
+public class AccountController {
+
+    private final AccountService bankAccountService;
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<AccountDto>> createAccount(@Valid @RequestBody CreateAccountDto bankAccountDto) {
+        AccountDto createdAccount = bankAccountService.createAccount(bankAccountDto);
+        ApiResponse<AccountDto> response = ApiResponse.<AccountDto>builder()
+                .success(true)
+                .message("Bank account created successfully")
+                .data(createdAccount)
+                .build();
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<AccountDto>>> getAllAccounts() {
+        List<AccountDto> accounts = bankAccountService.getAllAccounts();
+        ApiResponse<List<AccountDto>> response = ApiResponse.<List<AccountDto>>builder()
+                .success(true)
+                .message("List of bank accounts")
+                .data(accounts)
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<AccountDto>> getAccountById(@PathVariable Long id) {
+        AccountDto account = bankAccountService.getAccountById(id);
+        ApiResponse<AccountDto> response = ApiResponse.<AccountDto>builder()
+                .success(true)
+                .message("Bank account retrieved successfully")
+                .data(account)
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteAccount(@PathVariable Long id) {
+        bankAccountService.deleteAccount(id);
+        ApiResponse<Void> response = ApiResponse.<Void>builder()
+                .success(true)
+                .message("Bank account deleted successfully")
+                .data(null)
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<AccountDto>> updateAccount(@PathVariable Long id,
+            @RequestBody AccountDto bankAccountDto) {
+        AccountDto updatedAccount = bankAccountService.updateAccount(id, bankAccountDto);
+        ApiResponse<AccountDto> response = ApiResponse.<AccountDto>builder()
+                .success(true)
+                .message("Bank account updated successfully")
+                .data(updatedAccount)
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}/activate")
+    public ResponseEntity<ApiResponse<AccountDto>> activateAccount(@PathVariable Long id) {
+        AccountDto activatedAccount = bankAccountService.activateAccount(id);
+        ApiResponse<AccountDto> response = ApiResponse.<AccountDto>builder()
+                .success(true)
+                .message("Bank account activated successfully")
+                .data(activatedAccount)
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}/deactivate")
+    public ResponseEntity<ApiResponse<AccountDto>> deactivateAccount(@PathVariable Long id) {
+
+        AccountDto deactivatedAccount = bankAccountService.deactivateAccount(id);
+
+        ApiResponse<AccountDto> response = ApiResponse.<AccountDto>builder()
+                .success(true)
+                .message("Bank account deactivated successfully")
+                .data(deactivatedAccount)
+                .build();
+                
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/customer/{customerId}")
+    public ResponseEntity<ApiResponse<List<AccountDto>>> getAccountsByCustomerId(@PathVariable Long customerId) {
+        List<AccountDto> accounts = bankAccountService.getAccountsByCustomerId(customerId);
+        ApiResponse<List<AccountDto>> response = ApiResponse.<List<AccountDto>>builder()
+                .success(true)
+                .message("List of bank accounts for customer")
+                .data(accounts)
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/resolve/{accountNumber}")
+    public ResponseEntity<ApiResponse<AccountDto>> resolveAccount(@PathVariable String accountNumber) {
+        AccountDto account = bankAccountService.resolveAccount(accountNumber);
+        return ResponseEntity.ok(ApiResponse.<AccountDto>builder()
+                .success(true)
+                .message("Account resolved")
+                .data(account)
+                .build());
+    }
+
+    @GetMapping("/account-number/{accountNumber}")
+    public ResponseEntity<ApiResponse<List<AccountDto>>> getAccountsByAccountNumber(
+            @PathVariable String accountNumber) {
+        List<AccountDto> accounts = bankAccountService.getAccountsByAccountNumber(accountNumber);
+        ApiResponse<List<AccountDto>> response = ApiResponse.<List<AccountDto>>builder()
+                .success(true)
+                .message("List of bank accounts by account number")
+                .data(accounts)
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/account-type/{accountType}")
+    public ResponseEntity<ApiResponse<List<AccountDto>>> getAccountsByAccountType(
+            @PathVariable String accountType) {
+
+        List<AccountDto> accounts = bankAccountService.getAccountsByAccountType(accountType);
+        ApiResponse<List<AccountDto>> response = ApiResponse.<List<AccountDto>>builder()
+                .success(true)
+                .message("List of bank accounts by account type")
+                .data(accounts)
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
+   
+    @PostMapping("/{id}/debit")
+    public ResponseEntity<ApiResponse<AccountDto>> debit(
+            @PathVariable Long id,
+            @Valid @RequestBody AmountRequest request) {
+        AccountDto updatedAccount = bankAccountService.debit(id, request.getAmount());
+        return ResponseEntity.ok(ApiResponse.<AccountDto>builder()
+                .success(true)
+                .message("Amount debited successfully")
+                .data(updatedAccount)
+                .build());
+    }
+
+    @PostMapping("/{id}/credit")
+    public ResponseEntity<ApiResponse<AccountDto>> credit(
+            @PathVariable Long id,
+            @Valid @RequestBody AmountRequest request) {
+        AccountDto updatedAccount = bankAccountService.credit(id, request.getAmount());
+        return ResponseEntity.ok(ApiResponse.<AccountDto>builder()
+                .success(true)
+                .message("Amount credited successfully")
+                .data(updatedAccount)
+                .build());
+    }
+
+}

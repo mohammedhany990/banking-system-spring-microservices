@@ -46,14 +46,14 @@ public class TransactionService {
             return duplicateResponse(duplicate);
         }
 
-        BankAccountDto account = getAccountOrThrow(request.getAccountId());
+        AccountDto account = getAccountOrThrow(request.getAccountId());
         CallerIdentity.requireOwnership(account.getCustomerId());
         if (!account.isActive()) {
             throw new InvalidTransactionException("Cannot deposit to an inactive account");
         }
         CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
-        BankAccountDto updated = creditAccount(account.getId(), request.getAmount());
+        AccountDto updated = creditAccount(account.getId(), request.getAmount());
 
         Transaction transaction = saveTransaction(Transaction.builder()
                 .accountId(account.getId())
@@ -81,14 +81,14 @@ public class TransactionService {
             return duplicateResponse(duplicate);
         }
 
-        BankAccountDto account = getAccountOrThrow(request.getAccountId());
+        AccountDto account = getAccountOrThrow(request.getAccountId());
         CallerIdentity.requireOwnership(account.getCustomerId());
         if (!account.isActive()) {
             throw new InvalidTransactionException("Cannot withdraw from an inactive account");
         }
         CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
-        BankAccountDto updated = debitAccount(account.getId(), request.getAmount());
+        AccountDto updated = debitAccount(account.getId(), request.getAmount());
 
         Transaction transaction = saveTransaction(Transaction.builder()
                 .accountId(account.getId())
@@ -123,13 +123,13 @@ public class TransactionService {
             return duplicateResponse(duplicate);
         }
 
-        BankAccountDto sender = getAccountOrThrow(request.getFromAccountId());
+        AccountDto sender = getAccountOrThrow(request.getFromAccountId());
         CallerIdentity.requireOwnership(sender.getCustomerId());
         return transferInternal(sender, getAccountOrThrow(request.getToAccountId()), request.getAmount(),
                 request.getDescription(), idempotencyKey);
     }
 
-    public TransactionResponse transferInternal(BankAccountDto sender, BankAccountDto receiver, BigDecimal amount,
+    public TransactionResponse transferInternal(AccountDto sender, AccountDto receiver, BigDecimal amount,
             String description, String idempotencyKey) {
         TransferRequest shim = null;
         if (!sender.isActive()) {
@@ -142,7 +142,7 @@ public class TransactionService {
         CustomerDto senderCustomer = getCustomerOrThrow(sender.getCustomerId());
         CustomerDto receiverCustomer = getCustomerOrThrow(receiver.getCustomerId());
 
-        BankAccountDto updatedSender = debitAccount(sender.getId(), amount);
+        AccountDto updatedSender = debitAccount(sender.getId(), amount);
 
         try {
             creditAccount(receiver.getId(), amount);
@@ -203,20 +203,20 @@ public class TransactionService {
                 senderCustomer, "Transfer successful");
     }
 
-    public BankAccountDto getAccountForInternal(Long accountId) {
+    public AccountDto getAccountForInternal(Long accountId) {
         return getAccountOrThrow(accountId);
     }
 
     public void executeStandingOrder(com.bankingsystem.transaction.entity.StandingOrder order) {
-        BankAccountDto sender = getAccountOrThrow(order.getFromAccountId());
-        BankAccountDto receiver = getAccountOrThrow(order.getToAccountId());
+        AccountDto sender = getAccountOrThrow(order.getFromAccountId());
+        AccountDto receiver = getAccountOrThrow(order.getToAccountId());
         transferInternal(sender, receiver, order.getAmount(),
                 order.getDescription() != null ? order.getDescription() : "Standing order",
                 "standing-order-" + order.getId() + "-" + order.getNextExecutionDate());
     }
 
     public void executeBillDebit(Long accountId, BigDecimal amount, String description, String idempotencyKey) {
-        BankAccountDto updated = debitAccount(accountId, amount);
+        AccountDto updated = debitAccount(accountId, amount);
         saveTransaction(Transaction.builder()
                 .accountId(accountId)
                 .amount(amount)
@@ -232,7 +232,7 @@ public class TransactionService {
 
     public Page<TransactionResponse> getAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
             int page, int size) {
-        BankAccountDto account = getAccountOrThrow(accountId);
+        AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         PageRequest pageable = PageRequest.of(page, Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.DESC, "transactionDate"));
@@ -243,7 +243,7 @@ public class TransactionService {
     }
 
     public String getAccountStatementCsv(Long accountId, LocalDateTime from, LocalDateTime to) {
-        BankAccountDto account = getAccountOrThrow(accountId);
+        AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         if (from == null) {
             from = LocalDateTime.of(1970, 1, 1, 0, 0);
@@ -267,7 +267,7 @@ public class TransactionService {
     }
 
     public List<TransactionResponse> getTransactionsByAccountId(Long accountId) {
-        BankAccountDto account = getAccountOrThrow(accountId);
+        AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         return transactionRepo.findByAccountId(accountId).stream()
                 .map(t -> buildResponse(t, null, account.getAccountNumber(), null, null))
@@ -317,9 +317,9 @@ public class TransactionService {
         }
     }
 
-    private BankAccountDto getAccountOrThrow(Long id) {
+    private AccountDto getAccountOrThrow(Long id) {
         try {
-            ApiResponse<BankAccountDto> response = accountClient.getAccountById(id);
+            ApiResponse<AccountDto> response = accountClient.getAccountById(id);
             if (response == null || !response.isSuccess() || response.getData() == null) {
                 throw new InvalidTransactionException("Account not found for id: " + id);
             }
@@ -339,9 +339,9 @@ public class TransactionService {
         return response.getData();
     }
 
-    private BankAccountDto debitAccount(Long accountId, BigDecimal amount) {
+    private AccountDto debitAccount(Long accountId, BigDecimal amount) {
         try {
-            ApiResponse<BankAccountDto> response = accountClient.debit(accountId, new AmountRequest(amount));
+            ApiResponse<AccountDto> response = accountClient.debit(accountId, new AmountRequest(amount));
             if (response == null || !response.isSuccess() || response.getData() == null) {
                 throw new IllegalStateException("Account service is unavailable");
             }
@@ -353,8 +353,8 @@ public class TransactionService {
         }
     }
 
-    private BankAccountDto creditAccount(Long accountId, BigDecimal amount) {
-        ApiResponse<BankAccountDto> response = accountClient.credit(accountId, new AmountRequest(amount));
+    private AccountDto creditAccount(Long accountId, BigDecimal amount) {
+        ApiResponse<AccountDto> response = accountClient.credit(accountId, new AmountRequest(amount));
         if (response == null || !response.isSuccess() || response.getData() == null) {
             throw new IllegalStateException("Account service is unavailable");
         }

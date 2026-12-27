@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { ApiService, API } from './api.service';
 
-export interface BankAccount {
+export interface Account {
   id: number;
   customerId: number;
   accountNumber: string;
@@ -147,21 +147,21 @@ export class BankingService {
   private api = inject(ApiService);
   private http = inject(HttpClient);
 
-  getMyAccounts(customerId: number): Observable<BankAccount[]> {
-    return this.api.get<BankAccount[]>(`/bank-account-service/api/v1/bank-accounts/customer/${customerId}`);
+  getMyAccounts(customerId: number): Observable<Account[]> {
+    return this.api.get<Account[]>(`/account-service/api/v1/accounts/customer/${customerId}`);
   }
 
-  getAccount(id: number): Observable<BankAccount> {
-    return this.api.get<BankAccount>(`/bank-account-service/api/v1/bank-accounts/${id}`);
+  getAccount(id: number): Observable<Account> {
+    return this.api.get<Account>(`/account-service/api/v1/accounts/${id}`);
   }
 
-  createAccount(customerId: number, accountType: string): Observable<BankAccount> {
-    return this.api.post<BankAccount>('/bank-account-service/api/v1/bank-accounts',
+  createAccount(customerId: number, accountType: string): Observable<Account> {
+    return this.api.post<Account>('/account-service/api/v1/accounts',
       { customerId, accountType, balance: 0, active: true });
   }
 
-  setAccountActive(id: number, active: boolean): Observable<BankAccount> {
-    return this.api.patch<BankAccount>(`/bank-account-service/api/v1/bank-accounts/${id}/${active ? 'activate' : 'deactivate'}`);
+  setAccountActive(id: number, active: boolean): Observable<Account> {
+    return this.api.patch<Account>(`/account-service/api/v1/accounts/${id}/${active ? 'activate' : 'deactivate'}`);
   }
 
   deposit(accountId: number, amount: number, description: string, key: string): Observable<TransactionItem> {

@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount, Beneficiary } from '../../core/banking.service';
+import { BankingService, Account, Beneficiary } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 
 @Component({
@@ -60,7 +60,7 @@ export class TransferComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   beneficiaries: Beneficiary[] = [];
   mode: 'transfer' | 'deposit' | 'withdraw' = 'transfer';
   fromAccountId: number | null = null;
@@ -75,11 +75,11 @@ export class TransferComponent implements OnInit {
   benSaved = false;
   benError = '';
 
-  get activeAccounts(): BankAccount[] {
+  get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
   }
 
-  get otherAccounts(): BankAccount[] {
+  get otherAccounts(): Account[] {
     return this.activeAccounts.filter(a => a.id !== this.fromAccountId);
   }
 

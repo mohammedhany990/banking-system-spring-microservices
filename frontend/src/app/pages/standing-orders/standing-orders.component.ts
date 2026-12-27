@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount, StandingOrder } from '../../core/banking.service';
+import { BankingService, Account, StandingOrder } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 
 @Component({
@@ -64,7 +64,7 @@ export class StandingOrdersComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   orders: StandingOrder[] = [];
   fromAccountId: number | null = null;
   toAccountId: number | null = null;
@@ -75,11 +75,11 @@ export class StandingOrdersComponent implements OnInit {
   created = false;
   error = '';
 
-  get activeAccounts(): BankAccount[] {
+  get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
   }
 
-  get otherAccounts(): BankAccount[] {
+  get otherAccounts(): Account[] {
     return this.activeAccounts.filter(a => a.id !== this.fromAccountId);
   }
 

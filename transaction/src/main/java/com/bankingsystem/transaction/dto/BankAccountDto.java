@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-public class BankAccountDto {
+public class AccountDto {
 private Long id;
 
     private Long customerId;

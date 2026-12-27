@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount, Loan, LoanQuote, RepaymentScheduleEntry } from '../../core/banking.service';
+import { BankingService, Account, Loan, LoanQuote, RepaymentScheduleEntry } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 
 @Component({
@@ -73,7 +73,7 @@ export class LoansComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   loans: Loan[] = [];
   calcAmount = 10000;
   calcTerm = 12;
@@ -88,7 +88,7 @@ export class LoansComponent implements OnInit {
   scheduleLoanId: number | null = null;
   schedule: RepaymentScheduleEntry[] = [];
 
-  get activeAccounts(): BankAccount[] {
+  get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
   }
 

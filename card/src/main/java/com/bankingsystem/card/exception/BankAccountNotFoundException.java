@@ -3,10 +3,10 @@ package com.bankingsystem.card.exception;
 import com.bankingsystem.contract.ApiFailure;
 import org.springframework.http.HttpStatus;
 
-public class BankAccountNotFoundException extends ApiFailure {
+public class AccountNotFoundException extends ApiFailure {
 
 
-    public BankAccountNotFoundException(String message) {
+    public AccountNotFoundException(String message) {
         super(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", message);
     }
 

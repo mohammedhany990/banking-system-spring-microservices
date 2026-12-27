@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 
 import com.bankingsystem.loan.client.AccountClient;
 import com.bankingsystem.loan.client.CustomerClient;
-import com.bankingsystem.loan.dto.BankAccountDto;
+import com.bankingsystem.loan.dto.AccountDto;
 import com.bankingsystem.loan.dto.CustomerDto;
 import com.bankingsystem.loan.dto.LoanRepaymentDto;
 import com.bankingsystem.loan.dto.LoanRequestDto;
@@ -48,13 +48,13 @@ public class LoanService  {
             throw new LoanValidationException("Customer not found with id: " + loanRequest.getCustomerId());
         }
 
-        ApiResponse<BankAccountDto> accountResponse = accountClient.getAccountById(loanRequest.getBankAccountId());
+        ApiResponse<AccountDto> accountResponse = accountClient.getAccountById(loanRequest.getAccountId());
         if (accountResponse == null || !accountResponse.isSuccess() || accountResponse.getData() == null) {
-            throw new LoanValidationException("Bank account not found with id: " + loanRequest.getBankAccountId());
+            throw new LoanValidationException("Bank account not found with id: " + loanRequest.getAccountId());
         }
 
         if (!accountResponse.getData().getCustomerId().equals(loanRequest.getCustomerId())) {
-            throw new LoanValidationException("Bank account " + loanRequest.getBankAccountId()
+            throw new LoanValidationException("Bank account " + loanRequest.getAccountId()
                     + " does not belong to customer " + loanRequest.getCustomerId());
         }
 

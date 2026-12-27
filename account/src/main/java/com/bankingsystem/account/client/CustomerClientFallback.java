@@ -1,0 +1,29 @@
+package com.bankingsystem.account.client;
+
+import com.bankingsystem.account.dto.CustomerDto;
+import com.bankingsystem.contract.ApiResponse;
+import org.springframework.stereotype.Component;
+
+@Component
+public class CustomerClientFallback implements CustomerClient {
+
+    @Override
+    public ApiResponse<CustomerDto> getCustomerById(Long id) {
+        return
+                ApiResponse.<CustomerDto>builder()
+                        .success(false)
+                        .message("Customer service unavailable")
+                        .data(null)
+                        .build();
+    }
+
+    @Override
+    public ApiResponse<CustomerDto> getCustomerByUsername(String username) {
+        return
+                ApiResponse.<CustomerDto>builder()
+                        .success(false)
+                        .message("Customer service unavailable")
+                        .data(null)
+                        .build();
+    }
+}

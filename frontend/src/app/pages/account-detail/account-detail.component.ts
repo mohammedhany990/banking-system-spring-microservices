@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { BankingService, BankAccount, Page, TransactionItem } from '../../core/banking.service';
+import { BankingService, Account, Page, TransactionItem } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 
 @Component({
@@ -53,7 +53,7 @@ export class AccountDetailComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private banking = inject(BankingService);
 
-  account: BankAccount | null = null;
+  account: Account | null = null;
   page: Page<TransactionItem> | null = null;
   from = '';
   to = '';

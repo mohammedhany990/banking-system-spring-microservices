@@ -9,7 +9,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.bankingsystem.transaction.dto.BankAccountDto;
+import com.bankingsystem.transaction.dto.AccountDto;
 import com.bankingsystem.transaction.entity.Beneficiary;
 import com.bankingsystem.transaction.entity.BillPayment;
 import com.bankingsystem.transaction.entity.StandingOrder;
@@ -45,7 +45,7 @@ public class PaymentExtrasService {
         if (accountNumber == null || accountNumber.isBlank() || nickname == null || nickname.isBlank()) {
             throw new InvalidTransactionException("Account number and nickname are required");
         }
-        com.bankingsystem.contract.ApiResponse<com.bankingsystem.transaction.dto.BankAccountDto> resolved;
+        com.bankingsystem.contract.ApiResponse<com.bankingsystem.transaction.dto.AccountDto> resolved;
         try {
             resolved = accountClient.resolve(accountNumber.trim());
         } catch (feign.FeignException.NotFound e) {
@@ -92,7 +92,7 @@ public class PaymentExtrasService {
         if (firstExecutionDate.isBefore(LocalDate.now())) {
             throw new InvalidTransactionException("First execution date cannot be in the past");
         }
-        BankAccountDto from = transactionService.getAccountForInternal(fromAccountId);
+        AccountDto from = transactionService.getAccountForInternal(fromAccountId);
         CallerIdentity.requireOwnership(from.getCustomerId());
         return standingOrderRepo.save(StandingOrder.builder()
                 .customerId(customerId)
@@ -177,7 +177,7 @@ public class PaymentExtrasService {
             }
         }
 
-        BankAccountDto account = transactionService.getAccountForInternal(accountId);
+        AccountDto account = transactionService.getAccountForInternal(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
 
         transactionService.executeBillDebit(accountId, amount,

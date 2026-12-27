@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { AuthService, UserProfile } from '../../core/auth.service';
-import { BankingService, BankAccount, TransactionItem } from '../../core/banking.service';
+import { BankingService, Account, TransactionItem } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 
 @Component({
@@ -63,7 +63,7 @@ export class DashboardComponent implements OnInit {
   private banking = inject(BankingService);
 
   profile: UserProfile | null = null;
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   recent: TransactionItem[] = [];
 
   get firstName(): string {

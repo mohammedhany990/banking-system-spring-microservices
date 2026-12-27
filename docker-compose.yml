@@ -145,11 +145,11 @@ services:
       - banking
     restart: unless-stopped
 
-  bankaccount:
+  account:
     build:
       context: .
-      dockerfile: bankaccount/Dockerfile
-    container_name: banking-bankaccount
+      dockerfile: account/Dockerfile
+    container_name: banking-account
     environment: *service-env
     depends_on: *service-deps
     ports:

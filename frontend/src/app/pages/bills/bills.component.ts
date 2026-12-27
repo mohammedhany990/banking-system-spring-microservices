@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount, Biller, BillPayment } from '../../core/banking.service';
+import { BankingService, Account, Biller, BillPayment } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 
 @Component({
@@ -55,7 +55,7 @@ export class BillsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   billers: Biller[] = [];
   payments: BillPayment[] = [];
   billerCode = '';
@@ -66,7 +66,7 @@ export class BillsComponent implements OnInit {
   paid = false;
   error = '';
 
-  get activeAccounts(): BankAccount[] {
+  get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
   }
 

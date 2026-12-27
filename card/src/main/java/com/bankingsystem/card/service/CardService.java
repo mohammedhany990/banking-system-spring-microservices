@@ -11,7 +11,7 @@ import com.bankingsystem.card.client.AccountClient;
 import com.bankingsystem.card.client.CustomerClient;
 import com.bankingsystem.card.client.NotificationClient;
 import com.bankingsystem.card.client.TransactionClient;
-import com.bankingsystem.card.dto.BankAccountDto;
+import com.bankingsystem.card.dto.AccountDto;
 import com.bankingsystem.card.dto.CardRequestDto;
 import com.bankingsystem.card.dto.CardResponse;
 import com.bankingsystem.card.dto.CreateNotificationDto;
@@ -21,7 +21,7 @@ import com.bankingsystem.card.dto.transactions.DepositRequest;
 import com.bankingsystem.card.dto.transactions.WithdrawRequest;
 import com.bankingsystem.card.entity.Card;
 import com.bankingsystem.card.entity.CardStatus;
-import com.bankingsystem.card.exception.BankAccountNotFoundException;
+import com.bankingsystem.card.exception.AccountNotFoundException;
 import com.bankingsystem.card.exception.CardExpiredException;
 import com.bankingsystem.card.exception.CardNotActiveException;
 import com.bankingsystem.card.exception.CardNotFoundException;
@@ -48,7 +48,7 @@ public class CardService {
     private final NotificationClient notificationClient;
 
     public CardResponse createCard(CardRequestDto cardRequestDto) {
-        BankAccountDto bankAccount = getAccountOrThrow(cardRequestDto.getAccountId());
+        AccountDto bankAccount = getAccountOrThrow(cardRequestDto.getAccountId());
         CallerIdentity.requireOwnership(bankAccount.getCustomerId());
         CustomerDto customer = getCustomerOrThrow(bankAccount.getCustomerId());
 
@@ -72,7 +72,7 @@ public class CardService {
     }
 
     public List<CardResponse> getCardsByAccountId(Long accountId) {
-        BankAccountDto account = getAccountOrThrow(accountId);
+        AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         return cardRepo.findByAccountId(accountId).stream().map(this::masked).toList();
     }
@@ -243,10 +243,10 @@ public class CardService {
         CallerIdentity.requireOwnership(getAccountOrThrow(card.getAccountId()).getCustomerId());
     }
 
-    private BankAccountDto getAccountOrThrow(Long accountId) {
-        ApiResponse<BankAccountDto> response = accountClient.getAccountById(accountId);
+    private AccountDto getAccountOrThrow(Long accountId) {
+        ApiResponse<AccountDto> response = accountClient.getAccountById(accountId);
         if (response == null || response.getData() == null) {
-            throw new BankAccountNotFoundException("Bank account with ID " + accountId + " not found.");
+            throw new AccountNotFoundException("Bank account with ID " + accountId + " not found.");
         }
         return response.getData();
     }
@@ -254,7 +254,7 @@ public class CardService {
     private CustomerDto getCustomerOrThrow(Long customerId) {
         ApiResponse<CustomerDto> response = customerClient.getCustomerById(customerId);
         if (response == null || response.getData() == null) {
-            throw new BankAccountNotFoundException("Customer with ID " + customerId + " not found.");
+            throw new AccountNotFoundException("Customer with ID " + customerId + " not found.");
         }
         return response.getData();
     }

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { forkJoin, of } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount, BankCard } from '../../core/banking.service';
+import { BankingService, Account, BankCard } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 
 @Component({
@@ -76,7 +76,7 @@ export class CardsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   cards: BankCard[] = [];
   newAccountId: number | null = null;
   newNetwork = 'VISA';
@@ -86,7 +86,7 @@ export class CardsComponent implements OnInit {
   limitEditId: number | null = null;
   limitValue: number | null = null;
 
-  get activeAccounts(): BankAccount[] {
+  get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
   }
 

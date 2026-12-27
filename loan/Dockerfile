@@ -2,7 +2,7 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY pom.xml ./pom.xml
 COPY customer/pom.xml ./customer/pom.xml
-COPY bankaccount/pom.xml ./bankaccount/pom.xml
+COPY account/pom.xml ./account/pom.xml
 COPY transaction/pom.xml ./transaction/pom.xml
 COPY user/pom.xml ./user/pom.xml
 COPY loan/pom.xml ./loan/pom.xml

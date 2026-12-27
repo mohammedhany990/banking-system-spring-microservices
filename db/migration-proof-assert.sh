@@ -12,7 +12,7 @@ query() {
 
 echo "Waiting for the account backfill to finish"
 for _ in $(seq 1 60); do
-    if [ "$(query bankaccount 'select count(*) from bank_accounts where iban is null')" = "0" ]; then
+    if [ "$(query bankaccount 'select count(*) from accounts where iban is null')" = "0" ]; then
         break
     fi
     sleep 2
@@ -30,11 +30,11 @@ expect() {
     fi
 }
 
-expect "seeded accounts survived"            bankaccount "select count(*) from bank_accounts where id in (900001, 900002)" 2
-expect "every account number is 17 digits"   bankaccount "select count(*) from bank_accounts where account_number !~ '^[0-9]{17}\$'" 0
-expect "every account has an EG IBAN"        bankaccount "select count(*) from bank_accounts where iban is null or iban !~ '^EG[0-9]{27}\$'" 0
-expect "old numbers kept as legacy"          bankaccount "select count(*) from bank_accounts where legacy_account_number in ('202600000001','202648ee2486')" 2
-expect "balances untouched"                  bankaccount "select count(*) from bank_accounts where id = 900001 and balance = 1234.56" 1
+expect "seeded accounts survived"            bankaccount "select count(*) from accounts where id in (900001, 900002)" 2
+expect "every account number is 17 digits"   bankaccount "select count(*) from accounts where account_number !~ '^[0-9]{17}\$'" 0
+expect "every account has an EG IBAN"        bankaccount "select count(*) from accounts where iban is null or iban !~ '^EG[0-9]{27}\$'" 0
+expect "old numbers kept as legacy"          bankaccount "select count(*) from accounts where legacy_account_number in ('202600000001','202648ee2486')" 2
+expect "balances untouched"                  bankaccount "select count(*) from accounts where id = 900001 and balance = 1234.56" 1
 
 expect "seeded loan survived"                loan "select count(*) from loans where id = 900001 and amount = 1234.56" 1
 expect "repayment moved to loan_repayments"  loan "select count(*) from loan_repayments where id = 900002 and loan_id = 900001" 1
@@ -48,7 +48,7 @@ expect "seeded beneficiary survived"          transaction "select count(*) from 
 expect "notification message is text"         notification "select count(*) from information_schema.columns where table_name = 'notifications' and column_name = 'message' and data_type = 'text'" 1
 
 echo "Checking every IBAN check digit"
-ibans="$(docker compose exec -T postgres psql -U "$DB_USER" -d bankaccount -tAc "select iban from bank_accounts")"
+ibans="$(docker compose exec -T postgres psql -U "$DB_USER" -d bankaccount -tAc "select iban from accounts")"
 if ! python3 - "$ibans" <<'PY'
 import sys
 raw = sys.argv[1].split()

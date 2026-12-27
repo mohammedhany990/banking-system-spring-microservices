@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, BankAccount } from '../../core/banking.service';
+import { BankingService, Account } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 
 @Component({
@@ -46,7 +46,7 @@ export class AccountsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
 
-  accounts: BankAccount[] = [];
+  accounts: Account[] = [];
   newType = 'SAVINGS';
   creating = false;
   created = false;
@@ -74,7 +74,7 @@ export class AccountsComponent implements OnInit {
     });
   }
 
-  toggle(a: BankAccount) {
+  toggle(a: Account) {
     this.banking.setAccountActive(a.id, !a.active).subscribe(() => this.load());
   }
 }
