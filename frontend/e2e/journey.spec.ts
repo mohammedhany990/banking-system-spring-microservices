@@ -628,7 +628,10 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Monthly limit').fill('1000000');
   await page.getByRole('button', { name: 'Save limits' }).click();
   await expect(page.getByText('Transfer limits saved.')).toBeVisible();
-  const rentDate = new Date().toISOString().slice(0, 10);
+  // The bank's day, not the runner's: the service refuses a date before today at the bank, and
+  // the container is on UTC, so a late-evening run would otherwise date the transfer yesterday.
+  const rentDate = await page.evaluate(() =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()));
   await page.goto('/transfer');
   // Any account but the one the money leaves from: the account the screen picks first is not
   // always the same one, so the destination is the first one whose number is not the sender's.
