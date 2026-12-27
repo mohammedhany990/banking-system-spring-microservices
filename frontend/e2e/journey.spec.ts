@@ -592,8 +592,8 @@ test('complete banking journey', async ({ page }) => {
 
   // A cheque book the server is asked for on a savings account is refused, whatever the screen offers.
   const customerId = Number(await page.evaluate(() => localStorage.getItem('customerId')));
-  const myAccounts = await (await requestsApi.get('/account-service/api/v1/accounts/customer/' + customerId)).json();
-  const savingsAccount = myAccounts.data.find((a: { accountType: string }) => a.accountType === 'SAVINGS');
+  const accountList = await (await requestsApi.get('/account-service/api/v1/accounts/customer/' + customerId)).json();
+  const savingsAccount = accountList.data.find((a: { accountType: string }) => a.accountType === 'SAVINGS');
   const onSavings = await requestsApi.post('/customer-service/api/v1/cheque-book-requests',
     { data: { accountId: savingsAccount.id, leaves: 25 } });
   expect(onSavings.status()).toBe(400);
