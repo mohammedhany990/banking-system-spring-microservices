@@ -495,7 +495,7 @@ test('complete banking journey', async ({ page }) => {
     const sentToday = Number(afterCeilingOnlySave.sentToday);
     await api.put(limitsUrl, { data: { dailyLimit: sentToday + 60, monthlyLimit: 20000, confirmTransfers: false } });
     const results = await Promise.all(Array.from({ length: 5 }, () => api.post(
-      '/transaction-service/api/v1/transfers/transfer-to-account',
+      '/transaction-service/api/v1/transactions/transfer-to-account',
       { data: { fromAccountId, toAccountNumber: secondAcctNumber, amount: 50, description: 'Ceiling race' } })));
     const statuses = results.map(r => r.status());
     const accepted = statuses.filter(s => s === 200 || s === 201).length;
