@@ -2,16 +2,22 @@ package com.bankingsystem.apigateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
 
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import reactor.core.publisher.Mono;
 
 class JwtAuthFilterTest {
@@ -49,6 +55,42 @@ class JwtAuthFilterTest {
         assertThat(call("/actuator/info").status).isNull();
         assertThat(call("/actuator/env").status).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(call("/actuator/health-details").status).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void anOutsideCallerCannotClaimToBeTheBankOnAPublicPath() {
+        MockServerHttpRequest request = MockServerHttpRequest.get("/user-service/api/v1/auth/register")
+                .header("X-Internal-Service-Token", "a guess")
+                .build();
+
+        assertThat(forwardedHeaders(MockServerWebExchange.from(request)))
+                .doesNotContainKey("X-Internal-Service-Token");
+    }
+
+    @Test
+    void aSignedInCallerCannotClaimToBeTheBankEither() {
+        String token = Jwts.builder()
+                .subject("journey")
+                .expiration(Date.from(Instant.now().plusSeconds(60)))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+        MockServerHttpRequest request = MockServerHttpRequest.get("/account-service/api/v1/accounts/1")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .header("X-Internal-Service-Token", "a guess")
+                .build();
+
+        assertThat(forwardedHeaders(MockServerWebExchange.from(request)))
+                .doesNotContainKey("X-Internal-Service-Token");
+    }
+
+    private HttpHeaders forwardedHeaders(MockServerWebExchange exchange) {
+        HttpHeaders[] seen = new HttpHeaders[1];
+        GatewayFilterChain chain = filtered -> {
+            seen[0] = filtered.getRequest().getHeaders();
+            return Mono.empty();
+        };
+        filter.filter(exchange, chain).block();
+        return seen[0];
     }
 
     private Answer call(String path) {

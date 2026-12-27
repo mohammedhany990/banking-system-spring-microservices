@@ -32,7 +32,7 @@ public class TransactionResponse {
     // Additional metadata
     private String customerName; // For client display
 
-    private String accountNumber; // Masked for security
+    private String accountNumber; // The full number, as the card service receives it from the transaction service
 
     // Standardized response fields
     private boolean success;

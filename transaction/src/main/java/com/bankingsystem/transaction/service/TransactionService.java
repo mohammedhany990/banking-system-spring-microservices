@@ -487,22 +487,33 @@ public class TransactionService {
         try {
             ApiResponse<AccountDto> response = accountClient.debit(accountId, new AmountRequest(amount));
             if (response == null || !response.isSuccess() || response.getData() == null) {
-                throw new IllegalStateException("Account service is unavailable");
+                throw new IllegalStateException(
+                        "The account service answered without the account " + accountId);
             }
             return response.getData();
         } catch (FeignException.UnprocessableEntity e) {
             throw new InsufficientBalanceException("Insufficient balance");
+        } catch (FeignException.Forbidden e) {
+            throw new InvalidTransactionException("The account service refused to move money on account "
+                    + accountId + " for this caller");
         } catch (FeignException e) {
-            throw new IllegalStateException("Account service is unavailable");
+            throw new IllegalStateException("The account service answered " + e.status()
+                    + " for account " + accountId + ": " + e.contentUTF8(), e);
         }
     }
 
     private AccountDto creditAccount(Long accountId, BigDecimal amount) {
-        ApiResponse<AccountDto> response = accountClient.credit(accountId, new AmountRequest(amount));
-        if (response == null || !response.isSuccess() || response.getData() == null) {
-            throw new IllegalStateException("Account service is unavailable");
+        try {
+            ApiResponse<AccountDto> response = accountClient.credit(accountId, new AmountRequest(amount));
+            if (response == null || !response.isSuccess() || response.getData() == null) {
+                throw new IllegalStateException(
+                        "The account service answered without the account " + accountId);
+            }
+            return response.getData();
+        } catch (FeignException e) {
+            throw new IllegalStateException("The account service answered " + e.status()
+                    + " for account " + accountId + ": " + e.contentUTF8(), e);
         }
-        return response.getData();
     }
 
     private TransactionResponse buildResponse(Transaction transaction, BigDecimal balanceAfter, String accountNumber,

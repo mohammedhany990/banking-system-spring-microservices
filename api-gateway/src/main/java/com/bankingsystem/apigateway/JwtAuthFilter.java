@@ -85,14 +85,22 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String path = exchange.getRequest().getPath().value();
-        if (isOpen(path) || exchange.getRequest().getMethod() == HttpMethod.OPTIONS) {
-            return chain.filter(exchange);
+        // First thing, on every call including the open ones: nothing arriving from outside may
+        // claim to be the bank itself.
+        ServerWebExchange inbound = exchange.mutate()
+                .request(exchange.getRequest().mutate()
+                        .headers(headers -> headers.remove("X-Internal-Service-Token"))
+                        .build())
+                .build();
+
+        String path = inbound.getRequest().getPath().value();
+        if (isOpen(path) || inbound.getRequest().getMethod() == HttpMethod.OPTIONS) {
+            return chain.filter(inbound);
         }
 
-        String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        String authHeader = inbound.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return reject(exchange, CODE_MISSING_TOKEN, "Missing bearer token");
+            return reject(inbound, CODE_MISSING_TOKEN, "Missing bearer token");
         }
 
         Claims claims;
@@ -100,10 +108,10 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             claims = Jwts.parser().verifyWith(key).build()
                     .parseSignedClaims(authHeader.substring(7)).getPayload();
         } catch (Exception e) {
-            return reject(exchange, CODE_INVALID_TOKEN, "Invalid or expired token");
+            return reject(inbound, CODE_INVALID_TOKEN, "Invalid or expired token");
         }
 
-        ServerHttpRequest mutated = exchange.getRequest().mutate()
+        ServerHttpRequest mutated = inbound.getRequest().mutate()
                 .headers(headers -> {
                     headers.remove("X-User-Name");
                     headers.remove("X-User-Id");
@@ -112,7 +120,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
                 })
                 .build();
 
-        return chain.filter(exchange.mutate().request(mutated).build());
+        return chain.filter(inbound.mutate().request(mutated).build());
     }
 
     static boolean isOpen(String path) {

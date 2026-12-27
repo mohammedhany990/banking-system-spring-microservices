@@ -196,15 +196,13 @@ public class AccountService {
         validateAmount(amount);
         Account account = findOrThrow(id);
         CallerIdentity.requireOwnership(account.getCustomerId());
-        if (!account.isActive()) {
-            throw new InvalidAccountOperationException("Account is not active");
-        }
+        requireOpenForMoney(account);
         if (account.getBalance().compareTo(amount) < 0) {
             throw new InsufficientBalanceException("Insufficient balance");
         }
         int updated = bankAccountRepository.debit(id, amount);
         if (updated == 0) {
-            throw new InsufficientBalanceException("Insufficient balance");
+            throw whyMoneyCannotMove(findOrThrow(id));
         }
         return bankAccountMapper.toDto(findOrThrow(id));
     }
@@ -213,14 +211,38 @@ public class AccountService {
     public AccountDto credit(Long id, BigDecimal amount) {
         validateAmount(amount);
         Account account = findOrThrow(id);
+        requireOpenForMoney(account);
+        int updated = bankAccountRepository.credit(id, amount);
+        if (updated == 0) {
+            throw whyMoneyCannotMove(findOrThrow(id));
+        }
+        return bankAccountMapper.toDto(findOrThrow(id));
+    }
+
+    /**
+     * An account that is still being opened takes no money and pays none out. Leaving the state
+     * there while the account works would be a label, not a decision.
+     */
+    private void requireOpenForMoney(Account account) {
+        if (account.getOpeningStatus() != AccountOpeningStatus.OPEN) {
+            throw new InvalidAccountOperationException(
+                    "This account is still being opened, so it cannot move money yet");
+        }
         if (!account.isActive()) {
             throw new InvalidAccountOperationException("Account is not active");
         }
-        int updated = bankAccountRepository.credit(id, amount);
-        if (updated == 0) {
-            throw new InvalidAccountOperationException("Account is not active");
+    }
+
+    /** Why the update changed no row: the balance was enough, so something else refused. */
+    private RuntimeException whyMoneyCannotMove(Account current) {
+        if (current.getOpeningStatus() != AccountOpeningStatus.OPEN) {
+            return new InvalidAccountOperationException(
+                    "This account is still being opened, so it cannot move money yet");
         }
-        return bankAccountMapper.toDto(findOrThrow(id));
+        if (!current.isActive()) {
+            return new InvalidAccountOperationException("Account is not active");
+        }
+        return new InsufficientBalanceException("Insufficient balance");
     }
 
     @Transactional

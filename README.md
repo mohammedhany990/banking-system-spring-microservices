@@ -131,6 +131,7 @@ Every setting is an environment variable documented in `.env.example`. The compo
 | Variable | Purpose | Default |
 |---|---|---|
 | `JWT_SECRET` | JWT signing secret (required in production) | none |
+| `INTERNAL_SERVICE_TOKEN` | What one service presents when it calls another on the bank's own business, with no customer behind it (registration, a scheduled standing order). The gateway strips it from anything arriving from outside. A service refuses to start without it. | `banking-internal-dev-token` in docker compose |
 | `ADMIN_PASSWORD` | Seeded admin password | none |
 | `BANKING_DEV_MODE` | Relaxes the JWT secret startup guard for local dev | `false` |
 | `NOTIFICATION_EMAIL_ENABLED` | Send notification emails, into MailHog locally | `true` |

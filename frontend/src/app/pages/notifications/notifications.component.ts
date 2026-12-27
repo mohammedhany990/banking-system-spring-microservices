@@ -27,6 +27,7 @@ import { LocalDatePipe } from '../../core/local-format.pipe';
       <button class="link" *ngIf="!n.read" (click)="markRead(n.id)">{{ 'notifications.markRead' | t }}</button>
     </div>
   </div>
+  <p class="error" *ngIf="markReadFailed">{{ 'notifications.markReadFailed' | t }}</p>
   <p class="muted" *ngIf="notifications.length === 0">{{ 'notifications.empty' | t }}</p>`
 })
 export class NotificationsComponent implements OnInit {
@@ -35,6 +36,7 @@ export class NotificationsComponent implements OnInit {
 
   notifications: AppNotification[] = [];
   unread = 0;
+  markReadFailed = false;
 
   ngOnInit() {
     this.load();
@@ -52,7 +54,13 @@ export class NotificationsComponent implements OnInit {
   }
 
   markRead(id: string) {
-    this.banking.markNotificationRead(id).subscribe(() => this.load());
+    this.banking.markNotificationRead(id).subscribe({
+      next: () => {
+        this.markReadFailed = false;
+        this.load();
+      },
+      error: () => this.markReadFailed = true
+    });
   }
 
   /**
