@@ -47,23 +47,22 @@ test('security: devices, attempts, and a password change', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Where you are signed in' })).toBeVisible();
   // Two devices: the phone that signed in through the API, and this browser.
-  await expect(page.locator('.panel', { hasText: 'Where you are signed in' }).locator('tbody tr')).toHaveCount(2);
+  await expect(page.locator('table.sessions tbody tr')).toHaveCount(2);
   await expect(page.getByText('Chrome on Android')).toBeVisible();
   await expect(page.getByText('Cairo')).toBeVisible();
   await expect(page.locator('.badge', { hasText: 'This device' })).toHaveCount(1);
   await shot(page, 'sec-01-devices');
 
   // The sign-in history lists the sign-ins that just happened.
-  const history = page.locator('.panel', { hasText: 'Sign-in attempts' });
+  const history = page.locator('table.attempts');
   await expect(history.locator('tbody tr').first()).toBeVisible();
   await expect(history.getByText('Signed in').first()).toBeVisible();
   await shot(page, 'sec-02-signin-history');
 
   // End the phone's session and watch it leave the list, and its token stop working.
-  const phoneRow = page.locator('.panel', { hasText: 'Where you are signed in' })
-    .locator('tbody tr', { hasText: 'Chrome on Android' });
+  const phoneRow = page.locator('table.sessions tbody tr', { hasText: 'Chrome on Android' });
   await phoneRow.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.locator('.panel', { hasText: 'Where you are signed in' }).locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('table.sessions tbody tr')).toHaveCount(1);
 
   const afterEnding = await api.post('/user-service/api/v1/auth/refresh', {
     data: { refreshToken: phoneTokens.data.refreshToken },

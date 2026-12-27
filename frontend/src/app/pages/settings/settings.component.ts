@@ -36,7 +36,6 @@ import { SecurityService, OpenSession, SignInAttempt } from '../../core/security
     <label>{{ 'settings.currentPassword' | t }}<input type="password" [(ngModel)]="currentPassword"></label>
     <label>{{ 'settings.newPassword' | t }}<input type="password" [(ngModel)]="newPassword"></label>
     <label>{{ 'sec.confirmPassword' | t }}<input type="password" [(ngModel)]="confirmPassword"></label>
-    <p class="muted small-text">{{ 'sec.endOthersHint' | t }}</p>
     <button (click)="changePassword()" [disabled]="!currentPassword || !newPassword || !confirmPassword">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="pwChanged">{{ 'settings.passwordChanged' | t }}</div>
     <div class="error" *ngIf="pwError">{{ pwError | t }}</div>
@@ -71,7 +70,7 @@ import { SecurityService, OpenSession, SignInAttempt } from '../../core/security
   <div class="panel">
     <h2>{{ 'sec.sessions' | t }}</h2>
     <p class="muted small-text">{{ 'sec.sessionsHint' | t }}</p>
-    <table class="table" *ngIf="sessions.length > 0">
+    <table class="table sessions" *ngIf="sessions.length > 0">
       <thead><tr>
         <th>{{ 'sec.device' | t }}</th><th>{{ 'sec.location' | t }}</th>
         <th>{{ 'sec.lastSeen' | t }}</th><th></th>
@@ -91,10 +90,12 @@ import { SecurityService, OpenSession, SignInAttempt } from '../../core/security
       </tbody>
     </table>
     <p class="muted" *ngIf="sessions.length === 0">{{ 'sec.noSessions' | t }}</p>
+  </div>
 
+  <div class="panel">
     <h2>{{ 'sec.history' | t }}</h2>
     <p class="muted small-text">{{ 'sec.historyHint' | t }}</p>
-    <table class="table" *ngIf="attempts.length > 0">
+    <table class="table attempts" *ngIf="attempts.length > 0">
       <thead><tr>
         <th>{{ 'sec.when' | t }}</th><th>{{ 'sec.device' | t }}</th>
         <th>{{ 'sec.address' | t }}</th><th>{{ 'sec.result' | t }}</th>

@@ -66,11 +66,11 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await page.locator('.admin-nav a', { hasText: 'Account requests' }).click();
   await expect(page.getByRole('heading', { name: 'Account opening requests' })).toBeVisible();
   // The CI stack is fresh, so this request is the only one in the queue.
-  const request = page.locator('.request').first();
-  await expect(request).toBeVisible();
-  await expect(request).toContainText(/savings/i);
-  await request.getByPlaceholder('Say why, in a sentence').fill(APPROVAL_REASON);
-  await request.getByRole('button', { name: 'Approve' }).click();
+  const queueRow = page.locator('.request').first();
+  await expect(queueRow).toBeVisible();
+  await expect(queueRow).toContainText(/savings/i);
+  await queueRow.getByPlaceholder('Say why, in a sentence').fill(APPROVAL_REASON);
+  await queueRow.getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByText('Approved.')).toBeVisible({ timeout: 30000 });
   await expect(page.getByText('No requests waiting.')).toBeVisible();
   await shot(page, 'adm-02-requests-approved');
