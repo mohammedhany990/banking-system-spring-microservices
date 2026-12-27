@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.transaction.dto.CreateScheduledTransferRequest;
+import com.bankingsystem.transaction.dto.ScheduledTransferResponse;
 import com.bankingsystem.transaction.entity.ScheduledTransfer;
 import com.bankingsystem.transaction.service.ScheduledTransferService;
 
@@ -28,24 +29,24 @@ public class ScheduledTransferController {
     private final ScheduledTransferService scheduledTransferService;
 
     @PostMapping
-    public ResponseEntity<ApiResponse<ScheduledTransfer>> create(
+    public ResponseEntity<ApiResponse<ScheduledTransferResponse>> create(
             @Valid @RequestBody CreateScheduledTransferRequest request) {
         ScheduledTransfer created = scheduledTransferService.create(request.getFromAccountId(),
                 request.getToAccountNumber(), request.getAmount(), request.getDescription(),
                 request.getExecuteOn());
-        return ResponseEntity.ok(ApiResponse.<ScheduledTransfer>builder()
+        return ResponseEntity.ok(ApiResponse.<ScheduledTransferResponse>builder()
                 .success(true)
                 .message("Transfer scheduled")
-                .data(created)
+                .data(ScheduledTransferResponse.of(created))
                 .build());
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<ScheduledTransfer>>> list() {
-        return ResponseEntity.ok(ApiResponse.<List<ScheduledTransfer>>builder()
+    public ResponseEntity<ApiResponse<List<ScheduledTransferResponse>>> list() {
+        return ResponseEntity.ok(ApiResponse.<List<ScheduledTransferResponse>>builder()
                 .success(true)
                 .message("Scheduled transfers fetched")
-                .data(scheduledTransferService.list())
+                .data(scheduledTransferService.list().stream().map(ScheduledTransferResponse::of).toList())
                 .build());
     }
 

@@ -51,19 +51,20 @@ class ScheduledTransferServiceTest {
     private final ScheduledTransferRepository scheduled = mock(ScheduledTransferRepository.class);
 
     private final TransactionService transactions = mock(TransactionService.class);
+    private final TransferConfirmationService confirmations = mock(TransferConfirmationService.class);
 
     private final CustomerClient customers = mock(CustomerClient.class);
 
     private final NotificationClient notifications = mock(NotificationClient.class);
 
     private ScheduledTransferService serviceAt(String instant) {
-        return new ScheduledTransferService(scheduled, transactions,
+        return new ScheduledTransferService(scheduled, transactions, confirmations,
                 new BankClock(Clock.fixed(Instant.parse(instant), ZoneOffset.UTC), CAIRO),
                 new FailedScheduledTransferNotifier(customers, notifications));
     }
 
     private ScheduledTransferService serviceThatCanTellTheCustomer() {
-        return new ScheduledTransferService(scheduled, transactions,
+        return new ScheduledTransferService(scheduled, transactions, confirmations,
                 new BankClock(Clock.system(CAIRO), CAIRO),
                 new FailedScheduledTransferNotifier(customers, notifications));
     }
@@ -109,6 +110,7 @@ class ScheduledTransferServiceTest {
     private void theTransfersDueAre(ScheduledTransfer... due) {
         when(scheduled.findByStatusAndExecuteOnLessThanEqual(eq(ScheduledTransfer.Status.SCHEDULED), any()))
                 .thenReturn(List.of(due));
+        when(scheduled.claim(any(), any())).thenReturn(1);
     }
 
     private void theCustomerHasAnEmail() {

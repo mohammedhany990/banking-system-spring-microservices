@@ -1,17 +1,28 @@
 package com.bankingsystem.loan.controller;
 
+import java.math.BigDecimal;
 import java.util.List;
 
-import com.bankingsystem.loan.service.LoanService;
-import com.bankingsystem.contract.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import com.bankingsystem.loan.dto.LoanRepaymentDto;
+import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.loan.dto.CreateLoanRequest;
 import com.bankingsystem.loan.dto.LoanDto;
+import com.bankingsystem.loan.dto.LoanProductDto;
+import com.bankingsystem.loan.dto.LoanRepaymentDto;
+import com.bankingsystem.loan.dto.PayInstallmentRequest;
 import com.bankingsystem.loan.dto.RepaymentScheduleDto;
+import com.bankingsystem.loan.helper.LoanCalculator;
+import com.bankingsystem.loan.service.LoanService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,93 +33,76 @@ public class LoanController {
 
     private final LoanService loanService;
 
+    @GetMapping("/products")
+    public ResponseEntity<List<LoanProductDto>> getLoanProducts() {
+        return ResponseEntity.ok(loanService.getLoanProducts());
+    }
+
     @GetMapping
     public ResponseEntity<List<LoanDto>> getAllLoans() {
-        List<LoanDto> response = loanService.getAllLoans();
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(loanService.getAllLoans());
     }
-    
+
     @PostMapping("/apply")
     public ResponseEntity<LoanDto> applyLoan(@RequestBody CreateLoanRequest loanRequest) {
-        LoanDto response = loanService.applyLoan(loanRequest);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(loanService.applyLoan(loanRequest));
     }
 
     @GetMapping("/{loanId}")
     public ResponseEntity<LoanDto> getLoanById(@PathVariable Long loanId) {
-        LoanDto response = loanService.getLoanById(loanId);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(loanService.getLoanById(loanId));
     }
 
     @GetMapping("/customer/{customerId}")
     public ResponseEntity<List<LoanDto>> getLoansByCustomerId(@PathVariable Long customerId) {
-        List<LoanDto> response = loanService.getLoansByCustomerId(customerId);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(loanService.getLoansByCustomerId(customerId));
+    }
+
+    @GetMapping("/status/{status}")
+    public ResponseEntity<List<LoanDto>> getLoansByStatus(@PathVariable String status) {
+        return ResponseEntity.ok(loanService.getLoansByStatus(status));
     }
 
     @PutMapping("/{loanId}/approve")
     public ResponseEntity<LoanDto> approveLoan(@PathVariable Long loanId) {
-        LoanDto response = loanService.approveLoan(loanId);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(loanService.approveLoan(loanId));
     }
 
     @PutMapping("/{loanId}/reject")
     public ResponseEntity<LoanDto> rejectLoan(@PathVariable Long loanId) {
-        LoanDto response = loanService.rejectLoan(loanId);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(loanService.rejectLoan(loanId));
     }
 
-    @PutMapping("/{loanId}/paid")
-    public ResponseEntity<LoanDto> markLoanAsPaid(@PathVariable Long loanId) {
-        LoanDto response = loanService.markLoanAsPaid(loanId);
-        return ResponseEntity.ok(response);
+    @PutMapping("/{loanId}/cancel")
+    public ResponseEntity<LoanDto> cancelLoan(@PathVariable Long loanId) {
+        return ResponseEntity.ok(loanService.cancelLoan(loanId));
     }
 
-    @PostMapping("/repayments")
-    public ResponseEntity<LoanRepaymentDto> makeRepayment(@RequestBody LoanRepaymentDto repaymentRequest) {
-        LoanRepaymentDto response = loanService.makeRepayment(repaymentRequest);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    @GetMapping("/{loanId}/repayment-schedule")
+    public ResponseEntity<List<RepaymentScheduleDto>> getRepaymentSchedule(@PathVariable Long loanId) {
+        return ResponseEntity.ok(loanService.getRepaymentSchedule(loanId));
     }
 
     @GetMapping("/{loanId}/repayments")
     public ResponseEntity<List<LoanRepaymentDto>> getRepaymentsByLoanId(@PathVariable Long loanId) {
-        List<LoanRepaymentDto> response = loanService.getRepaymentsByLoanId(loanId);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(loanService.getRepaymentsByLoanId(loanId));
     }
 
-    @PutMapping("/repayments/{repaymentId}/paid")
-    public ResponseEntity<LoanRepaymentDto> markRepaymentAsPaid(@PathVariable Long repaymentId) {
-        LoanRepaymentDto response = loanService.markRepaymentAsPaid(repaymentId);
-        return ResponseEntity.ok(response);
+    @PostMapping("/{loanId}/repayments/{repaymentId}/pay")
+    public ResponseEntity<LoanDto> payInstallment(@PathVariable Long loanId, @PathVariable Long repaymentId,
+            @RequestBody PayInstallmentRequest request) {
+        return ResponseEntity.ok(loanService.payInstallment(loanId, repaymentId, request.getAccountId()));
     }
-    @GetMapping("/{loanId}/repayment-schedule")
-    public ResponseEntity<List<RepaymentScheduleDto>> getRepaymentSchedule(@PathVariable Long loanId) {
-        List<RepaymentScheduleDto> response = loanService.getRepaymentSchedule(loanId);
-        return ResponseEntity.ok(response);
-    }
-    @GetMapping("/status/{status}")
-    public ResponseEntity<List<LoanDto>> getLoansByStatus(@PathVariable String status) {
-       
-        List<LoanDto> response = loanService.getLoansByStatus(status);
-        return ResponseEntity.ok(response);
-    }
-    
-    @PutMapping("/{loanId}/cancel")
-    public ResponseEntity<LoanDto> cancelLoan(@PathVariable Long loanId) {
-        LoanDto response = loanService.cancelLoan(loanId);
-        return ResponseEntity.ok(response);
-    }
-   
 
     @GetMapping("/calculator")
-    public ResponseEntity<ApiResponse<com.bankingsystem.loan.helper.LoanCalculator.LoanQuote>> calculateLoan(
-            @org.springframework.web.bind.annotation.RequestParam java.math.BigDecimal amount,
-            @org.springframework.web.bind.annotation.RequestParam Integer termInMonths,
-            @org.springframework.web.bind.annotation.RequestParam Double interestRate) {
-        return ResponseEntity.ok(ApiResponse.<com.bankingsystem.loan.helper.LoanCalculator.LoanQuote>builder()
+    public ResponseEntity<ApiResponse<LoanCalculator.LoanQuote>> calculateLoan(
+            @RequestParam BigDecimal amount,
+            @RequestParam Integer termInMonths,
+            @RequestParam(required = false) String productCode) {
+        return ResponseEntity.ok(ApiResponse.<LoanCalculator.LoanQuote>builder()
                 .success(true)
                 .message("Loan quote calculated")
-                .data(loanService.calculate(amount, termInMonths, interestRate))
+                .data(loanService.calculate(amount, termInMonths, productCode))
                 .build());
     }
 }

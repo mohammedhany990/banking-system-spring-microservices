@@ -4,5 +4,7 @@ public enum TransactionType {
     DEPOSIT,
     WITHDRAWAL,
     TRANSFER,
-    BILL_PAYMENT
+    BILL_PAYMENT,
+    LOAN_DISBURSEMENT,
+    LOAN_REPAYMENT
 }
