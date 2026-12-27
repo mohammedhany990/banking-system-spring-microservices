@@ -1,5 +1,6 @@
 package com.bankingsystem.transaction.controller;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -21,6 +22,7 @@ import com.bankingsystem.transaction.dto.DepositRequest;
 import com.bankingsystem.transaction.dto.TransactionDateRangeRequest;
 import com.bankingsystem.transaction.dto.TransactionResponse;
 import com.bankingsystem.transaction.dto.TransferRequest;
+import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.dto.WithdrawRequest;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.transaction.service.TransactionService;
@@ -73,12 +75,17 @@ public class TransactionController {
             @PathVariable Long accountId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+            @RequestParam(required = false) TransactionType type,
+            @RequestParam(required = false) BigDecimal minAmount,
+            @RequestParam(required = false) BigDecimal maxAmount,
+            @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(ApiResponse.<Page<TransactionResponse>>builder()
                 .success(true)
                 .message("Transactions fetched successfully")
-                .data(transactionService.getAccountHistory(accountId, from, to, page, size))
+                .data(transactionService.searchAccountHistory(
+                        accountId, from, to, type, minAmount, maxAmount, search, page, size))
                 .build());
     }
 

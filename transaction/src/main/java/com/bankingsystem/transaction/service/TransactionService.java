@@ -232,13 +232,23 @@ public class TransactionService {
 
     public Page<TransactionResponse> getAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
             int page, int size) {
+        return searchAccountHistory(accountId, from, to, null, null, null, null, page, size);
+    }
+
+    /**
+     * The account's transactions, narrowed by what the person asked for: a period, a type, an
+     * amount range, or a word that appears in the description or the reference.
+     */
+    public Page<TransactionResponse> searchAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
+            TransactionType type, BigDecimal minAmount, BigDecimal maxAmount, String search,
+            int page, int size) {
         AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         PageRequest pageable = PageRequest.of(page, Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.DESC, "transactionDate"));
-        Page<Transaction> transactions = (from != null && to != null)
-                ? transactionRepository.findByAccountIdAndTransactionDateBetween(accountId, from, to, pageable)
-                : transactionRepository.findByAccountId(accountId, pageable);
+        String trimmed = search == null || search.isBlank() ? null : search.trim();
+        Page<Transaction> transactions = transactionRepository.search(
+                accountId, from, to, type, minAmount, maxAmount, trimmed, pageable);
         return transactions.map(t -> buildResponse(t, null, account.getAccountNumber(), null, null));
     }
 
