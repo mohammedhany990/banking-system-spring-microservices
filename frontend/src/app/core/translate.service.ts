@@ -4,6 +4,22 @@ import { BehaviorSubject } from 'rxjs';
 export type Lang = 'en' | 'ar';
 
 const EN: Record<string, string> = {
+  // --- Stage 3: transfer limits (agent one) ---
+  'nav.transferLimits': 'Transfer limits',
+  'limits.title': 'Transfer limits',
+  'limits.explain': 'These are your own ceilings on the money you send out. A transfer that would take you past one is refused before any money moves.',
+  'limits.daily': 'Daily limit',
+  'limits.monthly': 'Monthly limit',
+  'limits.sentToday': 'Sent today',
+  'limits.sentThisMonth': 'Sent this month',
+  'limits.leftToday': 'Left today',
+  'limits.leftThisMonth': 'Left this month',
+  'limits.notSet': 'No limit set',
+  'limits.save': 'Save limits',
+  'limits.saved': 'Transfer limits saved.',
+  'error.transfer_daily_limit_exceeded': 'That transfer is over your daily limit.',
+  'error.transfer_monthly_limit_exceeded': 'That transfer is over your monthly limit.',
+  // --- end Stage 3: transfer limits ---
   'nav.dashboard': 'Dashboard',
   'auth.login.heroTitle': 'Banking that feels effortless.',
   'auth.login.heroTagline': 'Accounts, transfers, cards and loans in one clean dashboard. A demo platform built on Spring microservices.',
@@ -335,6 +351,22 @@ const EN: Record<string, string> = {
 };
 
 const AR: Record<string, string> = {
+  // --- Stage 3: transfer limits (agent one) ---
+  'nav.transferLimits': 'حدود التحويل',
+  'limits.title': 'حدود التحويل',
+  'limits.explain': 'هذه حدودك أنت على المبالغ التي ترسلها. أي تحويل يتجاوزها يُرفض قبل أن يتحرك أي مبلغ.',
+  'limits.daily': 'الحد اليومي',
+  'limits.monthly': 'الحد الشهري',
+  'limits.sentToday': 'المُرسل اليوم',
+  'limits.sentThisMonth': 'المُرسل هذا الشهر',
+  'limits.leftToday': 'المتبقي اليوم',
+  'limits.leftThisMonth': 'المتبقي هذا الشهر',
+  'limits.notSet': 'لا يوجد حد محدَّد',
+  'limits.save': 'حفظ الحدود',
+  'limits.saved': 'تم حفظ حدود التحويل.',
+  'error.transfer_daily_limit_exceeded': 'هذا التحويل يتجاوز حدك اليومي.',
+  'error.transfer_monthly_limit_exceeded': 'هذا التحويل يتجاوز حدك الشهري.',
+  // --- end Stage 3: transfer limits ---
   'nav.dashboard': 'الرئيسية',
   'auth.login.heroTitle': 'معاملات مصرفية بلا تعقيد.',
   'auth.login.heroTagline': 'حسابات وتحويلات وبطاقات وقروض في لوحة واحدة. منصة تجريبية مبنية بخدمات Spring المصغّرة.',

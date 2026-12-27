@@ -202,6 +202,26 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.statement-foot .page-number')).toContainText('Page 1 / 1');
   await shot(page, '06b-statement');
 
+  // 5d. Transfer limits: a ceiling the customer sets is enforced before the money moves
+  await page.goto('/transfer-limits');
+  await expect(page.getByRole('heading', { name: 'Transfer limits' })).toBeVisible();
+  await expect(page.getByText('No limit set').first()).toBeVisible();
+  await page.getByLabel('Daily limit').fill('150');
+  await page.getByLabel('Monthly limit').fill('2000');
+  await page.getByRole('button', { name: 'Save limits' }).click();
+  await expect(page.getByText('Transfer limits saved.')).toBeVisible();
+  await shot(page, '06c-transfer-limits');
+  await page.goto('/transfer');
+  await page.getByLabel('To').selectOption({ label: `My current account · ${secondAcctNumber}` });
+  await page.getByLabel('Amount').fill('200');
+  await page.getByLabel('Description').fill('Over the daily limit');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('That transfer is over your daily limit.')).toBeVisible();
+  // the same ceiling lets through a transfer that fits
+  await page.getByLabel('Amount').fill('50');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer completed.')).toBeVisible();
+
   // 6. Cards: issue and freeze
   await page.goto('/cards');
   await page.getByRole('button', { name: 'Submit' }).click();

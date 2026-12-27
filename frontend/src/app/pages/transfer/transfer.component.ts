@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, Account, Beneficiary } from '../../core/banking.service';
+import { BankingService, Account, Beneficiary, TransferLimits } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
@@ -43,6 +43,9 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
     </label>
 
     <label>{{ 'common.amount' | t }}<input type="number" min="0.01" step="0.01" [(ngModel)]="amount"></label>
+    <p class="muted" *ngIf="limits && limits.dailyRemaining !== null">
+      {{ 'limits.leftToday' | t }}: <span class="num">{{ limits.dailyRemaining | money }}</span>
+    </p>
     <label>{{ 'common.description' | t }}<input [(ngModel)]="description"></label>
     <button (click)="submit()" [disabled]="busy || !valid">{{ 'common.submit' | t }}</button>
     <div class="success" *ngIf="doneMsg">{{ doneMsg | t }}</div>
@@ -74,6 +77,7 @@ export class TransferComponent implements OnInit {
   accounts: Account[] = [];
   beneficiaries: Beneficiary[] = [];
   mode: 'transfer' | 'deposit' | 'withdraw' | 'toAccount' = 'transfer';
+  limits: TransferLimits | null = null;
   fromAccountId: number | null = null;
   toAccountId: number | null = null;
   toAccountNumber = '';
@@ -118,6 +122,10 @@ export class TransferComponent implements OnInit {
       this.banking.getMyAccounts(cid).subscribe(a => { this.accounts = a; const first = a.find(x => x.active); if (first && !this.fromAccountId) { this.fromAccountId = first.id; } });
     }
     this.banking.listBeneficiaries().subscribe(b => this.beneficiaries = b);
+    this.banking.transferLimits().subscribe({
+      next: limits => this.limits = limits,
+      error: () => this.limits = null
+    });
   }
 
   submit() {

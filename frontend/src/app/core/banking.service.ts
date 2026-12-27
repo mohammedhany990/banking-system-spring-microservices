@@ -39,6 +39,15 @@ export interface Page<T> {
   size: number;
 }
 
+export interface TransferLimits {
+  dailyLimit: number | null;
+  monthlyLimit: number | null;
+  sentToday: number;
+  sentThisMonth: number;
+  dailyRemaining: number | null;
+  monthlyRemaining: number | null;
+}
+
 export interface Beneficiary {
   id: number;
   customerId: number;
@@ -209,6 +218,14 @@ export class BankingService {
 
   listBeneficiaries(): Observable<Beneficiary[]> {
     return this.api.get<Beneficiary[]>('/transaction-service/api/v1/beneficiaries');
+  }
+
+  transferLimits(): Observable<TransferLimits> {
+    return this.api.get<TransferLimits>('/transaction-service/api/v1/transfer-limits');
+  }
+
+  setTransferLimits(dailyLimit: number | null, monthlyLimit: number | null): Observable<TransferLimits> {
+    return this.api.put<TransferLimits>('/transaction-service/api/v1/transfer-limits', { dailyLimit, monthlyLimit });
   }
 
   addBeneficiary(accountNumber: string, nickname: string): Observable<Beneficiary> {
