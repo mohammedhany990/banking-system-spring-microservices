@@ -705,6 +705,8 @@ test('complete banking journey', async ({ page }) => {
   expect(Number(loan.outstandingBalance)).toBeGreaterThan(5000);
   const schedule = await (await lifeApi.get('/loan-service/api/v1/loans/' + loan.id + '/repayment-schedule')).json();
   expect(schedule.length).toBe(12);
+  const dueDates = schedule.map((row: { dueDate: string }) => row.dueDate);
+  expect([...dueDates].sort()).toEqual(dueDates);
   const firstInstallment = schedule[0];
   expect(firstInstallment.status).toBe('PENDING');
   expect(Number(firstInstallment.amountPaid)).toBe(0);
@@ -735,9 +737,13 @@ test('complete banking journey', async ({ page }) => {
 
   const scheduleAfterPay = await (await lifeApi.get(
     '/loan-service/api/v1/loans/' + loan.id + '/repayment-schedule')).json();
-  console.log('schedule after repayment: ' + JSON.stringify(scheduleAfterPay[0]));
-  expect(scheduleAfterPay[0].status, 'schedule after repayment: ' + JSON.stringify(scheduleAfterPay[0]))
+  console.log('schedule after repayment: ' + JSON.stringify(scheduleAfterPay.slice(0, 2)));
+  expect(scheduleAfterPay[0].repaymentId, 'the first row is the installment that was paid')
+    .toBe(firstInstallment.repaymentId);
+  expect(scheduleAfterPay[0].status, 'first row after repayment: ' + JSON.stringify(scheduleAfterPay[0]))
     .toBe('PAID');
+  expect(scheduleAfterPay[0].paidOn).toBeTruthy();
+  expect(scheduleAfterPay[1].status).toBe('PENDING');
 
   // what the bank kept, read back from the server rather than from the page that just moved it
   await page.reload();

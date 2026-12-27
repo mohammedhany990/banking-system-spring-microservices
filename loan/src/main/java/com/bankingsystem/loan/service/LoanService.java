@@ -184,7 +184,7 @@ public class LoanService {
         installment.setAmountPaid(due);
         loanRepaymentRepository.save(installment);
 
-        List<LoanRepayment> schedule = loanRepaymentRepository.findByLoanId(loanId);
+        List<LoanRepayment> schedule = loanRepaymentRepository.findByLoanIdOrderByDueDateAsc(loanId);
         loan.setStatus(LoanStatusPolicy.forInstallments(schedule, LocalDate.now()));
         return dto(loanRepository.save(loan), schedule);
     }
@@ -204,7 +204,7 @@ public class LoanService {
             return List.of();
         }
         Map<Long, List<LoanRepayment>> schedules = loanRepaymentRepository
-                .findByLoanIdIn(loans.stream().map(Loan::getId).toList()).stream()
+                .findByLoanIdInOrderByDueDateAsc(loans.stream().map(Loan::getId).toList()).stream()
                 .collect(Collectors.groupingBy(LoanRepayment::getLoanId));
         return loans.stream()
                 .map(loan -> dto(loan, refreshStatus(loan, schedules.getOrDefault(loan.getId(), List.of()))))
@@ -240,7 +240,7 @@ public class LoanService {
     public List<LoanRepaymentDto> getRepaymentsByLoanId(Long loanId) {
         Loan loan = requireLoan(loanId);
         CallerIdentity.requireOwnership(loan.getCustomerId());
-        return loanMapper.loanRepaymentsToLoanRepaymentDtos(loanRepaymentRepository.findByLoanId(loanId));
+        return loanMapper.loanRepaymentsToLoanRepaymentDtos(loanRepaymentRepository.findByLoanIdOrderByDueDateAsc(loanId));
     }
 
     public LoanCalculator.LoanQuote calculate(BigDecimal amount, Integer termInMonths, String productCode) {
@@ -261,7 +261,7 @@ public class LoanService {
             return 0;
         }
         Map<Long, List<LoanRepayment>> schedules = loanRepaymentRepository
-                .findByLoanIdIn(loans.stream().map(Loan::getId).toList()).stream()
+                .findByLoanIdInOrderByDueDateAsc(loans.stream().map(Loan::getId).toList()).stream()
                 .collect(Collectors.groupingBy(LoanRepayment::getLoanId));
         int changed = 0;
         for (Loan loan : loans) {
@@ -281,7 +281,7 @@ public class LoanService {
             return List.of();
         }
         Map<Long, List<LoanRepayment>> schedules = loanRepaymentRepository
-                .findByLoanIdIn(loans.stream().map(Loan::getId).toList()).stream()
+                .findByLoanIdInOrderByDueDateAsc(loans.stream().map(Loan::getId).toList()).stream()
                 .collect(Collectors.groupingBy(LoanRepayment::getLoanId));
         return loans.stream()
                 .map(loan -> dto(loan, refreshStatus(loan, schedules.getOrDefault(loan.getId(), List.of()))))
@@ -289,7 +289,7 @@ public class LoanService {
     }
 
     private List<LoanRepayment> refreshStatus(Loan loan) {
-        return refreshStatus(loan, loanRepaymentRepository.findByLoanId(loan.getId()));
+        return refreshStatus(loan, loanRepaymentRepository.findByLoanIdOrderByDueDateAsc(loan.getId()));
     }
 
     private List<LoanRepayment> refreshStatus(Loan loan, List<LoanRepayment> schedule) {
@@ -346,7 +346,7 @@ public class LoanService {
     }
 
     private Integer installmentNumber(Loan loan, LoanRepayment installment) {
-        List<LoanRepayment> schedule = loanRepaymentRepository.findByLoanId(loan.getId());
+        List<LoanRepayment> schedule = loanRepaymentRepository.findByLoanIdOrderByDueDateAsc(loan.getId());
         for (int i = 0; i < schedule.size(); i++) {
             if (Objects.equals(schedule.get(i).getId(), installment.getId())) {
                 return i + 1;
@@ -356,7 +356,7 @@ public class LoanService {
     }
 
     private List<LoanRepayment> generateSchedule(Loan loan) {
-        List<LoanRepayment> existing = loanRepaymentRepository.findByLoanId(loan.getId());
+        List<LoanRepayment> existing = loanRepaymentRepository.findByLoanIdOrderByDueDateAsc(loan.getId());
         if (!existing.isEmpty()) {
             return existing;
         }
