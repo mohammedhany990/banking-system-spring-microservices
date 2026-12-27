@@ -747,6 +747,8 @@ test('complete banking journey', async ({ page }) => {
   await lifeApi.dispose();
 
   // 16. Dark theme across the inner pages
+  await page.goto('/loans');
+  await expect(page.getByRole('heading', { name: 'Loans', exact: true })).toBeVisible();
   await page.getByLabel('Switch theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.waitForTimeout(400); // let the theme fade finish before the shots
