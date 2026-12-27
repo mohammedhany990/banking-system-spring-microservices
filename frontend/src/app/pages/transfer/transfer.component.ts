@@ -84,6 +84,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <span>
         <span class="num">{{ s.amount | money }}</span>
         <span class="muted"> · {{ s.toAccountNumber | acctNo }} · {{ 'scheduled.executesOn' | t }} {{ s.executeOn | localDate }}</span>
+        <span class="muted" *ngIf="s.description"> · {{ s.description }}</span>
       </span>
       <span>
         <span class="badge" [class.off]="s.status !== 'EXECUTED'">{{ s.status | label:'scheduledStatus' }}</span>

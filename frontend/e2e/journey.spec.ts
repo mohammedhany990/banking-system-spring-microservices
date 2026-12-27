@@ -222,6 +222,21 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Transfer completed.')).toBeVisible();
 
+  // 5e. A transfer dated for later is scheduled, listed, and can be cancelled
+  const laterDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  await page.goto('/transfer');
+  await page.getByLabel('To').selectOption({ label: `My current account · ${secondAcctNumber}` });
+  await page.getByLabel('Amount').fill('75');
+  await page.getByLabel('Description').fill('Rent share');
+  await page.getByLabel('Send later').check();
+  await page.getByLabel('Date').fill(laterDate);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer scheduled for that date.')).toBeVisible();
+  await expect(page.getByText('Rent share')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.badge.off', { hasText: 'Cancelled' }).first()).toBeVisible();
+  await shot(page, '06d-scheduled-transfer');
+
   // 6. Cards: issue and freeze
   await page.goto('/cards');
   await page.getByRole('button', { name: 'Submit' }).click();
