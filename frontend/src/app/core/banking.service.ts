@@ -131,7 +131,24 @@ export interface BankCard {
   cardType: string;
   status: string;
   accountId: number;
-  spendingLimit: number | null;
+  perTransactionLimit: number | null;
+  periodLimit: number | null;
+  periodType: string;
+  internationalEnabled: boolean;
+  pinSet: boolean;
+}
+
+export interface CardAuthorisation {
+  id: number;
+  merchant: string;
+  amount: number;
+  currency: string;
+  exchangeRate: number;
+  amountInEgp: number;
+  outcome: string;
+  declineCode: string | null;
+  reference: string;
+  occurredAt: string;
 }
 
 export interface Loan {
@@ -186,6 +203,57 @@ export interface AuditEvent {
 export interface TotpSetup {
   secret: string;
   otpAuthUrl: string;
+}
+
+
+export interface ChequeBookRequestItem {
+  id: number;
+  reference: string;
+  accountId: number;
+  accountNumber: string;
+  leaves: number;
+  status: string;
+  submittedAt: string;
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+
+export interface SupportTicketItem {
+  id: number;
+  reference: string;
+  subject: string;
+  description: string;
+  category: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TicketReplyItem {
+  id: number;
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface TicketDetail {
+  ticket: SupportTicketItem;
+  replies: TicketReplyItem[];
+}
+
+export interface DetailsChangeItem {
+  id: number;
+  reference: string;
+  status: string;
+  currentEmail: string | null;
+  currentPhone: string | null;
+  currentAddress: string | null;
+  requestedEmail: string | null;
+  requestedPhone: string | null;
+  requestedAddress: string | null;
+  submittedAt: string;
+  decidedAt: string | null;
+  decisionReason: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -351,8 +419,35 @@ export class BankingService {
     return this.api.put<void>(`/card-service/api/v1/cards/${id}/block`, {});
   }
 
-  setCardLimit(id: number, spendingLimit: number): Observable<BankCard> {
-    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/limit`, { spendingLimit });
+  setCardInternational(id: number, enabled: boolean): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/international`, { enabled });
+  }
+
+  setCardLimits(id: number, perTransactionLimit: number | null, periodLimit: number | null,
+      periodType: string): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/limits`,
+      { perTransactionLimit, periodLimit, periodType });
+  }
+
+  changeCardPin(id: number, currentPin: string | null, newPin: string): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/pin`, { currentPin, newPin });
+  }
+
+  replaceCard(id: number): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/replace`, {});
+  }
+
+  cancelCard(id: number): Observable<BankCard> {
+    return this.api.put<BankCard>(`/card-service/api/v1/cards/${id}/cancel`, {});
+  }
+
+  authoriseCardPayment(id: number, amount: number, currency: string, merchant: string): Observable<CardAuthorisation> {
+    return this.api.post<CardAuthorisation>(`/card-service/api/v1/cards/${id}/authorisations`,
+      { amount, currency, merchant });
+  }
+
+  cardAuthorisations(id: number): Observable<CardAuthorisation[]> {
+    return this.api.get<CardAuthorisation[]>(`/card-service/api/v1/cards/${id}/authorisations`);
   }
 
   getMyLoans(customerId: number): Observable<Loan[]> {
@@ -411,6 +506,50 @@ export class BankingService {
 
   totpDisable(code: string): Observable<void> {
     return this.api.post<void>('/user-service/api/v1/auth/totp/disable', { code });
+  }
+
+
+  listChequeBookRequests(): Observable<ChequeBookRequestItem[]> {
+    return this.api.get<ChequeBookRequestItem[]>('/customer-service/api/v1/cheque-book-requests');
+  }
+
+  requestChequeBook(accountId: number, leaves: number): Observable<ChequeBookRequestItem> {
+    return this.api.post<ChequeBookRequestItem>('/customer-service/api/v1/cheque-book-requests',
+      { accountId, leaves });
+  }
+
+  cancelChequeBookRequest(id: number): Observable<ChequeBookRequestItem> {
+    return this.api.put<ChequeBookRequestItem>(`/customer-service/api/v1/cheque-book-requests/${id}/cancel`, {});
+  }
+
+  listTickets(): Observable<SupportTicketItem[]> {
+    return this.api.get<SupportTicketItem[]>('/customer-service/api/v1/tickets');
+  }
+
+  openTicket(subject: string, description: string, category: string): Observable<SupportTicketItem> {
+    return this.api.post<SupportTicketItem>('/customer-service/api/v1/tickets',
+      { subject, description, category });
+  }
+
+  ticketDetail(id: number): Observable<TicketDetail> {
+    return this.api.get<TicketDetail>(`/customer-service/api/v1/tickets/${id}`);
+  }
+
+  replyToTicket(id: number, body: string): Observable<TicketDetail> {
+    return this.api.post<TicketDetail>(`/customer-service/api/v1/tickets/${id}/replies`, { body });
+  }
+
+  listDetailsChanges(): Observable<DetailsChangeItem[]> {
+    return this.api.get<DetailsChangeItem[]>('/customer-service/api/v1/details-changes');
+  }
+
+  requestDetailsChange(email: string, phone: string, address: string): Observable<DetailsChangeItem> {
+    return this.api.post<DetailsChangeItem>('/customer-service/api/v1/details-changes',
+      { email: email || null, phone: phone || null, address: address || null });
+  }
+
+  withdrawDetailsChange(id: number): Observable<DetailsChangeItem> {
+    return this.api.put<DetailsChangeItem>(`/customer-service/api/v1/details-changes/${id}/withdraw`, {});
   }
 
   changePassword(currentPassword: string, newPassword: string): Observable<void> {

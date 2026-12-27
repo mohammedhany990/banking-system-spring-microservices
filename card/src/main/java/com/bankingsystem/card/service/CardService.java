@@ -1,8 +1,13 @@
 package com.bankingsystem.card.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,28 +17,52 @@ import com.bankingsystem.card.client.CustomerClient;
 import com.bankingsystem.card.client.NotificationClient;
 import com.bankingsystem.card.client.TransactionClient;
 import com.bankingsystem.card.dto.AccountDto;
-import com.bankingsystem.card.dto.CreateCardRequest;
+import com.bankingsystem.card.dto.AuthorisationRequest;
+import com.bankingsystem.card.dto.CardAuthorisationDto;
 import com.bankingsystem.card.dto.CardDto;
+import com.bankingsystem.card.dto.CardLimitsRequest;
+import com.bankingsystem.card.dto.CreateCardRequest;
 import com.bankingsystem.card.dto.CreateNotificationDto;
+import com.bankingsystem.card.dto.PinChangeRequest;
 import com.bankingsystem.card.dto.TransactionResponse;
 import com.bankingsystem.card.dto.transactions.CustomerDto;
-import com.bankingsystem.card.dto.transactions.DepositRequest;
 import com.bankingsystem.card.dto.transactions.WithdrawRequest;
+import com.bankingsystem.card.entity.AuthorisationOutcome;
 import com.bankingsystem.card.entity.Card;
+import com.bankingsystem.card.entity.CardAction;
+import com.bankingsystem.card.entity.CardAuthorisation;
 import com.bankingsystem.card.entity.CardStatus;
+import com.bankingsystem.card.entity.LimitPeriod;
 import com.bankingsystem.card.exception.AccountNotFoundException;
+import com.bankingsystem.card.exception.CardCurrencyUnsupportedException;
 import com.bankingsystem.card.exception.CardExpiredException;
+import com.bankingsystem.card.exception.CardInternationalUseDisabledException;
+import com.bankingsystem.card.exception.CardLimitsInconsistentException;
 import com.bankingsystem.card.exception.CardNotActiveException;
 import com.bankingsystem.card.exception.CardNotFoundException;
-import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.card.exception.CardPaymentDeclinedException;
+import com.bankingsystem.card.exception.CardPeriodLimitExceededException;
+import com.bankingsystem.card.exception.CardPinIncorrectException;
+import com.bankingsystem.card.exception.CardPinLockedException;
+import com.bankingsystem.card.exception.CardTransactionLimitExceededException;
 import com.bankingsystem.card.helper.CallerIdentity;
 import com.bankingsystem.card.helper.CardMapper;
+import com.bankingsystem.card.issuing.AuthorisationDecision;
+import com.bankingsystem.card.issuing.AuthorisationPolicy;
 import com.bankingsystem.card.issuing.CardNumberGenerator;
+import com.bankingsystem.card.issuing.CardPin;
+import com.bankingsystem.card.issuing.CardSettings;
 import com.bankingsystem.card.repository.CardRepository;
+import com.bankingsystem.contract.ApiFailure;
+import com.bankingsystem.contract.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Everything a card does. Every change writes an audit entry, and every payment is decided here
+ * against the card as it is stored, never against what a screen chose to show.
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -46,53 +75,40 @@ public class CardService {
     private final CardMapper cardMapper;
     private final TransactionClient transactionClient;
     private final NotificationClient notificationClient;
+    private final CardAuditLog cardAuditLog;
+    private final CardAuthorisationLedger cardAuthorisationLedger;
+    private final PinAttemptCounter pinAttemptCounter;
+    private final CardSettings cardSettings;
 
-    public CardDto createCard(CreateCardRequest cardRequestDto) {
-        AccountDto bankAccount = getAccountOrThrow(cardRequestDto.getAccountId());
-        CallerIdentity.requireOwnership(bankAccount.getCustomerId());
-        CustomerDto customer = getCustomerOrThrow(bankAccount.getCustomerId());
+    public CardDto createCard(CreateCardRequest request) {
+        AccountDto account = getAccountOrThrow(request.getAccountId());
+        CallerIdentity.requireOwnership(account.getCustomerId());
+        CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
-        Card card = CardNumberGenerator.issue(
-                cardRequestDto.getAccountId(),
-                cardRequestDto.getCardType(),
-                cardRequestDto.getCardNetwork(),
+        Card card = CardNumberGenerator.issue(account.getId(), request.getCardType(), request.getCardNetwork(),
                 customer.getFirstName() + " " + customer.getLastName());
-
-        Card savedCard = cardRepository.save(card);
+        Card saved = cardRepository.save(card);
+        cardAuditLog.record(saved.getId(), CardAction.ISSUED,
+                request.getCardNetwork() + " " + request.getCardType() + " card issued on account "
+                        + account.getAccountNumber());
         notify(customer, "New Card Created",
-                "Dear " + customer.getFirstName() + ", your new card ending in " + last4(savedCard.getCardNumber())
+                "Dear " + customer.getFirstName() + ", your new card ending in " + last4(saved.getCardNumber())
                         + " has been successfully created.");
-        return masked(savedCard);
+        return masked(saved);
     }
 
+    @Transactional(readOnly = true)
     public CardDto getCardById(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         return masked(card);
     }
 
+    @Transactional(readOnly = true)
     public List<CardDto> getCardsByAccountId(Long accountId) {
         AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
         return cardRepository.findByAccountId(accountId).stream().map(this::masked).toList();
-    }
-
-    public void deactivateCard(Long cardId) {
-        Card card = findOrThrow(cardId);
-        requireCardOwnership(card);
-        card.setStatus(CardStatus.INACTIVE);
-        cardRepository.save(card);
-        notifyCardOwner(card, "Card Deactivated",
-                "your card ending in " + last4(card.getCardNumber()) + " has been deactivated.");
-    }
-
-    public void blockCard(Long cardId) {
-        Card card = findOrThrow(cardId);
-        requireCardOwnership(card);
-        card.setStatus(CardStatus.BLOCKED);
-        cardRepository.save(card);
-        notifyCardOwner(card, "Card Blocked",
-                "your card ending in " + last4(card.getCardNumber()) + " has been blocked.");
     }
 
     public CardDto freezeCard(Long cardId) {
@@ -103,6 +119,7 @@ public class CardService {
         }
         card.setStatus(CardStatus.FROZEN);
         Card saved = cardRepository.save(card);
+        cardAuditLog.record(cardId, CardAction.FROZEN, "Card frozen by its owner");
         notifyCardOwner(card, "Card Frozen",
                 "your card ending in " + last4(card.getCardNumber()) + " has been frozen. You can unfreeze it anytime.");
         return masked(saved);
@@ -116,121 +133,232 @@ public class CardService {
         }
         card.setStatus(CardStatus.ACTIVE);
         Card saved = cardRepository.save(card);
+        cardAuditLog.record(cardId, CardAction.UNFROZEN, "Card unfrozen by its owner");
         notifyCardOwner(card, "Card Unfrozen",
                 "your card ending in " + last4(card.getCardNumber()) + " is active again.");
         return masked(saved);
     }
 
-    public CardDto setSpendingLimit(Long cardId, BigDecimal spendingLimit) {
+    public CardDto blockCard(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
-        if (spendingLimit != null && spendingLimit.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Spending limit must be positive, or empty to remove it.");
-        }
-        card.setSpendingLimit(spendingLimit);
+        requireNotCancelled(card);
+        card.setStatus(CardStatus.BLOCKED);
         Card saved = cardRepository.save(card);
+        cardAuditLog.record(cardId, CardAction.BLOCKED, "Card blocked as lost or stolen");
+        notifyCardOwner(card, "Card Blocked",
+                "your card ending in " + last4(card.getCardNumber())
+                        + " has been blocked and cannot be used again. Order a replacement when you are ready.");
         return masked(saved);
     }
 
-    public void deleteCard(Long cardId) {
+    public CardDto cancelCard(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
-        cardRepository.delete(card);
-        notifyCardOwner(card, "Card Deleted",
-                "your card ending in " + last4(card.getCardNumber()) + " has been deleted successfully.");
+        requireNotCancelled(card);
+        card.setStatus(CardStatus.CANCELLED);
+        Card saved = cardRepository.save(card);
+        cardAuditLog.record(cardId, CardAction.CANCELLED, "Card cancelled by its owner");
+        notifyCardOwner(card, "Card Cancelled",
+                "your card ending in " + last4(card.getCardNumber()) + " has been cancelled.");
+        return masked(saved);
     }
 
-    public CardDto updateCardStatus(Long cardId, String status) {
-        Card card = findOrThrow(cardId);
-        requireCardOwnership(card);
-        CardStatus newStatus;
-        try {
-            newStatus = CardStatus.valueOf(status.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Invalid card status: " + status);
-        }
-        card.setStatus(newStatus);
-        Card updatedCard = cardRepository.save(card);
-        notifyCardOwner(card, "Card Status Updated", "your card status has been updated to " + newStatus + ".");
-        return masked(updatedCard);
-    }
-
-    public CardDto regenerateCard(Long oldCardId) {
-        Card oldCard = findOrThrow(oldCardId);
+    public CardDto replaceCard(Long cardId) {
+        Card oldCard = findOrThrow(cardId);
         requireCardOwnership(oldCard);
+        requireNotCancelled(oldCard);
 
-        Card newCard = CardNumberGenerator.issue(
-                oldCard.getAccountId(),
-                oldCard.getCardType(),
-                oldCard.getCardNetwork(),
-                oldCard.getCardHolderName());
+        Card replacement = CardNumberGenerator.issue(oldCard.getAccountId(), oldCard.getCardType(),
+                oldCard.getCardNetwork(), oldCard.getCardHolderName());
+        replacement.setPerTransactionLimit(oldCard.getPerTransactionLimit());
+        replacement.setPeriodLimit(oldCard.getPeriodLimit());
+        replacement.setPeriodType(oldCard.getPeriodType());
+        replacement.setInternationalEnabled(oldCard.isInternationalEnabled());
+        Card savedReplacement = cardRepository.save(replacement);
 
-        Card savedNewCard = cardRepository.save(newCard);
         oldCard.setStatus(CardStatus.INACTIVE);
         cardRepository.save(oldCard);
 
-        notifyCardOwner(oldCard, "Card Regenerated",
+        cardAuditLog.record(oldCard.getId(), CardAction.REPLACED,
+                "Replaced by the card ending in " + last4(savedReplacement.getCardNumber()));
+        cardAuditLog.record(savedReplacement.getId(), CardAction.ISSUED,
+                "Replacement for the card ending in " + last4(oldCard.getCardNumber()));
+        notifyCardOwner(oldCard, "Card Replaced",
                 "your card ending in " + last4(oldCard.getCardNumber())
-                        + " has been replaced with a new card ending in " + last4(savedNewCard.getCardNumber())
-                        + ". The old card is now inactive.");
-        return masked(savedNewCard);
+                        + " has been replaced by a card ending in " + last4(savedReplacement.getCardNumber())
+                        + ". Set a new PIN for the new card.");
+        return masked(savedReplacement);
     }
 
-    public boolean isCardExpired(Long cardId) {
+    public CardDto setInternationalUse(Long cardId, boolean enabled) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
-        LocalDate today = LocalDate.now();
-        return card.getExpiryDate() != null
-                && (card.getExpiryDate().isBefore(today) || card.getExpiryDate().isEqual(today));
+        requireNotCancelled(card);
+        card.setInternationalEnabled(enabled);
+        Card saved = cardRepository.save(card);
+        cardAuditLog.record(cardId,
+                enabled ? CardAction.INTERNATIONAL_USE_ON : CardAction.INTERNATIONAL_USE_OFF,
+                "International use turned " + (enabled ? "on" : "off"));
+        notifyCardOwner(card, "Card international use",
+                "international use on your card ending in " + last4(card.getCardNumber()) + " is now "
+                        + (enabled ? "on." : "off. Payments in a foreign currency will be refused."));
+        return masked(saved);
     }
 
-    public TransactionResponse withdrawUsingCard(Long cardId, WithdrawRequest request) {
+    public CardDto setLimits(Long cardId, CardLimitsRequest request) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
-        requireUsable(card, cardId);
-
-        BigDecimal amount = request.getAmount();
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Withdrawal amount must be greater than zero.");
+        requireNotCancelled(card);
+        if (request.getPeriodLimit() != null && request.getPerTransactionLimit() != null
+                && request.getPerTransactionLimit().compareTo(request.getPeriodLimit()) > 0) {
+            throw new CardLimitsInconsistentException(
+                    "A per-transaction limit cannot be larger than the limit for the whole period.");
         }
-        if (card.getSpendingLimit() != null && amount.compareTo(card.getSpendingLimit()) > 0) {
-            throw new IllegalArgumentException(
-                    "Amount exceeds this card's spending limit of " + card.getSpendingLimit() + ".");
-        }
-
-        ApiResponse<TransactionResponse> withdrawResponse = transactionClient.withdraw(request);
-        if (withdrawResponse == null || !withdrawResponse.isSuccess()) {
-            throw new IllegalStateException(
-                    withdrawResponse != null && withdrawResponse.getMessage() != null
-                            ? withdrawResponse.getMessage()
-                            : "Failed to withdraw amount.");
-        }
-        return withdrawResponse.getData();
+        card.setPerTransactionLimit(request.getPerTransactionLimit());
+        card.setPeriodLimit(request.getPeriodLimit());
+        card.setPeriodType(request.getPeriodType() == null ? card.getPeriodType() : request.getPeriodType());
+        Card saved = cardRepository.save(card);
+        cardAuditLog.record(cardId, CardAction.LIMITS_CHANGED,
+                "Per payment " + describeLimit(card.getPerTransactionLimit())
+                        + ", per " + card.getPeriodType().name().toLowerCase(Locale.ROOT) + " "
+                        + describeLimit(card.getPeriodLimit()));
+        notifyCardOwner(card, "Card limits changed",
+                "the limits on your card ending in " + last4(card.getCardNumber()) + " have been updated.");
+        return masked(saved);
     }
 
-    public TransactionResponse depositUsingCard(Long cardId, DepositRequest request) {
+    public CardDto changePin(Long cardId, PinChangeRequest request) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
-        requireUsable(card, cardId);
-
-        BigDecimal amount = request.getAmount();
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Deposit amount must be greater than zero.");
+        requireNotCancelled(card);
+        if (card.getPinLockedUntil() != null && card.getPinLockedUntil().isAfter(LocalDateTime.now())) {
+            throw new CardPinLockedException(
+                    "Too many wrong PINs on this card. Try again after " + card.getPinLockedUntil() + ".");
         }
-
-        ApiResponse<TransactionResponse> depositResponse = transactionClient.deposit(request);
-        if (depositResponse == null || !depositResponse.isSuccess()) {
-            throw new IllegalStateException("Failed to deposit amount.");
+        if (card.getPinHash() != null
+                && (request.getCurrentPin() == null || !CardPin.matches(request.getCurrentPin(), card.getPinHash()))) {
+            pinAttemptCounter.recordWrongPin(card);
+            if (card.getPinLockedUntil() != null) {
+                throw new CardPinLockedException("Too many wrong PINs on this card. The PIN is locked for a while.");
+            }
+            throw new CardPinIncorrectException("That is not this card's current PIN.");
         }
-        return depositResponse.getData();
+        card.setPinHash(CardPin.hash(request.getNewPin()));
+        card.setPinAttempts(0);
+        card.setPinLockedUntil(null);
+        Card saved = cardRepository.save(card);
+        cardAuditLog.record(cardId, CardAction.PIN_CHANGED, "Card PIN changed");
+        notifyCardOwner(card, "Card PIN changed",
+                "the PIN on your card ending in " + last4(card.getCardNumber()) + " has been changed.");
+        return masked(saved);
     }
 
-    private void requireUsable(Card card, Long cardId) {
-        if (card.getStatus() != CardStatus.ACTIVE) {
-            throw new CardNotActiveException("Card with ID " + cardId + " is not active.");
+    @Transactional(readOnly = true)
+    public List<CardAuthorisationDto> authorisations(Long cardId) {
+        Card card = findOrThrow(cardId);
+        requireCardOwnership(card);
+        return cardAuthorisationLedger.recent(cardId).stream().map(this::toDto).toList();
+    }
+
+    /**
+     * The point where a card payment is authorised. The international-use rule, the
+     * per-transaction limit and the period limit are all decided here, from the stored card.
+     */
+    public CardAuthorisationDto authorise(Long cardId, AuthorisationRequest request) {
+        Card card = findOrThrow(cardId);
+        requireCardOwnership(card);
+
+        String currency = request.getCurrency().trim().toUpperCase(Locale.ROOT);
+        BigDecimal rate = cardSettings.rateFor(currency);
+        if (rate == null) {
+            throw new CardCurrencyUnsupportedException("This bank has no rate for " + currency + ".");
         }
-        if (card.getExpiryDate() != null && card.getExpiryDate().isBefore(LocalDate.now())) {
-            throw new CardExpiredException("Card with ID " + cardId + " is expired.");
+        BigDecimal amountInEgp = request.getAmount().multiply(rate).setScale(2, RoundingMode.HALF_UP);
+        boolean foreignCurrency = !cardSettings.isAccountCurrency(currency);
+        BigDecimal spentThisPeriod = cardAuthorisationLedger.spendThisPeriod(cardId, card.getPeriodType());
+
+        AuthorisationDecision decision = AuthorisationPolicy.decide(card, amountInEgp, foreignCurrency,
+                spentThisPeriod, LocalDate.now(cardSettings.zone()));
+
+        CardAuthorisation attempt = CardAuthorisation.builder()
+                .cardId(cardId)
+                .merchant(request.getMerchant().trim())
+                .amount(request.getAmount())
+                .currency(currency)
+                .exchangeRate(rate)
+                .amountInEgp(amountInEgp)
+                .reference(reference())
+                .occurredAt(Instant.now())
+                .build();
+
+        if (!decision.approved()) {
+            return refuse(card, attempt, decision.declineCode());
+        }
+
+        ApiResponse<TransactionResponse> debit;
+        try {
+            debit = transactionClient.withdraw(WithdrawRequest.builder()
+                    .accountId(card.getAccountId())
+                    .amount(amountInEgp)
+                    .description("Card payment · " + attempt.getMerchant())
+                    .build(), attempt.getReference());
+        } catch (Exception e) {
+            log.warn("The account behind card {} could not pay {} EGP: {}", cardId, amountInEgp, e.getMessage());
+            return refuse(card, attempt, "CARD_PAYMENT_DECLINED");
+        }
+        if (debit == null || !debit.isSuccess()) {
+            return refuse(card, attempt, "CARD_PAYMENT_DECLINED");
+        }
+
+        attempt.setOutcome(AuthorisationOutcome.APPROVED);
+        CardAuthorisation saved = cardAuthorisationLedger.record(attempt);
+        cardAuditLog.record(cardId, CardAction.AUTHORISATION_APPROVED,
+                attempt.getMerchant() + " for " + amountInEgp + " EGP approved, reference " + attempt.getReference());
+        return toDto(saved);
+    }
+
+    private CardAuthorisationDto refuse(Card card, CardAuthorisation attempt, String declineCode) {
+        attempt.setOutcome(AuthorisationOutcome.DECLINED);
+        attempt.setDeclineCode(declineCode);
+        cardAuthorisationLedger.recordDeclined(attempt);
+        cardAuditLog.record(card.getId(), CardAction.AUTHORISATION_DECLINED,
+                attempt.getMerchant() + " for " + attempt.getAmountInEgp() + " EGP refused: " + declineCode);
+        throw failureFor(declineCode, declineMessage(declineCode, card, attempt.getCurrency(),
+                attempt.getAmountInEgp()));
+    }
+
+    private ApiFailure failureFor(String code, String message) {
+        return switch (code) {
+            case "CARD_NOT_ACTIVE" -> new CardNotActiveException(message);
+            case "CARD_EXPIRED" -> new CardExpiredException(message);
+            case "CARD_INTERNATIONAL_USE_DISABLED" -> new CardInternationalUseDisabledException(message);
+            case "CARD_TRANSACTION_LIMIT_EXCEEDED" -> new CardTransactionLimitExceededException(message);
+            case "CARD_PERIOD_LIMIT_EXCEEDED" -> new CardPeriodLimitExceededException(message);
+            default -> new CardPaymentDeclinedException(message);
+        };
+    }
+
+    private String declineMessage(String code, Card card, String currency, BigDecimal amountInEgp) {
+        return switch (code) {
+            case "CARD_NOT_ACTIVE" -> "This card is "
+                    + card.getStatus().name().toLowerCase(Locale.ROOT) + " and cannot pay.";
+            case "CARD_EXPIRED" -> "This card expired on " + card.getExpiryDate() + ".";
+            case "CARD_INTERNATIONAL_USE_DISABLED" -> "International use is off for this card, so a payment in "
+                    + currency + " is refused.";
+            case "CARD_TRANSACTION_LIMIT_EXCEEDED" -> "This payment of " + amountInEgp
+                    + " EGP is above the card's per-transaction limit of " + card.getPerTransactionLimit() + " EGP.";
+            case "CARD_PERIOD_LIMIT_EXCEEDED" -> "This payment of " + amountInEgp
+                    + " EGP would take the card past its "
+                    + card.getPeriodType().name().toLowerCase(Locale.ROOT) + " limit of "
+                    + card.getPeriodLimit() + " EGP.";
+            default -> "The payment was declined.";
+        };
+    }
+
+    private void requireNotCancelled(Card card) {
+        if (card.getStatus() == CardStatus.CANCELLED) {
+            throw new CardNotActiveException("This card is cancelled and cannot be changed.");
         }
     }
 
@@ -282,9 +410,33 @@ public class CardService {
         }
     }
 
+    private CardAuthorisationDto toDto(CardAuthorisation authorisation) {
+        return CardAuthorisationDto.builder()
+                .id(authorisation.getId())
+                .merchant(authorisation.getMerchant())
+                .amount(authorisation.getAmount())
+                .currency(authorisation.getCurrency())
+                .exchangeRate(authorisation.getExchangeRate())
+                .amountInEgp(authorisation.getAmountInEgp())
+                .outcome(authorisation.getOutcome())
+                .declineCode(authorisation.getDeclineCode())
+                .reference(authorisation.getReference())
+                .occurredAt(authorisation.getOccurredAt())
+                .build();
+    }
+
+    private String describeLimit(BigDecimal limit) {
+        return limit == null ? "no limit" : limit + " EGP";
+    }
+
+    private String reference() {
+        return "CA-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
+    }
+
     private CardDto masked(Card card) {
         CardDto response = cardMapper.toCardDto(card);
         response.setCardNumber("**** **** **** " + last4(card.getCardNumber()));
+        response.setPinSet(card.getPinHash() != null);
         return response;
     }
 

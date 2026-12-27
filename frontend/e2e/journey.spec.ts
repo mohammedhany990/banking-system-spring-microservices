@@ -300,6 +300,142 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.bank-card .badge', { hasText: 'Frozen' }).first()).toBeVisible();
   await shot(page, '07-cards-frozen');
 
+  // 6b. Card controls: the server enforces international use and both limits, and the PIN is hashed
+  const cardBaseUrl = process.env.BASE_URL || 'http://localhost:4200';
+  const cardToken = await page.evaluate(() => localStorage.getItem('accessToken'));
+  const cardId = await page.locator('.bank-card').first().getAttribute('data-card-id');
+  const cardApi = await request.newContext({
+    baseURL: cardBaseUrl,
+    extraHTTPHeaders: { Authorization: 'Bearer ' + cardToken },
+  });
+  const cardPayments = '/card-service/api/v1/cards/' + cardId + '/authorisations';
+  const payWithCard = (amount: number, currency: string, merchant: string) =>
+    cardApi.post(cardPayments, { data: { amount, currency, merchant } });
+
+  const cardPanel = page.locator('.card-panel').first();
+  await cardPanel.getByRole('button', { name: 'Unfreeze' }).click();
+  await expect(page.locator('.bank-card .badge', { hasText: 'Active' }).first()).toBeVisible();
+
+  const internationalControl = cardPanel.locator('.control', { hasText: 'International use' });
+  await expect(internationalControl).toContainText('Off');
+
+  const demoPanel = cardPanel.locator('.demo-panel');
+  await expect(demoPanel).toContainText('Demo control');
+  const demoInputs = demoPanel.locator('input');
+  await demoInputs.nth(0).fill('1');
+  await demoPanel.locator('select').selectOption('USD');
+  await demoInputs.nth(1).fill('Amazon US');
+
+  await demoPanel.getByRole('button', { name: 'Try the payment' }).click();
+  await expect(demoPanel.locator('.error')).toContainText('International use is off');
+  await shot(page, '07b-card-refused');
+
+  await internationalControl.getByRole('button', { name: 'Turn on' }).click();
+  await expect(internationalControl).toContainText('On');
+  await demoPanel.getByRole('button', { name: 'Try the payment' }).click();
+  await expect(demoPanel.locator('.success')).toContainText('approved');
+  await expect(page.locator('.card-panel .table tbody tr').first()).toContainText('Amazon US');
+  await shot(page, '07c-card-approved');
+
+  await cardPanel.getByRole('button', { name: 'Change limits' }).click();
+  const limitsForm = cardPanel.locator('.form-row').first();
+  await limitsForm.locator('input').nth(0).fill('50');
+  await limitsForm.locator('input').nth(1).fill('60');
+  await limitsForm.locator('select').selectOption('MONTHLY');
+  await cardPanel.getByRole('button', { name: 'Save limits' }).click();
+  await expect(cardPanel.locator('.control', { hasText: 'Per payment' })).toContainText('50.00');
+  const overTransactionLimit = await payWithCard(150, 'EGP', 'Bookshop');
+  expect(overTransactionLimit.status()).toBe(422);
+  expect((await overTransactionLimit.json()).code).toBe('CARD_TRANSACTION_LIMIT_EXCEEDED');
+  const overPeriodLimit = await payWithCard(20, 'EGP', 'Bookshop');
+  expect(overPeriodLimit.status()).toBe(422);
+  expect((await overPeriodLimit.json()).code).toBe('CARD_PERIOD_LIMIT_EXCEEDED');
+
+  await cardPanel.getByRole('button', { name: 'Change PIN' }).click();
+  const firstPinForm = cardPanel.locator('.form-row').first();
+  await firstPinForm.locator('input').nth(0).fill('4821');
+  await firstPinForm.locator('input').nth(1).fill('4821');
+  await cardPanel.getByRole('button', { name: 'Save PIN' }).click();
+  await expect(cardPanel.getByText('PIN changed.')).toBeVisible();
+  await cardPanel.getByRole('button', { name: 'Change PIN' }).click();
+  const secondPinForm = cardPanel.locator('.form-row').first();
+  await secondPinForm.locator('input').nth(0).fill('4821');
+  await secondPinForm.locator('input').nth(1).fill('7314');
+  await secondPinForm.locator('input').nth(2).fill('7314');
+  await cardPanel.getByRole('button', { name: 'Save PIN' }).click();
+  await expect(cardPanel.getByText('PIN changed.')).toBeVisible();
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const wrongPin = await cardApi.put('/card-service/api/v1/cards/' + cardId + '/pin',
+      { data: { currentPin: '0000', newPin: '9999' } });
+    expect([403, 423]).toContain(wrongPin.status());
+    if (attempt === 3) {
+      expect(wrongPin.status()).toBe(423);
+      expect((await wrongPin.json()).code).toBe('CARD_PIN_LOCKED');
+    }
+  }
+  await page.reload();
+  await shot(page, '07b-card-controls');
+  await cardApi.dispose();
+  const requestsBaseUrl = process.env.BASE_URL || 'http://localhost:4200';
+  const requestsToken = await page.evaluate(() => localStorage.getItem('accessToken'));
+
+  // 6d. Service requests: a cheque book, a ticket with a reply, and a details change held for review
+  await page.goto('/requests');
+  await expect(page.getByRole('heading', { name: 'Requests and services' })).toBeVisible();
+
+  const chequePanel = page.locator('.panel', { hasText: 'Cheque book' });
+  await chequePanel.getByRole('button', { name: 'Request a cheque book' }).click();
+  await expect(chequePanel.getByText('Cheque book requested.')).toBeVisible();
+  await expect(chequePanel.locator('.table tbody tr').first()).toContainText('CB-');
+
+  const ticketPanel = page.locator('.panel', { hasText: 'Complaints and questions' });
+  await ticketPanel.locator('input').nth(0).fill('A payment I did not make');
+  await ticketPanel.locator('input').nth(1).fill('There is a payment on my statement I do not recognise.');
+  await ticketPanel.getByRole('button', { name: 'Open a ticket' }).click();
+  await expect(ticketPanel.getByText('Ticket opened.')).toBeVisible();
+  await expect(ticketPanel.locator('.table tbody tr').first()).toContainText('TKT-');
+  const ticketThread = ticketPanel.locator('.ticket-thread');
+  await expect(ticketThread).toBeVisible();
+  await ticketThread.locator('input').fill('It happened again today.');
+  await ticketThread.getByRole('button', { name: 'Send reply' }).click();
+  await expect(ticketThread.locator('.reply')).toHaveCount(1);
+  await expect(ticketThread.locator('.reply').first()).toContainText('It happened again today.');
+
+  const detailsPanel = page.locator('.panel', { hasText: 'Personal details' });
+  await detailsPanel.locator('input').nth(2).fill('New address, Shibin al Qanatir');
+  await detailsPanel.getByRole('button', { name: 'Request a change' }).click();
+  await expect(detailsPanel.getByText('Change requested for review.')).toBeVisible();
+  const changeRow = detailsPanel.locator('.table tbody tr').first();
+  await expect(changeRow).toContainText('Under review');
+  await expect(changeRow).toContainText('New address, Shibin al Qanatir');
+  await shot(page, '07d-requests');
+
+  const requestsApi = await request.newContext({
+    baseURL: requestsBaseUrl,
+    extraHTTPHeaders: { Authorization: 'Bearer ' + requestsToken },
+  });
+  const adminLogin = await requestsApi.post('/user-service/api/v1/auth/login',
+    { data: { username: ADMIN.username, password: ADMIN.password } });
+  const adminToken = (await adminLogin.json()).data.accessToken;
+  const adminApi = await request.newContext({
+    baseURL: requestsBaseUrl,
+    extraHTTPHeaders: { Authorization: 'Bearer ' + adminToken },
+  });
+  const myChanges = await (await requestsApi.get('/customer-service/api/v1/details-changes')).json();
+  const approvedChange = await adminApi.put(
+    '/customer-service/api/v1/details-changes/' + myChanges.data[0].id + '/approve');
+  expect(approvedChange.status()).toBe(200);
+  const myCheques = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
+  const approvedCheque = await adminApi.put(
+    '/customer-service/api/v1/cheque-book-requests/' + myCheques.data[0].id + '/approve');
+  expect(approvedCheque.status()).toBe(200);
+  await page.reload();
+  await expect(detailsPanel.locator('.table tbody tr').first()).toContainText('Approved');
+  await expect(chequePanel.locator('.table tbody tr').first()).toContainText('Approved');
+  await shot(page, '07e-requests-approved');
+  await requestsApi.dispose();
+  await adminApi.dispose();
+
   // 7. Loans: calculator and application
   await page.goto('/loans');
   await page.getByRole('button', { name: 'Calculate' }).click();

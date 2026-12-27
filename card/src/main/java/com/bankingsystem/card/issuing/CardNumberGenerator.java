@@ -1,5 +1,6 @@
 package com.bankingsystem.card.issuing;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 
@@ -7,6 +8,7 @@ import com.bankingsystem.card.entity.Card;
 import com.bankingsystem.card.entity.CardNetwork;
 import com.bankingsystem.card.entity.CardStatus;
 import com.bankingsystem.card.entity.CardType;
+import com.bankingsystem.card.entity.LimitPeriod;
 
 /**
  * Issues the card numbers this demo bank hands out.
@@ -24,6 +26,10 @@ public final class CardNumberGenerator {
     private static final String DEMO_PREFIX = "09";
 
     private static final int STANDARD_LENGTH = 16;
+
+    /** What a card can spend before its owner changes anything: 10,000 per payment, 40,000 a month. */
+    public static final BigDecimal DEFAULT_PER_TRANSACTION_LIMIT = new BigDecimal("10000.00");
+    public static final BigDecimal DEFAULT_PERIOD_LIMIT = new BigDecimal("40000.00");
     private static final int AMEX_LENGTH = 15;
 
     private CardNumberGenerator() {
@@ -38,6 +44,11 @@ public final class CardNumberGenerator {
                 .cardType(type)
                 .status(CardStatus.ACTIVE)
                 .accountId(accountId)
+                .perTransactionLimit(DEFAULT_PER_TRANSACTION_LIMIT)
+                .periodLimit(DEFAULT_PERIOD_LIMIT)
+                .periodType(LimitPeriod.MONTHLY)
+                .internationalEnabled(false)
+                .pinAttempts(0)
                 .build();
     }
 

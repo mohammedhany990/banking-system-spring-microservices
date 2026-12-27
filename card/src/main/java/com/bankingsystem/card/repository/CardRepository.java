@@ -9,6 +9,6 @@ import com.bankingsystem.card.entity.Card;
 
 @Repository
 public interface CardRepository extends JpaRepository<Card, Long> {
-    List<Card> findByAccountId(Long accountId);
 
+    List<Card> findByAccountId(Long accountId);
 }
