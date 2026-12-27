@@ -157,6 +157,7 @@ export class LoansComponent implements OnInit {
   repayAccountId: number | null = null;
   repayMessage = '';
   paying = false;
+  private scheduleRequest = 0;
 
   get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
@@ -260,17 +261,21 @@ export class LoansComponent implements OnInit {
     this.scheduleLoanId = loan.id;
     this.schedule = [];
     this.scheduleError = '';
-    this.banking.getRepaymentSchedule(loan.id).subscribe({
+    this.loadSchedule(loan.id, true);
+  }
+
+  private loadSchedule(loanId: number, pickAccount = false) {
+    const request = ++this.scheduleRequest;
+    this.banking.getRepaymentSchedule(loanId).subscribe({
       next: schedule => {
-        if (this.scheduleLoanId !== loan.id) { return; }
+        if (request !== this.scheduleRequest || this.scheduleLoanId !== loanId) { return; }
         this.schedule = schedule;
-        this.pickRepayAccount(schedule);
+        if (pickAccount) { this.pickRepayAccount(schedule); }
       },
       error: e => {
-        if (this.scheduleLoanId === loan.id) {
-          this.schedule = [];
-          this.scheduleError = errorKey(e);
-        }
+        if (request !== this.scheduleRequest || this.scheduleLoanId !== loanId) { return; }
+        this.schedule = [];
+        this.scheduleError = errorKey(e);
       }
     });
   }
@@ -296,7 +301,7 @@ export class LoansComponent implements OnInit {
           this.load(cid);
           this.loadAccounts(cid);
         }
-        this.banking.getRepaymentSchedule(loan.id).subscribe(schedule => this.schedule = schedule);
+        this.loadSchedule(loan.id);
       },
       error: e => {
         this.paying = false;

@@ -731,8 +731,18 @@ test('complete banking journey', async ({ page }) => {
   await selectAccount(activeLoan.getByLabel('Repay from'), savings.accountNumber);
   await installmentRows.first().getByRole('button', { name: 'Repay' }).click();
   await expect(activeLoan.getByText('Installment paid.')).toBeVisible();
-  await expect(installmentRows.first()).toContainText('Paid');
   await expect(activeLoan).toContainText('1 / 12');
+
+  // what the bank kept, read back from the server rather than from the page that just moved it
+  await page.reload();
+  const repaidLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Active' });
+  await expect(repaidLoan).toContainText('1 / 12');
+  await repaidLoan.getByRole('button', { name: 'Repayment schedule' }).click();
+  const repaidRows = repaidLoan.locator('.table tbody tr');
+  await expect(repaidRows).toHaveCount(12);
+  await expect(repaidRows.first()).toContainText('Paid');
+  await expect(repaidRows.nth(1)).toContainText('Not paid');
+
   const balanceAfterRepayment = await accountBalance(lifeApi, savings.id);
   expect(round(balanceAfterPayout - balanceAfterRepayment)).toBe(Number(firstInstallment.amountDue));
 
