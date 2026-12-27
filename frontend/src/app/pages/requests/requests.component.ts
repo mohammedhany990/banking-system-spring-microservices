@@ -169,13 +169,13 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
           <td>
             <div *ngFor="let field of fields(change, 'current')" class="pair-line">
               <span class="small-text muted">{{ field.label | t }}</span>
-              <span>{{ field.value }}</span>
+              <span>{{ field.value || ('requests.details.notSet' | t) }}</span>
             </div>
           </td>
           <td>
             <div *ngFor="let field of fields(change, 'requested')" class="pair-line">
               <span class="small-text muted">{{ field.label | t }}</span>
-              <span [class.changed]="field.changed">{{ field.value }}</span>
+              <span [class.changed]="field.changed">{{ field.value || ('requests.details.notSet' | t) }}</span>
             </div>
           </td>
           <td><span class="badge" [class.off]="change.status === 'REJECTED' || change.status === 'WITHDRAWN'">{{ change.status | label:'changeStatus' }}</span></td>

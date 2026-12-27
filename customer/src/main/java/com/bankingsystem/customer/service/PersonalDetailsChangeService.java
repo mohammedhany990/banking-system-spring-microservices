@@ -101,12 +101,15 @@ public class PersonalDetailsChangeService {
                 }
             });
             customer.setEmail(change.getRequestedEmail());
+            change.setCurrentEmail(change.getRequestedEmail());
         }
         if (change.getRequestedPhone() != null) {
             customer.setPhone(change.getRequestedPhone());
+            change.setCurrentPhone(change.getRequestedPhone());
         }
         if (change.getRequestedAddress() != null) {
             customer.setAddress(change.getRequestedAddress());
+            change.setCurrentAddress(change.getRequestedAddress());
         }
         customerRepository.save(customer);
 
