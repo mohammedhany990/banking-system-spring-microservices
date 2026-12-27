@@ -121,6 +121,8 @@ Then open:
 
 An admin user is seeded on first boot: username `admin`, password from `ADMIN_PASSWORD` in `.env`.
 
+Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves your computer. A real deployment sets `NOTIFICATION_EMAIL_ENABLED=false` and the `MAIL_*` variables for its own SMTP account.
+
 ## Configuration
 
 Every setting is an environment variable documented in `.env.example`. The compose file reads `.env` automatically. Highlights:
@@ -130,7 +132,7 @@ Every setting is an environment variable documented in `.env.example`. The compo
 | `JWT_SECRET` | JWT signing secret (required in production) | none |
 | `ADMIN_PASSWORD` | Seeded admin password | none |
 | `BANKING_DEV_MODE` | Relaxes the JWT secret startup guard for local dev | `false` |
-| `NOTIFICATION_EMAIL_ENABLED` | Send notification emails | `false` |
+| `NOTIFICATION_EMAIL_ENABLED` | Send notification emails, into MailHog locally | `true` |
 | `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailhog locally) | `mailhog:1025` |
 | `ALLOWED_ORIGINS` | CORS origins on the gateway | `http://localhost:4200` |
 | `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL credentials | `banking` / `banking` |
