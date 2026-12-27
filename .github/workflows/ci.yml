@@ -54,11 +54,42 @@ jobs:
             sleep 2
           done
           bash db/migration-proof.sh
-      - name: Start the full stack
+      - name: Start the full stack with no .env, as a first run does
         run: |
-          JWT_SECRET=ci-e2e-secret-key-0123456789abcdef0123456789 BANKING_DEV_MODE=true ADMIN_PASSWORD=12345678 \
-            NOTIFICATION_EMAIL_ENABLED=true PASSWORD_RESET_NOTIFICATION_TOKEN=ci-internal-notification-token-0123456789 \
+          # No JWT_SECRET, no INTERNAL_SERVICE_TOKEN and no notification token: the stack
+          # generates all three, exactly as it does on a clean checkout. Only the admin password
+          # is supplied, because the journey signs in as the administrator the first boot creates.
+          ADMIN_PASSWORD=12345678 NOTIFICATION_EMAIL_ENABLED=true \
+            LOGIN_PASSWORD_WINDOW=PT20S \
             docker compose up -d
+      - name: Prove the stack generated its own secrets
+        run: |
+          volume=$(docker volume ls -q --filter name=banking-secrets)
+          [ -n "$volume" ] || { echo "FAIL no banking-secrets volume"; exit 1; }
+          for name in jwt_secret internal_service_token internal_notification_token; do
+            size=$(docker run --rm -v "$volume:/secrets:ro" alpine:3.20 sh -c "wc -c < /secrets/$name")
+            echo "$name: $size characters"
+            [ "$size" -ge 32 ] || { echo "FAIL $name is too short to be a secret"; exit 1; }
+          done
+      - name: Prove a secret this repository publishes is refused
+        run: |
+          set +e
+          out=$(docker compose run --rm -e JWT_SECRET=change-me-to-a-long-random-secret secrets-init 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          [ "$code" -ne 0 ] || { echo "FAIL the example secret from .env.example was accepted"; exit 1; }
+          echo "$out" | grep -q 'refusing a value this repository publishes' \
+            || { echo "FAIL refused for a reason other than the published value"; exit 1; }
+          echo "ok   the example secret is refused"
+      - name: Prove no service is published to the host
+        run: |
+          for port in 8081 8082 8083 8084 8085 8086 8087; do
+            if curl -fsS -m 2 "http://localhost:$port/actuator/health" > /dev/null 2>&1; then
+              echo "FAIL $port answers on the host: the gateway is not the only way in"; exit 1
+            fi
+          done
+          echo "ok   no service answers on the host; only the gateway, the frontend and the mail UI are published"
       - name: Wait for infrastructure
         run: |
           for i in $(seq 1 30); do
@@ -154,6 +185,50 @@ jobs:
           grep -q '^bank_api_failures_total' metrics.txt || { echo "FAIL no failure counter"; exit 1; }
           echo "ok   failures counted by code"
           grep '^bank_api_failures_total' metrics.txt | head -3 || true
+      - name: Prove sign-in is throttled, recovers, and records why
+        run: |
+          api=http://localhost:8888/user-service/api/v1/auth
+          registered=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$api/register" -H "Content-Type: application/json" \
+            -d '{"fullName":"Locked Out","username":"cilock","email":"cilock@example.com","password":"Passw0rd!123"}')
+          echo "register -> HTTP $registered"
+          [ "$registered" = "201" ] || [ "$registered" = "409" ]
+          for attempt in 1 2 3 4 5; do
+            code=$(curl -s -o attempt.json -w "%{http_code}" -X POST "$api/login" -H "Content-Type: application/json" \
+              -d '{"username":"cilock","password":"WrongPassword1!"}')
+            echo "wrong password $attempt -> HTTP $code $(cat attempt.json)"
+            [ "$code" = "401" ]
+          done
+          locked=$(curl -s -o locked.json -w "%{http_code}" -X POST "$api/login" -H "Content-Type: application/json" \
+            -d '{"username":"cilock","password":"Passw0rd!123"}')
+          echo "right password while locked -> HTTP $locked $(cat locked.json)"
+          [ "$locked" = "429" ]
+          grep -q ACCOUNT_LOCKED locked.json
+          other=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$api/login" -H "Content-Type: application/json" \
+            -d '{"username":"cismoke","password":"Passw0rd!123"}')
+          echo "another account while that one is locked -> HTTP $other"
+          [ "$other" = "200" ]
+          echo "--- the window in this stack is 20 seconds, so the lock lapses ---"
+          sleep 22
+          token=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
+            -d '{"username":"cilock","password":"Passw0rd!123"}' \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          [ -n "$token" ]
+          echo "ok   the lock lapsed and the right password signed in"
+          admin=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
+            -d '{"username":"admin","password":"ci-admin-secret-0123456789"}' \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          curl -fsS -H "Authorization: Bearer $admin" \
+            "http://localhost:8888/user-service/api/v1/audit?page=0&size=200" -o audit.json
+          python3 - <<'PY'
+          import json
+          rows = json.load(open('audit.json'))['data']['content']
+          failures = [r for r in rows if r['eventType'] == 'LOGIN_FAILED' and r['username'] == 'cilock']
+          reasons = [r['details'] or '' for r in failures]
+          assert len(failures) >= 5, reasons
+          assert any(r == 'Wrong password' for r in reasons), reasons
+          assert any(r.startswith('Sign-in refused') for r in reasons), reasons
+          print('ok   failed sign-ins audited with the identifier and the reason:', len(failures))
+          PY
       - name: Upload journey screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -80,6 +80,14 @@ export class LoginComponent {
           this.errorKey = '';
         } else if (code === 'TOTP_INVALID') {
           this.errorKey = 'auth.login.totpError';
+        } else if (code === 'TOTP_REUSED') {
+          this.errorKey = 'auth.login.totpReused';
+        } else if (code === 'TOTP_LOCKED') {
+          this.errorKey = 'auth.login.totpLocked';
+        } else if (code === 'ACCOUNT_LOCKED') {
+          this.errorKey = 'auth.login.locked';
+        } else if (code === 'NETWORK_THROTTLED' || code === 'TOO_MANY_REQUESTS') {
+          this.errorKey = 'auth.login.networkThrottled';
         } else if (code === 'INVALID_CREDENTIALS') {
           this.errorKey = 'auth.login.credentialsError';
         } else {

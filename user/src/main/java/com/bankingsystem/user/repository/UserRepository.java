@@ -1,5 +1,6 @@
 package com.bankingsystem.user.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -19,6 +20,8 @@ import com.bankingsystem.user.entity.User;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByUsername(String username);
 
+    Optional<User> findByEmailIgnoreCase(String email);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where lower(u.email) = lower(:email)")
     Optional<User> findByEmailIgnoreCaseForUpdate(@Param("email") String email);
@@ -27,11 +30,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where lower(u.username) like :term or lower(u.email) like :term or lower(u.fullName) like :term order by u.id")
     Page<User> search(@Param("term") String term, Pageable pageable);
 
-    java.util.Optional<User> findByCustomerId(Long customerId);
+    Optional<User> findByCustomerId(Long customerId);
 
-    java.util.List<User> findByRole(Role role);
-
-    java.util.Optional<User> findByEmailIgnoreCase(String email);
+    List<User> findByRole(Role role);
 
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);

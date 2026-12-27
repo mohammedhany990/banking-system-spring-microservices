@@ -31,6 +31,7 @@ public class CustomUserDetails implements UserDetailsService {
 
     public UserDetails loadByUsername(String username) throws UsernameNotFoundException {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new UsernameNotFoundException("No account with that username"));
+                .or(() -> userRepository.findByEmailIgnoreCase(username))
+                .orElseThrow(() -> new UsernameNotFoundException("No account with that username: " + username));
     }
 }

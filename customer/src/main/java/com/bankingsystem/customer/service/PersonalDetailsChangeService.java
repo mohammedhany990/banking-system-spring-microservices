@@ -7,7 +7,11 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bankingsystem.customer.client.NotificationClient;
+import com.bankingsystem.customer.client.UserClient;
 import com.bankingsystem.customer.dto.CreateDetailsChangeRequest;
+import com.bankingsystem.customer.dto.CreateNotificationDto;
+import com.bankingsystem.customer.dto.UpdateSignInAddressRequest;
 import com.bankingsystem.customer.dto.PersonalDetailsChangeDto;
 import com.bankingsystem.customer.entity.ChangeStatus;
 import com.bankingsystem.customer.entity.Customer;
@@ -17,11 +21,14 @@ import com.bankingsystem.customer.exception.CustomerNotFoundException;
 import com.bankingsystem.customer.exception.RequestInvalidException;
 import com.bankingsystem.customer.exception.RequestNotFoundException;
 import com.bankingsystem.customer.exception.RequestStateException;
+import com.bankingsystem.customer.exception.SignInAddressUpdateException;
 import com.bankingsystem.customer.helper.CallerIdentity;
+import com.bankingsystem.customer.helper.DecisionReason;
 import com.bankingsystem.customer.repository.CustomerRepository;
 import com.bankingsystem.customer.repository.PersonalDetailsChangeRepository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Changes to the details the bank holds about a person. Nothing is rewritten on the customer
@@ -31,10 +38,13 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class PersonalDetailsChangeService {
 
     private final PersonalDetailsChangeRepository personalDetailsChangeRepository;
     private final CustomerRepository customerRepository;
+    private final UserClient userClient;
+    private final NotificationClient notificationClient;
 
     public PersonalDetailsChangeDto submit(CreateDetailsChangeRequest request) {
         Long customerId = CallerIdentity.requireCustomer();
@@ -82,7 +92,7 @@ public class PersonalDetailsChangeService {
         }
         change.setStatus(ChangeStatus.WITHDRAWN);
         change.setDecidedAt(Instant.now());
-        change.setDecisionReason("Withdrawn by the customer");
+        change.setDecisionReason(DecisionReason.WITHDRAWN_BY_CUSTOMER);
         return toDto(personalDetailsChangeRepository.save(change));
     }
 
@@ -113,9 +123,15 @@ public class PersonalDetailsChangeService {
         }
         customerRepository.save(customer);
 
+        if (change.getRequestedEmail() != null) {
+            syncSignInAddress(customer.getId(), change.getRequestedEmail());
+        }
+
         change.setStatus(ChangeStatus.APPROVED);
         change.setDecidedAt(Instant.now());
-        return toDto(personalDetailsChangeRepository.save(change));
+        PersonalDetailsChangeDto decided = toDto(personalDetailsChangeRepository.save(change));
+        notifyCustomer(change, true);
+        return decided;
     }
 
     public PersonalDetailsChangeDto reject(Long id, String reason) {
@@ -126,8 +142,60 @@ public class PersonalDetailsChangeService {
         }
         change.setStatus(ChangeStatus.REJECTED);
         change.setDecidedAt(Instant.now());
-        change.setDecisionReason(reason == null || reason.isBlank() ? "Rejected by the bank" : reason);
-        return toDto(personalDetailsChangeRepository.save(change));
+        change.setDecisionReason(reason == null || reason.isBlank() ? DecisionReason.REJECTED_BY_BANK : reason);
+        PersonalDetailsChangeDto decided = toDto(personalDetailsChangeRepository.save(change));
+        notifyCustomer(change, false);
+        return decided;
+    }
+
+    private void syncSignInAddress(Long customerId, String email) {
+        try {
+            userClient.updateSignInAddress(customerId, new UpdateSignInAddressRequest(email));
+        } catch (Exception e) {
+            throw new SignInAddressUpdateException(e);
+        }
+    }
+
+    private void notifyCustomer(PersonalDetailsChange change, boolean approved) {
+        Customer customer = customerRepository.findById(change.getCustomerId()).orElse(null);
+        if (customer == null) {
+            return;
+        }
+        try {
+            notificationClient.createNotification(CreateNotificationDto.builder()
+                    .customerId(customer.getId())
+                    .customerEmail(customer.getEmail())
+                    .title(approved ? "Personal details updated" : "Personal details change rejected")
+                    .type("ACCOUNT")
+                    .message(approved
+                            ? "The bank approved your details change. " + approvedSummary(change)
+                            : "The bank rejected your details change. Reason: " + rejectionReason(change))
+                    .build());
+        } catch (Exception e) {
+            log.warn("Could not notify customer {} about details change {}", customer.getId(), change.getId(), e);
+        }
+    }
+
+    private String rejectionReason(PersonalDetailsChange change) {
+        String reason = change.getDecisionReason();
+        if (DecisionReason.REJECTED_BY_BANK.equals(reason)) {
+            return "the bank rejected it without giving a reason";
+        }
+        return reason;
+    }
+
+    private String approvedSummary(PersonalDetailsChange change) {
+        StringBuilder summary = new StringBuilder("Now on your record:");
+        if (change.getRequestedEmail() != null) {
+            summary.append(" email ").append(change.getRequestedEmail()).append('.');
+        }
+        if (change.getRequestedPhone() != null) {
+            summary.append(" phone ").append(change.getRequestedPhone()).append('.');
+        }
+        if (change.getRequestedAddress() != null) {
+            summary.append(" address ").append(change.getRequestedAddress()).append('.');
+        }
+        return summary.toString();
     }
 
     private PersonalDetailsChange findOrThrow(Long id) {

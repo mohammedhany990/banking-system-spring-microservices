@@ -14,7 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.transaction.dto.CreateStandingOrderRequest;
-import com.bankingsystem.transaction.entity.StandingOrder;
+import com.bankingsystem.transaction.dto.StandingOrderDto;
+import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.service.StandingOrderService;
 
 import lombok.RequiredArgsConstructor;
@@ -27,15 +28,16 @@ public class StandingOrderController {
     private final StandingOrderService standingOrderService;
 
     @PostMapping
-    public ResponseEntity<ApiResponse<StandingOrder>> create(@Valid @RequestBody CreateStandingOrderRequest request) {
-        StandingOrder created = standingOrderService.create(
+    public ResponseEntity<ApiResponse<StandingOrderDto>> create(@Valid @RequestBody CreateStandingOrderRequest request) {
+        StandingOrderDto created = standingOrderService.create(
                 request.getFromAccountId(),
                 request.getToAccountId(),
+                request.getToAccountNumber(),
                 request.getAmount(),
                 request.getDescription(),
                 request.getFrequency(),
                 request.getFirstExecutionDate());
-        return ResponseEntity.ok(ApiResponse.<StandingOrder>builder()
+        return ResponseEntity.ok(ApiResponse.<StandingOrderDto>builder()
                 .success(true)
                 .message("Standing order created")
                 .data(created)
@@ -43,8 +45,8 @@ public class StandingOrderController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<StandingOrder>>> list() {
-        return ResponseEntity.ok(ApiResponse.<List<StandingOrder>>builder()
+    public ResponseEntity<ApiResponse<List<StandingOrderDto>>> list() {
+        return ResponseEntity.ok(ApiResponse.<List<StandingOrderDto>>builder()
                 .success(true)
                 .message("Standing orders fetched")
                 .data(standingOrderService.list())
@@ -57,6 +59,16 @@ public class StandingOrderController {
         return ResponseEntity.ok(ApiResponse.<Void>builder()
                 .success(true)
                 .message("Standing order cancelled")
+                .build());
+    }
+
+    @PostMapping("/run-due")
+    public ResponseEntity<ApiResponse<Integer>> runDue() {
+        CallerIdentity.requireBankWork();
+        return ResponseEntity.ok(ApiResponse.<Integer>builder()
+                .success(true)
+                .message("Due standing orders run")
+                .data(standingOrderService.executeDue())
                 .build());
     }
 }

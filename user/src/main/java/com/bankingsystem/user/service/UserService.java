@@ -1,11 +1,13 @@
 package com.bankingsystem.user.service;
 
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.user.client.CustomerClient;
@@ -20,8 +22,14 @@ import com.bankingsystem.user.dto.RegisterRequest;
 import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.DeviceSession;
+import com.bankingsystem.contract.ApiFailure;
+import com.bankingsystem.security.AuthenticatedCaller;
+import com.bankingsystem.security.CallerContext;
+import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
+import com.bankingsystem.user.exception.BankWorkRequiredException;
+import com.bankingsystem.user.exception.TotpCodeReusedException;
 import com.bankingsystem.user.exception.CurrentPasswordIncorrectException;
 import com.bankingsystem.user.exception.EmailTakenException;
 import com.bankingsystem.user.exception.UsernameTakenException;
@@ -50,6 +58,8 @@ public class UserService {
     private final TotpService totpService;
     private final CustomerClient customerClient;
     private final AuditService auditService;
+    private final SignInThrottle signInThrottle;
+    private final TotpReplayGuard totpReplayGuard;
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -93,32 +103,53 @@ public class UserService {
     }
 
     public LoginResponse login(LoginRequest request, ClientDevice device) {
+        String identifier = request.getEmail();
+        String clientIp = auditService.clientIp();
+        refuseWhenThrottled(identifier, clientIp, null);
+
+        User account = userRepository.findByEmailIgnoreCase(identifier).orElse(null);
+        if (account == null) {
+            signInThrottle.recordPasswordFailure(identifier, clientIp);
+            signInHistory.record(identifier, null, false, "NO_ACCOUNT", device);
+            auditService.record(null, identifier, "LOGIN_FAILED", "No account uses that email");
+            throw new BadCredentialsException("No account uses that email");
+        }
+
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
+                    new UsernamePasswordAuthenticationToken(account.getUsername(), request.getPassword()));
         } catch (AuthenticationException e) {
-            User known = userRepository.findByEmailIgnoreCase(request.getEmail()).orElse(null);
-            signInHistory.record(request.getEmail(), known, false, failureCodeOf(e), device);
+            if (e instanceof BadCredentialsException) {
+                signInThrottle.recordPasswordFailure(identifier, clientIp);
+            }
+            signInHistory.record(identifier, account, false, failureCodeOf(e), device);
+            auditService.record(account, "LOGIN_FAILED", "Wrong password");
             throw e;
         }
 
         User user = (User) authentication.getPrincipal();
+        signInThrottle.clearPasswordFailures(identifier);
 
         if (user.isTotpEnabled()) {
             if (request.getTotpCode() == null || request.getTotpCode().isBlank()) {
                 throw new TotpRequiredException();
             }
-            if (!totpService.verifyCode(user.getTotpSecret(), request.getTotpCode())) {
-                signInHistory.record(request.getEmail(), user, false, "INVALID_TOTP_CODE", device);
-                auditService.record(user, "LOGIN_FAILED", "Invalid authenticator code");
-                throw new InvalidTotpCodeException();
+            refuseWhenThrottled(identifier, clientIp, user.getId());
+            try {
+                verifyAuthenticatorCode(user, request.getTotpCode());
+            } catch (InvalidTotpCodeException e) {
+                signInHistory.record(identifier, user, false, "INVALID_TOTP_CODE", device);
+                throw e;
+            } catch (TotpCodeReusedException e) {
+                signInHistory.record(identifier, user, false, "TOTP_CODE_REUSED", device);
+                throw e;
             }
         }
 
         boolean newDevice = sessionService.isNewDevice(user.getId(), device);
         DeviceSession session = sessionService.open(user, device);
-        signInHistory.record(request.getEmail(), user, true, null, device);
+        signInHistory.record(identifier, user, true, null, device);
         auditService.record(user, "LOGIN_SUCCESS", "Signed in from " + device.label());
         if (newDevice) {
             securityNotice.newDevice(user, device.label(), device.roughLocation());
@@ -222,6 +253,62 @@ public class UserService {
         auditService.record(managed, "PASSWORD_CHANGED",
                 ended == 0 ? "Password changed" : "Password changed, " + ended + " other session(s) signed out");
         securityNotice.passwordChanged(managed);
+    }
+
+private void refuseWhenThrottled(String identifier, String clientIp, Long userId) {
+        try {
+            if (userId == null) {
+                signInThrottle.checkPasswordAllowed(identifier, clientIp);
+            } else {
+                signInThrottle.checkTotpAllowed(userId);
+            }
+        } catch (ApiFailure refusal) {
+            auditService.record(userId, identifier, "LOGIN_FAILED", "Sign-in refused: " + refusal.getMessage());
+            throw refusal;
+        }
+    }
+
+private void verifyAuthenticatorCode(User user, String code) {
+        long step = totpService.matchedStep(user.getTotpSecret(), code);
+        if (step < 0) {
+            signInThrottle.recordTotpFailure(user.getId());
+            auditService.record(user, "LOGIN_FAILED", "Wrong authenticator code");
+            throw new InvalidTotpCodeException();
+        }
+        if (totpReplayGuard.alreadyUsed(user.getId(), step)) {
+            signInThrottle.recordTotpFailure(user.getId());
+            auditService.record(user, "LOGIN_FAILED", "Authenticator code already used");
+            throw new TotpCodeReusedException();
+        }
+        totpReplayGuard.remember(user.getId(), step);
+        signInThrottle.clearTotpFailures(user.getId());
+    }
+
+    @Transactional
+    public void updateSignInAddress(Long customerId, String email) {
+        AuthenticatedCaller caller = CallerContext.current();
+        boolean bankWork = caller != null
+                && (InternalCall.ROLE.equals(caller.role()) || "ADMIN".equals(caller.role()));
+        if (!bankWork) {
+            throw new BankWorkRequiredException();
+        }
+        if (customerId == null || !StringUtils.hasText(email)) {
+            throw new IllegalArgumentException("A customer and a new sign-in address are required");
+        }
+        String address = email.trim();
+        User user = userRepository.findByCustomerId(customerId)
+                .orElseThrow(() -> new IllegalArgumentException("No sign-in account for customer " + customerId));
+        if (address.equalsIgnoreCase(user.getEmail())) {
+            return;
+        }
+        userRepository.findByEmailIgnoreCaseForUpdate(address).ifPresent(other -> {
+            if (!other.getId().equals(user.getId())) {
+                throw new EmailTakenException(address);
+            }
+        });
+        user.setEmail(address);
+        userRepository.save(user);
+        auditService.record(user, "SIGN_IN_ADDRESS_CHANGED", "Sign-in address changed after a reviewed details request");
     }
 
     private LoginResponse issueTokens(User user, DeviceSession session) {

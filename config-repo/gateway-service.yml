@@ -21,4 +21,6 @@ jwt:
   secret: ${JWT_SECRET:}
 
 banking:
-  dev-mode: ${BANKING_DEV_MODE:false}
+  auth-rate-limit:
+    requests: ${AUTH_RATE_LIMIT_REQUESTS:100}
+    window: ${AUTH_RATE_LIMIT_WINDOW:PT1M}

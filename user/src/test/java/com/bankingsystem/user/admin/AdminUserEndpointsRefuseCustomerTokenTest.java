@@ -43,7 +43,7 @@ class AdminUserEndpointsRefuseCustomerTokenTest {
                 .standaloneSetup(new AdminUserController(adminUserService),
                         new AdminAuditController(mock(AuditService.class), adminUserService))
                 .setControllerAdvice(new UserFailureAdvice(new SimpleMeterRegistry()))
-                .addFilters(new IdentityFilter(new TokenVerifier(SECRET, false)))
+                .addFilters(new IdentityFilter(new TokenVerifier(SECRET)))
                 .build();
     }
 
