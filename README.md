@@ -181,7 +181,7 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 
 - Saved beneficiaries, validated against the account service before they are stored.
 - Standing orders, weekly or monthly, run by an hourly scheduler that records one execution per date.
-- Bill payment against a fixed biller catalogue (electricity, water, internet, mobile), with payment history.
+- Bill payment against a fixed biller catalogue (electricity, water, internet, mobile), with the biller, reference and amount confirmed on screen before it charges, a ceiling on a single bill, and payment history.
 
 **Cards**
 
@@ -309,7 +309,7 @@ cd frontend && npx playwright test    # against a running stack
 
 The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the loan product rules (the bank's rate, and which product covers which amount and term), the loan status policy (overdue, back to active, paid off), a paid installment reading as paid, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the filter that keeps Swagger and the metrics scrape off the edge, the filter that decides the caller's address, the audit record's address parsing, the internal-call filter, TOTP against the RFC 6238 vector, JWT claim round-tripping, customer access rules, request references and the support ticket service.
 
-The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application at the bank's own rate, admin approval with the payout landing in the account, an installment repaid from the customer's account, standing order, bill payment, cheque book and support ticket requests, notifications, 2FA enrolment and login, dark theme, Arabic RTL, and phone viewports.
+The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application at the bank's own rate, admin approval with the payout landing in the account, an installment repaid from the customer's account, standing order, bill payment confirmed on screen, cheque book and support ticket requests, notifications, 2FA enrolment and login, dark theme, Arabic RTL, and phone viewports.
 
 ## Project layout
 
