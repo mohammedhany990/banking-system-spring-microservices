@@ -42,7 +42,8 @@ async function setLanguage(page: Page, language: 'العربية' | 'English') {
   const layout = page.locator('.layout');
   // Below 860px the switcher only exists inside the drawer, and the drawer covers the menu button while open.
   const drawerLayout = (page.viewportSize()?.width ?? 1280) <= 860;
-  if (drawerLayout && !(await layout.evaluate(el => el.classList.contains('menu-open')))) {
+  const drawerWasOpen = drawerLayout && await layout.evaluate(el => el.classList.contains('menu-open'));
+  if (drawerLayout && !drawerWasOpen) {
     await page.locator('.menu-btn').click();
   }
   if (drawerLayout) {
@@ -51,7 +52,7 @@ async function setLanguage(page: Page, language: 'العربية' | 'English') {
   const languageButton = page.getByRole('button', { name: language, exact: true });
   await expect(languageButton).toBeVisible();
   await languageButton.click();
-  if (drawerLayout) {
+  if (drawerLayout && !drawerWasOpen) {
     await page.locator('.sidebar-close').click();
     await expect(layout).not.toHaveClass(/menu-open/);
   }
