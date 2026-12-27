@@ -44,6 +44,7 @@ Every image below was captured by the Playwright journey that runs in CI against
 - Deposits, withdrawals, and transfers with compensation on failure
 - Idempotency-Key support on money operations (safe retries)
 - Paged transaction history with date filters and CSV statement export
+- Customer-set daily and monthly transfer ceilings, enforced in the transaction service before the sender is debited
 
 **Payments**
 - Saved beneficiaries with server-side account validation
@@ -230,3 +231,4 @@ docs/             Work log and documentation
 - Standing orders run on an hourly schedule (not real-time).
 - Billers are a static demo catalog; no real payment network is integrated.
 - Email delivery requires a real SMTP account via the `MAIL_*` variables; locally, Mailhog captures everything.
+- Transfer limits are the customer's own daily and monthly ceiling, and nothing else. A real bank would also ship a policy ceiling that applies before the customer sets one, and an operator console to lower it; this project deliberately has no bank-wide default, because a number invented here would look like a policy decision nobody made. A customer who has set no ceiling has none, and the screen says so instead of showing a figure.
