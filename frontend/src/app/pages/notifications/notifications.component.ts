@@ -23,7 +23,7 @@ import { LocalDatePipe } from '../../core/local-format.pipe';
         <strong>{{ title(n) }}</strong>
         <div class="muted small-text">{{ n.createdAt | localDate:'datetime' }}</div>
         <p>{{ body(n) }}</p>
-        <p class="error small-text" *ngIf="reason(n)">{{ 'notifications.reason' | t }}: {{ reason(n) }}</p>
+        <p class="neg small-text" *ngIf="reason(n)">{{ 'notifications.reason' | t }}: {{ reason(n) }}</p>
       </div>
       <button class="link" *ngIf="!n.read" (click)="markRead(n.id)">{{ 'notifications.markRead' | t }}</button>
     </div>

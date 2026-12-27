@@ -90,7 +90,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
         <span class="num">{{ s.amount | money }}</span>
         <span class="muted"> · {{ s.toAccountNumber | acctNo }} · {{ 'scheduled.executesOn' | t }} {{ s.executeOn | localDate }}</span>
         <span class="muted" *ngIf="s.description"> · {{ s.description }}</span>
-        <span class="error small-text" *ngIf="s.status === 'FAILED' && reason(s.failureReason)"> · {{ 'scheduled.reason' | t }}: {{ reason(s.failureReason) }}</span>
+        <span class="neg small-text" *ngIf="s.status === 'FAILED' && reason(s.failureReason)"> · {{ 'scheduled.reason' | t }}: {{ reason(s.failureReason) }}</span>
       </span>
       <span>
         <span class="badge" [class.off]="s.status !== 'EXECUTED'">{{ s.status | label:'scheduledStatus' }}</span>
