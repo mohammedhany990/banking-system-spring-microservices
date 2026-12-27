@@ -10,12 +10,12 @@ test('forgot password is usable in English and Arabic before sign-in', async ({ 
   await page.route(`${appApi}/forgot-password`, route => route.fulfill({
     status: 202,
     contentType: 'application/json',
-    body: JSON.stringify({ success: true, message: 'If an account with that email exists, a reset code has been sent.' })
+    body: JSON.stringify({ success: true, code: 'OK', message: 'If an account with that email exists, a reset code has been sent.' })
   }));
   await page.route(`${appApi}/reset-password`, route => route.fulfill({
     status: 400,
     contentType: 'application/json',
-    body: JSON.stringify({ success: false, message: 'That code is invalid or expired. Request a new one.' })
+    body: JSON.stringify({ success: false, code: 'PASSWORD_RESET_CODE_INVALID', message: 'That code is invalid or expired. Request a new one.' })
   }));
 
   await page.goto('/login');
@@ -51,7 +51,7 @@ test('forgot password is usable in English and Arabic before sign-in', async ({ 
   await page.route(`${appApi}/reset-password`, route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ success: true, message: 'Password reset successfully.' })
+    body: JSON.stringify({ success: true, code: 'OK', message: 'Password reset successfully.' })
   }));
   await page.getByRole('button', { name: 'إعادة تعيين كلمة المرور' }).click();
   await expect(page.getByRole('heading', { name: /تمت إعادة تعيين كلمة المرور/ })).toBeVisible();

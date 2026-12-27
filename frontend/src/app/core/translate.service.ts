@@ -298,6 +298,9 @@ const EN: Record<string, string> = {
   'error.invalid_token': 'Your session has expired. Sign in again.',
   'error.validation_failed': 'Check the highlighted fields.',
   'error.generic': 'Something went wrong. Try again.',
+  'error.request_invalid': 'That request is not valid.',
+  'error.malformed_request': 'The request could not be read.',
+  'error.invalid_credentials': 'Wrong username or password.',
   'error.reference': 'Reference',
 };
 
@@ -596,6 +599,9 @@ const AR: Record<string, string> = {
   'error.invalid_token': 'انتهت جلستك. سجّل الدخول مرة أخرى.',
   'error.validation_failed': 'راجع الحقول المعلّمة.',
   'error.generic': 'حدث خطأ. حاول مرة أخرى.',
+  'error.request_invalid': 'هذا الطلب غير صحيح.',
+  'error.malformed_request': 'تعذّرت قراءة الطلب.',
+  'error.invalid_credentials': 'اسم المستخدم أو كلمة المرور غير صحيحة.',
   'error.reference': 'المرجع',
 };
 
