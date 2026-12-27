@@ -13,6 +13,7 @@ import com.bankingsystem.transaction.dto.AccountDto;
 import com.bankingsystem.transaction.dto.TransactionResponse;
 import com.bankingsystem.transaction.entity.ScheduledTransfer;
 import com.bankingsystem.transaction.exception.InvalidTransactionException;
+import com.bankingsystem.transaction.exception.TransferCodeRejectedException;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.ScheduledTransferRepository;
 
@@ -32,6 +33,7 @@ public class ScheduledTransferService {
 
     private final ScheduledTransferRepository scheduledTransferRepository;
     private final TransactionService transactionService;
+    private final TransferConfirmationService transferConfirmationService;
 
     @Transactional
     public ScheduledTransfer create(Long fromAccountId, String toAccountNumber, BigDecimal amount,
@@ -47,6 +49,13 @@ public class ScheduledTransferService {
         }
         AccountDto from = transactionService.getAccountForInternal(fromAccountId);
         CallerIdentity.requireOwnership(from.getCustomerId());
+        // A dated transfer goes out while nobody is watching, so there is nowhere to type a code.
+        // Rather than let the date become a way around the code, a customer who asks for a code on
+        // every transfer is told to send this one now.
+        if (transferConfirmationService.isRequired(customerId)) {
+            throw new TransferCodeRejectedException(TransferCodeRejectedException.SCHEDULED_NOT_ALLOWED,
+                    "You ask for a code on every transfer, so a dated transfer is not available; send it now");
+        }
         AccountDto to = transactionService.resolveAccountForInternal(toAccountNumber.trim());
         if (to.getId().equals(from.getId())) {
             throw new InvalidTransactionException("Cannot transfer to the same account");

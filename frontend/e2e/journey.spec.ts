@@ -327,6 +327,34 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('Transfer completed.')).toBeVisible();
   await shot(page, '06e-transfer-code');
 
+  // 5g-2. The code answers one transfer: change the amount after asking for it and it is refused
+  await page.goto('/transfer');
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
+  await page.getByLabel('Amount').fill('30');
+  await page.getByLabel('Description').fill('Bound to 30');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('We emailed you a code for this transfer. Type it here to send.')).toBeVisible();
+  const boundCode = await transferCodeFromMail();
+  await page.getByLabel('Amount').fill('40');
+  await page.getByLabel('Code from the email').fill(boundCode);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('That code was sent for a different transfer. Ask for a new one.')).toBeVisible();
+  await shot(page, '06f-transfer-code-bound');
+  // the same code still sends the transfer it was actually sent for
+  await page.getByLabel('Amount').fill('30');
+  await page.getByLabel('Code from the email').fill(boundCode);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer completed.')).toBeVisible();
+
+  // 5g-3. A dated transfer cannot be used to get around the code the customer asked for
+  await page.goto('/transfer');
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
+  await page.getByLabel('Amount').fill('25');
+  await page.getByLabel('Send later').check();
+  await page.getByLabel('Date').fill(laterDate);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('You ask for a code on every transfer, so a dated transfer is not available. Send it now instead.')).toBeVisible();
+
   // 5h. Crediting someone else's account is refused, and a transfer to them still works
   {
     const other = await request.newContext();

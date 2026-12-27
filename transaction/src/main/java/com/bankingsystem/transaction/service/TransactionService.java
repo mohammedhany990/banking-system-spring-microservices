@@ -138,8 +138,9 @@ public class TransactionService {
 
         AccountDto sender = getAccountOrThrow(request.getFromAccountId());
         CallerIdentity.requireOwnership(sender.getCustomerId());
-        requireTransferCode(sender.getCustomerId(), confirmationId, transferCode);
-        return transferInternal(sender, getAccountOrThrow(request.getToAccountId()), request.getAmount(),
+        AccountDto receiver = getAccountOrThrow(request.getToAccountId());
+        requireTransferCode(sender, receiver, request.getAmount(), confirmationId, transferCode);
+        return transferInternal(sender, receiver, request.getAmount(),
                 request.getDescription(), idempotencyKey);
     }
 
@@ -162,7 +163,6 @@ public class TransactionService {
 
         AccountDto sender = getAccountOrThrow(request.getFromAccountId());
         CallerIdentity.requireOwnership(sender.getCustomerId());
-        requireTransferCode(sender.getCustomerId(), confirmationId, transferCode);
 
         AccountDto receiver;
         try {
@@ -177,6 +177,7 @@ public class TransactionService {
         if (receiver.getId().equals(sender.getId())) {
             throw new InvalidTransactionException("Cannot transfer to the same account");
         }
+        requireTransferCode(sender, receiver, request.getAmount(), confirmationId, transferCode);
         String description = request.getDescription() == null || request.getDescription().isBlank()
                 ? "Transfer to " + request.getToAccountNumber().trim()
                 : request.getDescription();
@@ -273,9 +274,11 @@ public class TransactionService {
      * person uses; a scheduled transfer and a standing order were authorised when they were set
      * up and do not go through here.
      */
-    private void requireTransferCode(Long customerId, String confirmationId, String transferCode) {
-        if (transferConfirmationService.isRequired(customerId)) {
-            transferConfirmationService.requireValidCode(customerId, confirmationId, transferCode);
+    private void requireTransferCode(AccountDto sender, AccountDto receiver, BigDecimal amount,
+            String confirmationId, String transferCode) {
+        if (transferConfirmationService.isRequired(sender.getCustomerId())) {
+            transferConfirmationService.requireValidCode(sender.getCustomerId(), confirmationId, transferCode,
+                    sender.getId(), receiver.getAccountNumber(), amount);
         }
     }
 
