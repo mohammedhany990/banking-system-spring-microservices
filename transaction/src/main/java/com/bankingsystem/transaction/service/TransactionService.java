@@ -18,12 +18,16 @@ import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import jakarta.persistence.criteria.Predicate;
+
 import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -246,10 +250,44 @@ public class TransactionService {
         CallerIdentity.requireOwnership(account.getCustomerId());
         PageRequest pageable = PageRequest.of(page, Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.DESC, "transactionDate"));
-        String trimmed = search == null || search.isBlank() ? null : search.trim();
-        Page<Transaction> transactions = transactionRepository.search(
-                accountId, from, to, type, minAmount, maxAmount, trimmed, pageable);
+        Page<Transaction> transactions = transactionRepository.findAll(
+                matching(accountId, from, to, type, minAmount, maxAmount, search), pageable);
         return transactions.map(t -> buildResponse(t, null, account.getAccountNumber(), null, null));
+    }
+
+    /**
+     * The filters as one specification. Each filter is only added when the person set it, so a
+     * request with no filters asks the database nothing beyond the account, and no null travels
+     * into the query as a typed parameter.
+     */
+    private Specification<Transaction> matching(Long accountId, LocalDateTime from, LocalDateTime to,
+            TransactionType type, BigDecimal minAmount, BigDecimal maxAmount, String search) {
+        return (root, query, builder) -> {
+            List<Predicate> conditions = new ArrayList<>();
+            conditions.add(builder.equal(root.get("accountId"), accountId));
+            if (from != null) {
+                conditions.add(builder.greaterThanOrEqualTo(root.get("transactionDate"), from));
+            }
+            if (to != null) {
+                conditions.add(builder.lessThanOrEqualTo(root.get("transactionDate"), to));
+            }
+            if (type != null) {
+                conditions.add(builder.equal(root.get("type"), type));
+            }
+            if (minAmount != null) {
+                conditions.add(builder.greaterThanOrEqualTo(root.get("amount"), minAmount));
+            }
+            if (maxAmount != null) {
+                conditions.add(builder.lessThanOrEqualTo(root.get("amount"), maxAmount));
+            }
+            if (search != null && !search.isBlank()) {
+                String pattern = "%" + search.trim().toLowerCase() + "%";
+                conditions.add(builder.or(
+                        builder.like(builder.lower(root.get("description")), pattern),
+                        builder.like(builder.lower(root.get("referenceNumber")), pattern)));
+            }
+            return builder.and(conditions.toArray(new Predicate[0]));
+        };
     }
 
     public String getAccountStatementCsv(Long accountId, LocalDateTime from, LocalDateTime to) {
