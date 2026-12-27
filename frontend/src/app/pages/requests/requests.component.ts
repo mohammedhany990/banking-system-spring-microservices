@@ -23,8 +23,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
     <h2>{{ 'requests.cheque.title' | t }}</h2>
     <div class="form-row">
       <label>{{ 'common.account' | t }}
-        <select [(ngModel)]="chequeAccountId">
-          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
+        <select [(ngModel)]="chequeAccountId" [disabled]="!chequeAccounts.length">
+          <option *ngFor="let a of chequeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
       <label>{{ 'requests.cheque.leaves' | t }}
@@ -36,6 +36,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       </label>
       <button class="inline-btn" (click)="requestChequeBook()" [disabled]="!chequeAccountId">{{ 'requests.cheque.submit' | t }}</button>
     </div>
+    <p class="muted small-text" *ngIf="accountsLoaded && !chequeAccounts.length">{{ 'requests.cheque.noCurrentAccount' | t }}</p>
     <div class="success" *ngIf="chequeMessage">{{ chequeMessage | t }}</div>
     <div class="error" *ngIf="chequeError">{{ chequeError | t }}</div>
 
@@ -58,7 +59,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
           <td><span class="badge" [class.off]="r.status === 'REJECTED' || r.status === 'CANCELLED'">{{ r.status | label:'chequeBookStatus' }}</span></td>
           <td class="num">{{ r.submittedAt | localDate:'datetime' }}</td>
           <td>
-            <button class="link" *ngIf="r.status === 'SUBMITTED'" (click)="cancelChequeBook(r.id)">{{ 'common.cancel' | t }}</button>
+            <button class="link" *ngIf="r.status === 'SUBMITTED' || r.status === 'APPROVED'" (click)="cancelChequeBook(r.id)">{{ 'common.cancel' | t }}</button>
             <span class="small-text muted" *ngIf="r.decisionReason">{{ r.decisionReason }}</span>
           </td>
         </tr>
@@ -83,7 +84,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
         <input type="text" maxlength="200" [(ngModel)]="ticketSubject">
       </label>
       <label class="wide">{{ 'requests.ticket.description' | t }}
-        <input type="text" maxlength="2000" [(ngModel)]="ticketDescription">
+        <textarea rows="5" maxlength="2000" [(ngModel)]="ticketDescription"></textarea>
+        <span class="small-text muted">{{ ticketDescription.length }}/2000</span>
       </label>
       <button class="inline-btn" (click)="openTicket()" [disabled]="!ticketSubject || !ticketDescription">{{ 'requests.ticket.open' | t }}</button>
     </div>
@@ -127,7 +129,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <p class="muted small-text" *ngIf="!selectedTicket.replies.length">{{ 'requests.ticket.noReplies' | t }}</p>
       <div class="form-row" *ngIf="selectedTicket.ticket.status !== 'CLOSED'">
         <label class="wide">{{ 'requests.ticket.reply' | t }}
-          <input type="text" maxlength="2000" [(ngModel)]="replyBody">
+          <textarea rows="4" maxlength="2000" [(ngModel)]="replyBody"></textarea>
+          <span class="small-text muted">{{ replyBody.length }}/2000</span>
         </label>
         <button class="inline-btn" (click)="sendReply()" [disabled]="!replyBody">{{ 'requests.ticket.send' | t }}</button>
       </div>
@@ -207,6 +210,7 @@ export class RequestsComponent implements OnInit {
   private banking = inject(BankingService);
 
   accounts: Account[] = [];
+  accountsLoaded = false;
   chequeRequests: ChequeBookRequestItem[] = [];
   chequeAccountId: number | null = null;
   chequeLeaves = 25;
@@ -233,12 +237,21 @@ export class RequestsComponent implements OnInit {
     return this.accounts.filter(a => a.active);
   }
 
+  /**
+   * A cheque book is issued on a current account only, so the list offers the accounts that can
+   * carry one instead of letting the customer pick an account the bank will refuse.
+   */
+  get chequeAccounts(): Account[] {
+    return this.accounts.filter(a => a.active && a.accountType === 'CURRENT');
+  }
+
   ngOnInit() {
     const customerId = this.auth.customerId;
     if (!customerId) { return; }
     this.banking.getMyAccounts(customerId).subscribe(accounts => {
       this.accounts = accounts;
-      const first = accounts.find(a => a.active);
+      this.accountsLoaded = true;
+      const first = this.chequeAccounts[0];
       if (first && !this.chequeAccountId) { this.chequeAccountId = first.id; }
     });
     this.loadChequeRequests();
