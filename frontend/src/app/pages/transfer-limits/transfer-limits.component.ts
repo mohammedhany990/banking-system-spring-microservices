@@ -20,17 +20,22 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
 
   <div class="panel">
     <p class="muted">{{ 'limits.explain' | t }}</p>
-    <div class="form-row">
-      <label>{{ 'limits.daily' | t }}<input type="number" min="0.01" step="0.01" [(ngModel)]="dailyLimit"></label>
-      <label>{{ 'limits.monthly' | t }}<input type="number" min="0.01" step="0.01" [(ngModel)]="monthlyLimit"></label>
-      <button class="inline-btn" (click)="save()" [disabled]="busy">{{ 'limits.save' | t }}</button>
-    </div>
-    <label class="check-row">
-      <input type="checkbox" [(ngModel)]="confirmTransfers"> {{ 'limits.confirmTransfers' | t }}
-    </label>
-    <div class="success" *ngIf="saved">{{ 'limits.saved' | t }}</div>
     <div class="error" *ngIf="error">{{ error | t }}</div>
-    <app-problem-reference></app-problem-reference>
+    <!-- The form only exists once the saved ceilings have arrived. A form that is filled in
+         before the answer lands would overwrite what the customer typed with the old numbers. -->
+    <ng-container *ngIf="limits; else loading">
+      <div class="form-row">
+        <label>{{ 'limits.daily' | t }}<input type="number" min="0.01" step="0.01" [(ngModel)]="dailyLimit"></label>
+        <label>{{ 'limits.monthly' | t }}<input type="number" min="0.01" step="0.01" [(ngModel)]="monthlyLimit"></label>
+        <button class="inline-btn" (click)="save()" [disabled]="busy">{{ 'limits.save' | t }}</button>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" [(ngModel)]="confirmTransfers"> {{ 'limits.confirmTransfers' | t }}
+      </label>
+      <div class="success" *ngIf="saved">{{ 'limits.saved' | t }}</div>
+      <app-problem-reference></app-problem-reference>
+    </ng-container>
+    <ng-template #loading><p class="muted" *ngIf="!error">{{ 'common.loading' | t }}</p></ng-template>
   </div>
 
   <div class="panel" *ngIf="limits">
