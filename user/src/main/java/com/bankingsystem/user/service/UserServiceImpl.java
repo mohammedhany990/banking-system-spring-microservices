@@ -18,6 +18,7 @@ import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
+import com.bankingsystem.user.exception.InvalidTotpCodeException;
 import com.bankingsystem.user.exception.TotpRequiredException;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.user.repository.UserRepo;
@@ -96,7 +97,7 @@ public class UserServiceImpl implements UserService {
             }
             if (!totpService.verifyCode(user.getTotpSecret(), request.getTotpCode())) {
                 auditService.record(user, "LOGIN_FAILED", "Invalid authenticator code");
-                throw new IllegalArgumentException("Invalid authenticator code");
+                throw new InvalidTotpCodeException();
             }
         }
 

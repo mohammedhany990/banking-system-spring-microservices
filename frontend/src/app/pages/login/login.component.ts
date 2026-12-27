@@ -73,13 +73,14 @@ export class LoginComponent {
       next: () => this.router.navigate(['/']),
       error: err => {
         this.loading = false;
-        const message = err?.error?.message || '';
-        if (message === 'TOTP_REQUIRED') {
+        // The API answers with a stable code; the message is an English fallback for logs.
+        const code = err?.error?.code || err?.error?.message || '';
+        if (code === 'TOTP_REQUIRED') {
           this.needsTotp = true;
           this.errorKey = '';
-        } else if (message === 'Invalid authenticator code') {
+        } else if (code === 'TOTP_INVALID') {
           this.errorKey = 'auth.login.totpError';
-        } else if (message === 'Invalid username or password') {
+        } else if (code === 'INVALID_CREDENTIALS') {
           this.errorKey = 'auth.login.credentialsError';
         } else {
           this.errorKey = 'auth.login.error';
