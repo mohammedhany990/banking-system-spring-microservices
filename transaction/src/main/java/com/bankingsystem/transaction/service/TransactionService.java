@@ -5,6 +5,8 @@ import com.bankingsystem.transaction.client.CustomerClient;
 import com.bankingsystem.transaction.client.NotificationClient;
 import com.bankingsystem.transaction.dto.*;
 import com.bankingsystem.transaction.entity.Transaction;
+import com.bankingsystem.transaction.entity.ScheduledTransfer;
+import com.bankingsystem.transaction.entity.TransactionDirection;
 import com.bankingsystem.transaction.entity.TransactionStatus;
 import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.exception.ForbiddenOperationException;
@@ -42,6 +44,8 @@ public class TransactionService {
     private final AccountClient accountClient;
     private final CustomerClient customerClient;
     private final NotificationClient notificationClient;
+    private final TransferLimitService transferLimitService;
+    private final TransferConfirmationService transferConfirmationService;
 
     public TransactionResponse deposit(DepositRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
@@ -64,6 +68,7 @@ public class TransactionService {
                 .accountId(account.getId())
                 .amount(request.getAmount())
                 .type(TransactionType.DEPOSIT)
+                .direction(TransactionDirection.IN)
                 .status(TransactionStatus.COMPLETED)
                 .description(request.getDescription())
                 .transactionDate(LocalDateTime.now())
@@ -99,6 +104,7 @@ public class TransactionService {
                 .accountId(account.getId())
                 .amount(request.getAmount())
                 .type(TransactionType.WITHDRAWAL)
+                .direction(TransactionDirection.OUT)
                 .status(TransactionStatus.COMPLETED)
                 .description(request.getDescription())
                 .transactionDate(LocalDateTime.now())
@@ -114,7 +120,8 @@ public class TransactionService {
                 "Withdrawal successful");
     }
 
-    public TransactionResponse transfer(TransferRequest request, String idempotencyKey) {
+    public TransactionResponse transfer(TransferRequest request, String idempotencyKey,
+            String confirmationId, String transferCode) {
         if (request == null || request.getFromAccountId() == null || request.getToAccountId() == null
                 || request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new InvalidTransactionException("Invalid transfer request");
@@ -130,6 +137,7 @@ public class TransactionService {
 
         AccountDto sender = getAccountOrThrow(request.getFromAccountId());
         CallerIdentity.requireOwnership(sender.getCustomerId());
+        requireTransferCode(sender.getCustomerId(), confirmationId, transferCode);
         return transferInternal(sender, getAccountOrThrow(request.getToAccountId()), request.getAmount(),
                 request.getDescription(), idempotencyKey);
     }
@@ -139,7 +147,8 @@ public class TransactionService {
      * resolved by the account service, which is the only place that knows what an account
      * number means, and the same atomic move is used as for a transfer between own accounts.
      */
-    public TransactionResponse transferToAccount(TransferToAccountRequest request, String idempotencyKey) {
+    public TransactionResponse transferToAccount(TransferToAccountRequest request, String idempotencyKey,
+            String confirmationId, String transferCode) {
         if (request == null || request.getFromAccountId() == null || request.getAmount() == null
                 || request.getAmount().compareTo(BigDecimal.ZERO) <= 0
                 || request.getToAccountNumber() == null || request.getToAccountNumber().isBlank()) {
@@ -152,6 +161,7 @@ public class TransactionService {
 
         AccountDto sender = getAccountOrThrow(request.getFromAccountId());
         CallerIdentity.requireOwnership(sender.getCustomerId());
+        requireTransferCode(sender.getCustomerId(), confirmationId, transferCode);
 
         AccountDto receiver;
         try {
@@ -185,6 +195,8 @@ public class TransactionService {
         CustomerDto senderCustomer = getCustomerOrThrow(sender.getCustomerId());
         CustomerDto receiverCustomer = getCustomerOrThrow(receiver.getCustomerId());
 
+        transferLimitService.check(sender.getCustomerId(), amount);
+
         AccountDto updatedSender = debitAccount(sender.getId(), amount);
 
         try {
@@ -203,6 +215,7 @@ public class TransactionService {
                     .relatedAccountId(receiver.getId())
                     .amount(amount)
                     .type(TransactionType.TRANSFER)
+                    .direction(TransactionDirection.OUT)
                     .status(TransactionStatus.REJECTED)
                     .description(description)
                     .transactionDate(LocalDateTime.now())
@@ -215,8 +228,10 @@ public class TransactionService {
         Transaction senderTransaction = saveTransaction(Transaction.builder()
                 .accountId(sender.getId())
                 .relatedAccountId(receiver.getId())
+                .counterpartyAccountNumber(receiver.getAccountNumber())
                 .amount(amount)
                 .type(TransactionType.TRANSFER)
+                .direction(TransactionDirection.OUT)
                 .status(TransactionStatus.COMPLETED)
                 .description(description)
                 .transactionDate(LocalDateTime.now())
@@ -227,8 +242,10 @@ public class TransactionService {
         transactionRepository.save(Transaction.builder()
                 .accountId(receiver.getId())
                 .relatedAccountId(sender.getId())
+                .counterpartyAccountNumber(sender.getAccountNumber())
                 .amount(amount)
                 .type(TransactionType.TRANSFER)
+                .direction(TransactionDirection.IN)
                 .status(TransactionStatus.COMPLETED)
                 .description(description)
                 .transactionDate(LocalDateTime.now())
@@ -250,6 +267,43 @@ public class TransactionService {
         return getAccountOrThrow(accountId);
     }
 
+    /**
+     * The code step, when the customer asked for one. It sits in front of the two endpoints a
+     * person uses; a scheduled transfer and a standing order were authorised when they were set
+     * up and do not go through here.
+     */
+    private void requireTransferCode(Long customerId, String confirmationId, String transferCode) {
+        if (transferConfirmationService.isRequired(customerId)) {
+            transferConfirmationService.requireValidCode(customerId, confirmationId, transferCode);
+        }
+    }
+
+    /**
+     * Resolves an account number for a caller inside this service, such as the scheduled
+     * transfers service checking a destination while the customer is still looking at it.
+     */
+    public AccountDto resolveAccountForInternal(String accountNumber) {
+        try {
+            ApiResponse<AccountDto> resolved = accountClient.resolve(accountNumber);
+            AccountDto account = resolved == null ? null : resolved.getData();
+            if (account == null) {
+                throw new InvalidTransactionException("No account matches that number");
+            }
+            return account;
+        } catch (FeignException.NotFound e) {
+            throw new InvalidTransactionException("No account matches that number");
+        }
+    }
+
+    /** Sends a transfer the customer dated for later, through the same path as one made now. */
+    public TransactionResponse executeScheduledTransfer(ScheduledTransfer scheduled) {
+        AccountDto sender = getAccountOrThrow(scheduled.getFromAccountId());
+        AccountDto receiver = getAccountOrThrow(scheduled.getToAccountId());
+        return transferInternal(sender, receiver, scheduled.getAmount(),
+                scheduled.getDescription() != null ? scheduled.getDescription() : "Scheduled transfer",
+                "scheduled-transfer-" + scheduled.getId());
+    }
+
     public void executeStandingOrder(com.bankingsystem.transaction.entity.StandingOrder order) {
         AccountDto sender = getAccountOrThrow(order.getFromAccountId());
         AccountDto receiver = getAccountOrThrow(order.getToAccountId());
@@ -264,6 +318,7 @@ public class TransactionService {
                 .accountId(accountId)
                 .amount(amount)
                 .type(TransactionType.BILL_PAYMENT)
+                .direction(TransactionDirection.OUT)
                 .status(TransactionStatus.COMPLETED)
                 .description(description)
                 .transactionDate(LocalDateTime.now())
@@ -432,22 +487,33 @@ public class TransactionService {
         try {
             ApiResponse<AccountDto> response = accountClient.debit(accountId, new AmountRequest(amount));
             if (response == null || !response.isSuccess() || response.getData() == null) {
-                throw new IllegalStateException("Account service is unavailable");
+                throw new IllegalStateException(
+                        "The account service answered without the account " + accountId);
             }
             return response.getData();
         } catch (FeignException.UnprocessableEntity e) {
             throw new InsufficientBalanceException("Insufficient balance");
+        } catch (FeignException.Forbidden e) {
+            throw new InvalidTransactionException("The account service refused to move money on account "
+                    + accountId + " for this caller");
         } catch (FeignException e) {
-            throw new IllegalStateException("Account service is unavailable");
+            throw new IllegalStateException("The account service answered " + e.status()
+                    + " for account " + accountId + ": " + e.contentUTF8(), e);
         }
     }
 
     private AccountDto creditAccount(Long accountId, BigDecimal amount) {
-        ApiResponse<AccountDto> response = accountClient.credit(accountId, new AmountRequest(amount));
-        if (response == null || !response.isSuccess() || response.getData() == null) {
-            throw new IllegalStateException("Account service is unavailable");
+        try {
+            ApiResponse<AccountDto> response = accountClient.credit(accountId, new AmountRequest(amount));
+            if (response == null || !response.isSuccess() || response.getData() == null) {
+                throw new IllegalStateException(
+                        "The account service answered without the account " + accountId);
+            }
+            return response.getData();
+        } catch (FeignException e) {
+            throw new IllegalStateException("The account service answered " + e.status()
+                    + " for account " + accountId + ": " + e.contentUTF8(), e);
         }
-        return response.getData();
     }
 
     private TransactionResponse buildResponse(Transaction transaction, BigDecimal balanceAfter, String accountNumber,
@@ -459,6 +525,7 @@ public class TransactionService {
                 .amount(transaction.getAmount())
                 .balanceAfterTransaction(balanceAfter)
                 .transactionType(transaction.getType().name())
+                .direction(transaction.getDirection() == null ? null : transaction.getDirection().name())
                 .transactionStatus(transaction.getStatus().name())
                 .transactionDate(transaction.getTransactionDate())
                 .referenceNumber(transaction.getReferenceNumber())

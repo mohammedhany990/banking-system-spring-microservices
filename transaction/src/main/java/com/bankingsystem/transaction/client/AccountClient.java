@@ -1,6 +1,8 @@
 package com.bankingsystem.transaction.client;
 
 import com.bankingsystem.transaction.client.fallback.AccountClientFallback;
+import java.util.List;
+
 import com.bankingsystem.transaction.dto.AmountRequest;
 import com.bankingsystem.transaction.dto.AccountDto;
 import com.bankingsystem.contract.ApiResponse;
@@ -16,6 +18,9 @@ public interface AccountClient {
 
     @GetMapping("/api/v1/accounts/{id}")
     ApiResponse<AccountDto> getAccountById(@PathVariable Long id);
+
+    @GetMapping("/api/v1/accounts/customer/{customerId}")
+    ApiResponse<List<AccountDto>> byCustomer(@PathVariable Long customerId);
 
     @GetMapping("/api/v1/accounts/resolve/{accountNumber}")
     ApiResponse<AccountDto> resolve(@PathVariable String accountNumber);

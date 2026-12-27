@@ -21,7 +21,7 @@ import { SecurityService, OpenSession, SignInAttempt } from '../../core/security
 
   <div class="panel" *ngIf="profile">
     <h2>{{ 'settings.profile' | t }}</h2>
-    <p><strong>{{ profile.fullName }}</strong> <span class="muted">({{ '@' + profile.username }})</span></p>
+    <p><strong>{{ profile.fullName }}</strong></p>
     <p class="muted">{{ profile.email }}</p>
     <label>{{ 'settings.language' | t }}
       <select [ngModel]="translate.lang" (ngModelChange)="translate.set($event)">

@@ -42,9 +42,19 @@ import { ThemeService } from '../core/theme.service';
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8 8 0 0 0 5.6 7.2L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.4 3.8L20 15"/><path d="M20 20v-5h-5"/></svg>
           <span>{{ 'nav.standingOrders' | t }}</span>
         </a>
+        <!-- --- Stage 3: transfer limits (agent one) --- -->
+        <a routerLink="/transfer-limits" routerLinkActive="active" (click)="menuOpen = false">
+          <span class="nav-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h6"/></svg></span>
+          <span>{{ 'nav.transferLimits' | t }}</span>
+        </a>
+        <!-- --- end Stage 3: transfer limits --- -->
         <a routerLink="/cards" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6 15h4"/></svg>
           <span>{{ 'nav.cards' | t }}</span>
+        </a>
+        <a routerLink="/requests" routerLinkActive="active" (click)="menuOpen = false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h9L19.5 7v14.5h-13.5z"/><path d="M15 2.5V7h4.5"/><path d="M9 11.5h6"/><path d="M9 15.5h4"/></svg>
+          <span>{{ 'nav.requests' | t }}</span>
         </a>
         <a routerLink="/loans" routerLinkActive="active" (click)="menuOpen = false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>

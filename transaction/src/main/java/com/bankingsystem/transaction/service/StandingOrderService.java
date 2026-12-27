@@ -84,7 +84,8 @@ public class StandingOrderService {
                 order.setFailureCount(0);
                 executed++;
             } catch (Exception e) {
-                log.warn("Standing order {} failed: {}", order.getId(), e.getMessage());
+                log.warn("Standing order {} failed on {} from account {} to account {}", order.getId(),
+                        order.getNextExecutionDate(), order.getFromAccountId(), order.getToAccountId(), e);
                 order.setFailureCount(order.getFailureCount() + 1);
                 order.setNextExecutionDate(advance(order.getNextExecutionDate(), order.getFrequency()));
             }

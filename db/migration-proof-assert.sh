@@ -56,12 +56,33 @@ expect "pending is unchanged"                 transaction "select count(*) from 
 expect "reversed is unchanged"                transaction "select count(*) from transactions where id = 900004 and status = 'REVERSED'" 1
 expect "no old word is left behind"           transaction "select count(*) from transactions where status in ('SUCCESS','FAILED')" 0
 
-echo "Checking the rename can be undone"
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d transaction -q < db/undo/V3__rename_transaction_status_values.sql
-expect "undo restores the old labels"         transaction "select count(*) from transactions where id = 900001 and status = 'SUCCESS'" 1
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d transaction -q < transaction/src/main/resources/db/migration/V3__rename_transaction_status_values.sql
-expect "and applying it again is clean"       transaction "select count(*) from transactions where id = 900001 and status = 'COMPLETED'" 1
-expect "still four rows, none lost"           transaction "select count(*) from transactions where id between 900001 and 900004" 4
+echo "Checking the undo scripts on a copy of the database"
+# An undo proof has to change a schema to show the undo works, and doing that to the database the
+# stack is running on leaves it behind Flyway's history. So the proof works on a copy: dump the
+# migrated database into a scratch one, undo and re-apply there, then throw the copy away. The
+# live database is never touched, which is why there is nothing to repair afterwards.
+docker compose exec -T postgres dropdb -U "$DB_USER" --if-exists undo_proof
+docker compose exec -T postgres createdb -U "$DB_USER" undo_proof
+docker compose exec -T postgres pg_dump -U "$DB_USER" -d transaction --no-owner --no-privileges \
+    | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d undo_proof -q
+
+expect "the copy carries the migrated data"   undo_proof "select count(*) from transactions where id = 900001 and status = 'COMPLETED'" 1
+
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d undo_proof -q < db/undo/V3__rename_transaction_status_values.sql
+expect "the rename undo restores the old labels"  undo_proof "select count(*) from transactions where id = 900001 and status = 'SUCCESS'" 1
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d undo_proof -q < transaction/src/main/resources/db/migration/V3__rename_transaction_status_values.sql
+expect "and applying it again is clean"           undo_proof "select count(*) from transactions where id = 900001 and status = 'COMPLETED'" 1
+
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d undo_proof -q < db/undo/V4__transfer_limits.sql
+expect "the limits undo removes the direction column" undo_proof "select count(*) from information_schema.columns where table_name = 'transactions' and column_name = 'direction'" 0
+expect "the limits undo removes the limits table"     undo_proof "select count(*) from information_schema.tables where table_name = 'transfer_limits'" 0
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d undo_proof -q < transaction/src/main/resources/db/migration/V4__transfer_limits.sql
+expect "and applying it again lands the same sender"   undo_proof "select count(*) from transactions where id = 900005 and direction = 'OUT'" 1
+expect "and applying it again lands the same receiver" undo_proof "select count(*) from transactions where id = 900006 and direction = 'IN'" 1
+
+docker compose exec -T postgres dropdb -U "$DB_USER" undo_proof
+expect "the live database is untouched"       transaction "select count(*) from transactions where id = 900001 and status = 'COMPLETED'" 1
+expect "and the later columns are still there" transaction "select count(*) from information_schema.columns where table_name = 'transfer_limits' and column_name = 'confirm_transfers'" 1
 
 echo "Checking every IBAN check digit"
 ibans="$(docker compose exec -T postgres psql -U "$DB_USER" -d bankaccount -tAc "select iban from accounts")"

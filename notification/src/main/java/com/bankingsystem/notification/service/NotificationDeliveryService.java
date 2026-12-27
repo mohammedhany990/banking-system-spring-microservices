@@ -41,10 +41,13 @@ public class NotificationDeliveryService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(notificationDto.getCustomerEmail());
+            boolean codeEmail = notificationDto.getType() == com.bankingsystem.notification.entity.NotificationType.PASSWORD_RESET
+                    || notificationDto.getType() == com.bankingsystem.notification.entity.NotificationType.TRANSFER_CODE;
             helper.setSubject(notificationDto.getType() == com.bankingsystem.notification.entity.NotificationType.PASSWORD_RESET
                     ? "Hany Bank password reset code"
-                    : "Banking System: " + notificationDto.getTitle());
-            helper.setText(notificationDto.getType() == com.bankingsystem.notification.entity.NotificationType.PASSWORD_RESET
+                    : codeEmail ? "Hany Bank transfer confirmation code"
+                            : "Banking System: " + notificationDto.getTitle());
+            helper.setText(codeEmail
                     ? buildPasswordResetHtml(notificationDto.getMessage())
                     : buildHtml(notificationDto), true);
             mailSender.send(message);

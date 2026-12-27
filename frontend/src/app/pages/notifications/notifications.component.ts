@@ -1,6 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { AuthService } from '../../core/auth.service';
 import { BankingService, AppNotification } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
@@ -12,6 +11,12 @@ import { LocalDatePipe } from '../../core/local-format.pipe';
   imports: [CommonModule, TranslatePipe, LocalDatePipe],
   template: `
   <h1>{{ 'notifications.title' | t }}</h1>
+  <div class="panel" *ngIf="notifications.length > 0">
+    <div class="row-between">
+      <span class="muted">{{ unread }} {{ 'notifications.unread' | t }}</span>
+      <button class="link" *ngIf="unread > 0" (click)="markAllRead()">{{ 'notifications.markAllRead' | t }}</button>
+    </div>
+  </div>
   <div class="panel notif" *ngFor="let n of notifications" [class.unread]="!n.read">
     <div class="row-between">
       <div>
@@ -22,29 +27,40 @@ import { LocalDatePipe } from '../../core/local-format.pipe';
       <button class="link" *ngIf="!n.read" (click)="markRead(n.id)">{{ 'notifications.markRead' | t }}</button>
     </div>
   </div>
+  <p class="error" *ngIf="markReadFailed">{{ 'notifications.markReadFailed' | t }}</p>
   <p class="muted" *ngIf="notifications.length === 0">{{ 'notifications.empty' | t }}</p>`
 })
 export class NotificationsComponent implements OnInit {
-  private auth = inject(AuthService);
   private banking = inject(BankingService);
   private translate = inject(TranslateService);
 
   notifications: AppNotification[] = [];
+  unread = 0;
+  markReadFailed = false;
 
   ngOnInit() {
     this.load();
   }
 
   load() {
-    const cid = this.auth.customerId;
-    if (cid) {
-      this.banking.getNotifications(cid).subscribe(n =>
-        this.notifications = n.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
-    }
+    this.banking.notifications().subscribe(n => {
+      this.notifications = n;
+      this.unread = n.filter(item => !item.read).length;
+    });
+  }
+
+  markAllRead() {
+    this.banking.markAllNotificationsRead().subscribe(() => this.load());
   }
 
   markRead(id: string) {
-    this.banking.markNotificationRead(id).subscribe(() => this.load());
+    this.banking.markNotificationRead(id).subscribe({
+      next: () => {
+        this.markReadFailed = false;
+        this.load();
+      },
+      error: () => this.markReadFailed = true
+    });
   }
 
   /**

@@ -1,25 +1,18 @@
 package com.bankingsystem.card.client;
 
-
-import com.bankingsystem.card.dto.TransactionResponse;
-import com.bankingsystem.card.dto.transactions.DepositRequest;
-import com.bankingsystem.card.dto.transactions.TransferRequest;
-import com.bankingsystem.card.dto.transactions.WithdrawRequest;
-import com.bankingsystem.contract.ApiResponse;
-import jakarta.validation.Valid;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+
+import com.bankingsystem.card.dto.TransactionResponse;
+import com.bankingsystem.card.dto.transactions.WithdrawRequest;
+import com.bankingsystem.contract.ApiResponse;
 
 @FeignClient(name = "transaction-service")
 public interface TransactionClient {
 
-    @PostMapping("/deposit")
-    ApiResponse<TransactionResponse> deposit(@RequestBody DepositRequest depositRequest);
-
-    @PostMapping("/withdraw")
-    ApiResponse<TransactionResponse> withdraw(@RequestBody WithdrawRequest withdrawRequest);
-
-    @PostMapping("/transfer")
-    ApiResponse<TransactionResponse> transfer(@Valid @RequestBody TransferRequest transferRequest);
+    @PostMapping("/api/v1/transactions/withdraw")
+    ApiResponse<TransactionResponse> withdraw(@RequestBody WithdrawRequest withdrawRequest,
+            @RequestHeader("Idempotency-Key") String idempotencyKey);
 }

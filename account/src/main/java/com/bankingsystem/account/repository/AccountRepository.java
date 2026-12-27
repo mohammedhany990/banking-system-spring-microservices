@@ -37,10 +37,12 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     List<Account> findByOpeningStatusOrderByIdAsc(AccountOpeningStatus openingStatus);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Account a set a.balance = a.balance + :amount where a.id = :id and a.active = true")
+    @Query("update Account a set a.balance = a.balance + :amount where a.id = :id and a.active = true"
+            + " and a.openingStatus = com.bankingsystem.account.entity.AccountOpeningStatus.OPEN")
     int credit(@Param("id") Long id, @Param("amount") BigDecimal amount);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Account a set a.balance = a.balance - :amount where a.id = :id and a.balance >= :amount and a.active = true")
+    @Query("update Account a set a.balance = a.balance - :amount where a.id = :id and a.balance >= :amount"
+            + " and a.active = true and a.openingStatus = com.bankingsystem.account.entity.AccountOpeningStatus.OPEN")
     int debit(@Param("id") Long id, @Param("amount") BigDecimal amount);
 }

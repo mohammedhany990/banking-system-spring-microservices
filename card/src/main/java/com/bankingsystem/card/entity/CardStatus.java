@@ -5,5 +5,6 @@ public enum CardStatus {
     FROZEN,
     BLOCKED,
     EXPIRED,
-    INACTIVE
+    INACTIVE,
+    CANCELLED
 }

@@ -144,10 +144,16 @@ services:
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:-}
       BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+      # What one service presents when it calls another on the bank's own business, with no
+      # customer behind it: a scheduled standing order, or registration before sign-in.
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-banking-internal-dev-token}
       # Spans are exported only when the tracing profile is on: TRACING_EXPORT=true with
       # --profile tracing. Off by default so a normal start pays nothing for a collector.
       TRACING_EXPORT: ${TRACING_EXPORT:-false}
       ZIPKIN_ENDPOINT: ${ZIPKIN_ENDPOINT:-http://zipkin:9411/api/v2/spans}
+      # The token a service presents when it asks the notification service to email a code.
+      # A real deployment sets its own; the default is what makes a local run work.
+      INTERNAL_NOTIFICATION_TOKEN: ${INTERNAL_NOTIFICATION_TOKEN:-${PASSWORD_RESET_NOTIFICATION_TOKEN:-local-internal-notification-token}}
     depends_on: &service-deps
       postgres:
         condition: service_healthy
@@ -219,11 +225,10 @@ services:
       dockerfile: notification/Dockerfile
     container_name: banking-notification
     environment:
-      CONFIG_SERVER_URL: http://config-server:8889
-      DB_HOST: postgres
-      DB_USERNAME: ${DB_USERNAME:-banking}
-      DB_PASSWORD: ${DB_PASSWORD:-banking}
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      # Everything the shared block carries, plus what only this service needs. Adding a variable
+      # to the bank's services should not mean remembering to edit this list: this service has
+      # now failed to start three times over a variable every other service already had.
+      <<: *service-env
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-banking}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-banking}
@@ -256,13 +261,9 @@ services:
       dockerfile: user/Dockerfile
     container_name: banking-user
     environment:
-      CONFIG_SERVER_URL: http://config-server:8889
-      DB_HOST: postgres
-      DB_USERNAME: ${DB_USERNAME:-banking}
-      DB_PASSWORD: ${DB_PASSWORD:-banking}
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-      JWT_SECRET: ${JWT_SECRET:-}
-      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+      # Everything the shared block carries, plus what only this service needs. The shared block
+      # is where a variable every service reads belongs, so this list stays short.
+      <<: *service-env
       # The administrator the demo ships with. Change it in .env if you want another one;
       # the service repairs the existing administrator to whatever is configured here.
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin@admin.com}

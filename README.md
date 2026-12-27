@@ -44,6 +44,7 @@ Every image below was captured by the Playwright journey that runs in CI against
 - Deposits, withdrawals, and transfers with compensation on failure
 - Idempotency-Key support on money operations (safe retries)
 - Paged transaction history with date filters and CSV statement export
+- Customer-set daily and monthly transfer ceilings, enforced in the transaction service before the sender is debited
 
 **Payments**
 - Saved beneficiaries with server-side account validation
@@ -51,8 +52,12 @@ Every image below was captured by the Playwright journey that runs in CI against
 - Bill payment with a biller catalog (electricity, water, internet, mobile)
 
 **Cards**
-- Issue Visa / Mastercard / Meeza debit, credit or payroll cards (Luhn-valid numbers)
-- Freeze/unfreeze, per-card spending limit, permanent block
+- Issue Visa / Mastercard / Meeza debit, credit or payroll cards (Luhn-valid numbers, reserved demo prefix)
+- One authorisation point for every card payment: status, expiry, international use, then the per-payment and per-day/week/month limits, all decided on the server
+- International use is a stored switch, off by default: a foreign-currency payment is refused in code, not hidden on a screen
+- Freeze, unfreeze, replace, report lost and cancel, each writing an audit entry
+- PIN stored as a salted PBKDF2 hash, never returned by any endpoint, changed only with the current PIN and locked after three wrong tries
+- Activity list of every payment attempt, declines included
 - Card numbers masked in API responses, CVV never stored
 
 **Loans**
@@ -141,6 +146,7 @@ Every setting is an environment variable documented in `.env.example`. The compo
 | `JWT_SECRET` | JWT signing secret (required in production) | none |
 | `ADMIN_USERNAME` / `ADMIN_EMAIL` | Seeded administrator login | `admin@admin.com` |
 | `ADMIN_PASSWORD` | Seeded administrator password | `12345678` |
+| `INTERNAL_SERVICE_TOKEN` | What one service presents when it calls another on the bank's own business, with no customer behind it (registration, a scheduled standing order). The gateway strips it from anything arriving from outside. A service refuses to start without it. | `banking-internal-dev-token` in docker compose |
 | `BANKING_DEV_MODE` | Relaxes the JWT secret startup guard for local dev | `false` |
 | `NOTIFICATION_EMAIL_ENABLED` | Send notification emails, into MailHog locally | `true` |
 | `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailhog locally) | `mailhog:1025` |
@@ -246,3 +252,5 @@ docs/             Work log and documentation
 - Standing orders run on an hourly schedule (not real-time).
 - Billers are a static demo catalog; no real payment network is integrated.
 - Email delivery requires a real SMTP account via the `MAIL_*` variables; locally, Mailhog captures everything.
+- Transfer limits are the customer's own daily and monthly ceiling, and nothing else. A real bank would also ship a policy ceiling that applies before the customer sets one, and an operator console to lower it; this project deliberately has no bank-wide default, because a number invented here would look like a policy decision nobody made. A customer who has set no ceiling has none, and the screen says so instead of showing a figure.
+- The card screen carries a demo "try a payment" panel. A customer never authorises their own card payment, and no real payment network is integrated; the panel exists so the international-use and limit rules can be seen refusing and approving real server responses instead of being taken on trust.

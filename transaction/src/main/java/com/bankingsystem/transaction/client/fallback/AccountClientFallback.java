@@ -1,5 +1,7 @@
 package com.bankingsystem.transaction.client.fallback;
 
+import java.util.List;
+
 import com.bankingsystem.transaction.client.AccountClient;
 import com.bankingsystem.transaction.dto.AmountRequest;
 import com.bankingsystem.transaction.dto.AccountDto;
@@ -12,6 +14,14 @@ public class AccountClientFallback implements AccountClient {
     @Override
     public ApiResponse<AccountDto> getAccountById(Long id) {
         return unavailable();
+    }
+
+    @Override
+    public ApiResponse<List<AccountDto>> byCustomer(Long customerId) {
+        return ApiResponse.<List<AccountDto>>builder()
+                .success(false)
+                .message("Account service is unavailable")
+                .build();
     }
 
     @Override

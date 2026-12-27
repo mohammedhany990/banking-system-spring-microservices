@@ -53,14 +53,15 @@ public class UserService {
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new EmailTakenException(request.getEmail());
+        String email = request.getEmail() == null ? "" : request.getEmail().trim().toLowerCase();
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new EmailTakenException(email);
         }
 
         User user = User.builder()
                 .fullName(request.getFullName())
-                .username(request.getEmail())
-                .email(request.getEmail())
+                .username(email)
+                .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(Role.CUSTOMER)
                 .totpEnabled(false)
