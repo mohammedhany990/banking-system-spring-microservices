@@ -4,11 +4,13 @@ import crypto from 'crypto';
 const RUN = Date.now().toString(36);
 const USER = {
   fullName: 'Journey Tester',
-  username: `journey${RUN}`,
   email: `journey${RUN}@example.com`,
   password: 'Journey!234',
 };
-const ADMIN = { username: 'admin', password: process.env.ADMIN_PASSWORD || 'ci-admin-secret-0123456789' };
+const ADMIN = {
+  email: process.env.ADMIN_EMAIL || 'admin@banking.local',
+  password: process.env.ADMIN_PASSWORD || 'ci-admin-secret-0123456789',
+};
 
 function base32ToBuffer(input: string): Buffer {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -136,8 +138,11 @@ async function signOut(page: Page) {
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 }
 
-async function signIn(page: Page, username: string, password: string, totpSecret?: string) {
-  await page.getByLabel('Username').fill(username);
+async function signIn(page: Page, email: string, password: string, totpSecret?: string) {
+  const emailField = page.getByLabel('Email');
+  await expect(emailField).toHaveAttribute('type', 'email');
+  console.log('signing in as ' + email);
+  await emailField.fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   if (totpSecret) {
@@ -155,7 +160,7 @@ test.beforeAll(async () => {
   for (let i = 0; i < 60; i++) {
     try {
       const res = await ctx.post(`${base}/user-service/api/v1/auth/register`, {
-        data: { fullName: 'Probe', username: `probe${RUN}`, email: `probe${RUN}@example.com`, password: 'Probe!2345' },
+        data: { fullName: 'Probe', email: `probe${RUN}@example.com`, password: 'Probe!2345' },
         timeout: 10000,
       });
       if ([200, 201, 400, 409].includes(res.status())) { up = true; break; }
@@ -174,7 +179,8 @@ test('complete banking journey', async ({ page }) => {
   // 1. Register and land on the dashboard
   await page.goto('/register');
   await page.getByLabel('Full name').fill(USER.fullName);
-  await page.getByLabel('Username').fill(USER.username);
+  // Registration asks for an email, never a username: the email is the only identifier there is.
+  await expect(page.getByLabel('Username')).toHaveCount(0);
   await page.getByLabel('Email').fill(USER.email);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await shot(page, '01-register');
@@ -451,7 +457,7 @@ test('complete banking journey', async ({ page }) => {
     extraHTTPHeaders: { Authorization: 'Bearer ' + requestsToken },
   });
   const adminLogin = await requestsApi.post('/user-service/api/v1/auth/login',
-    { data: { username: ADMIN.username, password: ADMIN.password } });
+    { data: { email: ADMIN.email, password: ADMIN.password } });
   const adminToken = (await adminLogin.json()).data.accessToken;
   const adminApi = await request.newContext({
     baseURL: requestsBaseUrl,
@@ -566,7 +572,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 13. Logout and log back in through the TOTP challenge
   await signOut(page);
-  await page.getByLabel('Username').fill(USER.username);
+  await page.getByLabel('Email').fill(USER.email);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByLabel('Authenticator code')).toBeVisible();
@@ -577,7 +583,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 14. Admin: approve the pending loan, audit log renders
   await signOut(page);
-  await signIn(page, ADMIN.username, ADMIN.password);
+  await signIn(page, ADMIN.email, ADMIN.password);
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible();
   const pendingRow = page.locator('.panel', { hasText: 'Pending loan applications' })
@@ -590,7 +596,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 15. Back as the user: the approved loan shows its repayment schedule
   await signOut(page);
-  await signIn(page, USER.username, USER.password, secret);
+  await signIn(page, USER.email, USER.password, secret);
   await page.goto('/loans');
   const approvedLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Approved' });
   await expect(approvedLoan).toBeVisible();

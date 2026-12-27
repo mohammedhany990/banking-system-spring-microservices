@@ -40,9 +40,6 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
           <label>{{ 'auth.fullName' | t }}
             <input [(ngModel)]="fullName" name="fullName" required autocomplete="name">
           </label>
-          <label>{{ 'auth.username' | t }}
-            <input [(ngModel)]="username" name="username" required autocomplete="username">
-          </label>
           <label>{{ 'auth.email' | t }}
             <input [(ngModel)]="email" name="email" type="email" required autocomplete="email">
           </label>
@@ -66,7 +63,6 @@ export class RegisterComponent {
   translate = inject(TranslateService);
 
   fullName = '';
-  username = '';
   email = '';
   password = '';
   loading = false;
@@ -76,11 +72,11 @@ export class RegisterComponent {
   submit() {
     this.loading = true;
     this.errorKey = '';
-    this.auth.register(this.fullName, this.username, this.email, this.password).subscribe({
+    this.auth.register(this.fullName, this.email, this.password).subscribe({
       next: () => {
         this.done = true;
         this.loading = false;
-        this.auth.login(this.username, this.password).subscribe({
+        this.auth.login(this.email, this.password).subscribe({
           next: () => this.router.navigate(['/']),
           error: () => {}
         });
@@ -88,9 +84,7 @@ export class RegisterComponent {
       error: err => {
         this.loading = false;
         const code = err?.error?.code || '';
-        if (code === 'USERNAME_TAKEN') {
-          this.errorKey = 'auth.register.usernameExists';
-        } else if (code === 'EMAIL_TAKEN') {
+        if (code === 'EMAIL_TAKEN') {
           this.errorKey = 'auth.register.emailExists';
         } else {
           this.errorKey = errorKey(err, 'auth.register.error');

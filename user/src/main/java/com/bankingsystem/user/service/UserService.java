@@ -1,6 +1,9 @@
 package com.bankingsystem.user.service;
 
+import java.util.Locale;
+
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -19,7 +22,6 @@ import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
 import com.bankingsystem.user.exception.EmailTakenException;
-import com.bankingsystem.user.exception.UsernameTakenException;
 import com.bankingsystem.user.exception.InvalidTotpCodeException;
 import com.bankingsystem.user.exception.TotpRequiredException;
 import com.bankingsystem.contract.ApiResponse;
@@ -44,17 +46,15 @@ public class UserService {
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
-        if (userRepository.existsByUsername(request.getUsername())) {
-            throw new UsernameTakenException(request.getUsername());
-        }
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new EmailTakenException(request.getEmail());
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new EmailTakenException(email);
         }
 
         User user = User.builder()
                 .fullName(request.getFullName())
-                .username(request.getUsername())
-                .email(request.getEmail())
+                .username(availableUsernameFor(email))
+                .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(Role.CUSTOMER)
                 .totpEnabled(false)
@@ -86,8 +86,10 @@ public class UserService {
     }
 
     public LoginResponse login(LoginRequest request) {
+        User account = userRepository.findByEmailIgnoreCase(request.getEmail().trim())
+                .orElseThrow(() -> new BadCredentialsException("No account uses that email"));
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+                new UsernamePasswordAuthenticationToken(account.getUsername(), request.getPassword()));
 
         User user = (User) authentication.getPrincipal();
 
@@ -186,6 +188,23 @@ public class UserService {
         userRepository.save(managed);
         refreshTokenService.revokeAll(managed);
         auditService.record(managed, "PASSWORD_CHANGED", "Password changed, all sessions revoked");
+    }
+
+    private String availableUsernameFor(String email) {
+        int at = email.lastIndexOf('@');
+        String localPart = (at > 0 ? email.substring(0, at) : email)
+                .replaceAll("[^a-z0-9._-]", "");
+        String base = localPart.isEmpty() ? "customer" : localPart;
+        if (base.length() > 24) {
+            base = base.substring(0, 24);
+        }
+        String candidate = base;
+        int suffix = 2;
+        while (userRepository.existsByUsername(candidate)) {
+            candidate = base + suffix;
+            suffix++;
+        }
+        return candidate;
     }
 
     private LoginResponse issueTokens(User user) {
