@@ -1,0 +1,73 @@
+package com.bankingsystem.security;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+
+import jakarta.servlet.FilterChain;
+
+/**
+ * A service may speak for the bank only when it holds the secret, and a person's own token is
+ * never replaced by it.
+ */
+class InternalCallFilterTest {
+
+    private static final String SECRET = "the-bank's-own-secret-0123456789";
+
+    @AfterEach
+    void tearDown() {
+        CallerContext.clear();
+    }
+
+    private AuthenticatedCaller callWith(InternalCallFilter filter, String suppliedToken) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/customers/1");
+        if (suppliedToken != null) {
+            request.addHeader(InternalCall.HEADER, suppliedToken);
+        }
+        AtomicReference<AuthenticatedCaller> seen = new AtomicReference<>();
+        FilterChain chain = (req, res) -> seen.set(CallerContext.current());
+
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        return seen.get();
+    }
+
+    @Test
+    void theSecretIdentifiesTheBank() throws Exception {
+        AuthenticatedCaller caller = callWith(new InternalCallFilter(SECRET), SECRET);
+
+        assertEquals(InternalCall.ROLE, caller.role());
+        assertNull(caller.customerId());
+    }
+
+    @Test
+    void aGuessedSecretIsIgnored() throws Exception {
+        assertNull(callWith(new InternalCallFilter(SECRET), "a guess"));
+    }
+
+    @Test
+    void noSecretAtAllIsIgnored() throws Exception {
+        assertNull(callWith(new InternalCallFilter(SECRET), null));
+    }
+
+    @Test
+    void aServiceWithNoSecretConfiguredAcceptsNothing() throws Exception {
+        assertNull(callWith(new InternalCallFilter(""), ""));
+    }
+
+    @Test
+    void aPersonIsNeverTurnedIntoTheBank() throws Exception {
+        CallerContext.set(new AuthenticatedCaller("journey", 1L, 7L, "CUSTOMER"));
+
+        AuthenticatedCaller caller = callWith(new InternalCallFilter(SECRET), SECRET);
+
+        assertEquals("CUSTOMER", caller.role());
+        assertEquals(7L, caller.customerId());
+    }
+}
