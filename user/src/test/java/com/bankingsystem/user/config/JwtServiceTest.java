@@ -33,10 +33,11 @@ class JwtServiceTest {
     void roundTripsClaims() {
         JwtService jwt = new JwtService("test-secret-test-secret-test-secret-123456", 900000L);
         User user = User.builder().id(7L).username("mohammed").role(Role.CUSTOMER).customerId(42L).build();
-        var claims = jwt.parse(jwt.generateAccessToken(user));
+        var claims = jwt.parse(jwt.generateAccessToken(user, 99L));
         assertEquals("mohammed", claims.getSubject());
         assertEquals(7, claims.get("uid", Integer.class));
         assertEquals(42, claims.get("cid", Integer.class));
         assertEquals("CUSTOMER", claims.get("role", String.class));
+        assertEquals(99, claims.get("sid", Integer.class));
     }
 }

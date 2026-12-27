@@ -134,13 +134,18 @@ export interface StandingOrder {
   customerId: number;
   fromAccountId: number;
   toAccountId: number;
+  toAccountNumber: string;
+  toAccountName: string;
   amount: number;
   description: string;
   frequency: string;
   nextExecutionDate: string;
+  scheduledDay: number | null;
   lastExecutedDate: string | null;
   active: boolean;
   failureCount: number;
+  lastFailureReason: string | null;
+  lastFailureAt: string | null;
 }
 
 export interface Biller {
@@ -428,10 +433,10 @@ export class BankingService {
     return this.api.get<StandingOrder[]>('/transaction-service/api/v1/standing-orders');
   }
 
-  createStandingOrder(fromAccountId: number, toAccountId: number, amount: number, description: string,
-      frequency: string, firstExecutionDate: string): Observable<StandingOrder> {
+  createStandingOrder(fromAccountId: number, toAccountId: number | null, toAccountNumber: string,
+      amount: number, description: string, frequency: string, firstExecutionDate: string): Observable<StandingOrder> {
     return this.api.post<StandingOrder>('/transaction-service/api/v1/standing-orders',
-      { fromAccountId, toAccountId, amount, description, frequency, firstExecutionDate });
+      { fromAccountId, toAccountId, toAccountNumber, amount, description, frequency, firstExecutionDate });
   }
 
   cancelStandingOrder(id: number): Observable<void> {

@@ -33,10 +33,10 @@ Two modules are shared libraries rather than processes: `contract` (the response
 ### How a request travels
 
 1. The Angular app calls its own origin. nginx matches the first path segment against the service names and proxies to the gateway: `/account-service/api/v1/accounts` reaches `api-gateway:8888`.
-2. The gateway verifies the access token's signature and expiry. It removes any `X-User-Name`, `X-User-Id`, `X-Customer-Id` or `X-User-Role` the caller sent, and it removes `X-Internal-Service-Token` as well, so a client cannot pass off an identity of its own choosing or borrow the bank's own identity. The open paths are exact matches: registration, login, refresh, the two password-reset calls, and the generated API docs and actuator endpoints a health check needs.
-3. The gateway resolves the service name through Eureka and forwards the request with the prefix removed, so `account-service` receives `/api/v1/accounts`.
+2. The gateway verifies the access token's signature and expiry. It removes any `X-User-Name`, `X-User-Id`, `X-Customer-Id` or `X-User-Role` the caller sent, and it removes `X-Internal-Service-Token` as well, so a client cannot pass off an identity of its own choosing or borrow the bank's own identity. The open paths are exact matches: registration, login, refresh, the two password-reset calls, and the two actuator endpoints a health check needs. The API documentation and the metrics scrape are not among them: see [Developer endpoints](#developer-endpoints).
+3. The gateway forwards to a service it names itself, from a route table in its own configuration, with the prefix removed, so `account-service` receives `/api/v1/accounts`. It does not build routes out of the registry, so registering an instance under an existing service name buys an attacker nothing.
 4. The service verifies the same token again with the shared secret (`TokenVerifier`) and builds the caller from the claims. The gateway's headers are not what the decision rests on. Every ownership check compares that caller with the row being read or written; `ADMIN` bypasses the ownership check and nothing else.
-5. Calls the bank makes to itself, with no customer behind them, carry `X-Internal-Service-Token` and are recognised by `InternalCallFilter` as the `SERVICE` role. That covers registration creating a customer before the customer can sign in, and the scheduled run of a transfer. A service refuses to start without `INTERNAL_SERVICE_TOKEN`, because a missing secret would surface later as a 403 that looks like somebody else's bug.
+5. Calls the bank makes to itself, with no customer behind them, carry `X-Internal-Service-Token` and are recognised by `InternalCallFilter` as the `SERVICE` role. That covers registration creating a customer before the customer can sign in, and the scheduled run of a transfer. A service refuses to start without that secret, because a missing one would surface later as a 403 that looks like somebody else's bug; compose generates it on first start if you do not supply it.
 6. A failure comes back in one shape with a stable code. The Angular client maps the code to a sentence in the reader's language.
 
 ### The response contract
@@ -96,18 +96,42 @@ Requirements: Docker with the compose plugin, and enough memory for ten JVMs plu
 ```bash
 git clone https://github.com/mohammedhany990/banking-system-spring-microservices.git
 cd banking-system-spring-microservices
-cp .env.example .env      # then fill in the secrets below
 docker compose up --build
 ```
 
-Set these in `.env` before the first start:
+There is no setup step and no `.env` to fill in. On the first start a `secrets-init` service generates the secrets the repository cannot ship with, the JWT signing secret, the internal service token and the token the notification service checks, writes them into the `banking-secrets` volume, and every service reads them from there. A restart keeps the same secrets, so tokens already issued stay valid.
 
-| Variable | Why it matters |
+To set your own values, copy `.env.example` to `.env` and fill them in. Two rules apply to a secret you supply: shorter than 32 characters stops the stack, and a value this repository publishes (anything starting `change-me`, the old `banking-internal-dev-token`, the old dev-mode signing key) is refused outright, because a secret everyone can read lets anyone sign a token every service believes.
+
+| Variable | What it does |
 |---|---|
-| `JWT_SECRET` | Signs and verifies every access token. At least 32 characters; a shorter one stops the services at startup unless dev mode is on. It has no default, so this is the one value you must supply. |
-| `ADMIN_PASSWORD` | Password of the `admin` account seeded on the user service's first boot. If it is blank, no admin is created at all, so set it if you want to sign in as an administrator. |
+| `JWT_SECRET` | Signs and verifies every access token. Empty means generate one on first start. |
+| `INTERNAL_SERVICE_TOKEN` | The secret one service presents to another when it calls on the bank's own business. Empty means generate one. |
+| `INTERNAL_NOTIFICATION_TOKEN` | The secret a service presents when it asks the notification service to send an email. Empty means generate one. |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` | The administrator's login. The user service repairs the existing administrator to this on every boot. |
+| `ADMIN_PASSWORD` | Password of the administrator the user service seeds. The default is what this README documents and what the browser test signs in with. |
+| `REDIS_PASSWORD` | Redis, which holds the password-reset codes. |
+| `NOTIFICATION_EMAIL_ENABLED` | `true` by default, so mail goes to Mailhog. |
+| `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailhog locally). |
+| `ALLOWED_ORIGINS` | CORS origins on the gateway. |
+| `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL credentials. |
 
-The rest of `.env.example` has a working default for a local run, and compose supplies it when the variable is missing: `INTERNAL_SERVICE_TOKEN` (`banking-internal-dev-token`), `REDIS_PASSWORD`, `DB_USERNAME`/`DB_PASSWORD`, `RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD`, `MAIL_*` (pointed at Mailhog), `NOTIFICATION_EMAIL_ENABLED` (true, into Mailhog), `ALLOWED_ORIGINS`, `JWT_ACCESS_TOKEN_MS`, `BANKING_DEV_MODE` (leave `false`). A real deployment sets its own values for all of them, the internal token included. `.env` is gitignored; the repository carries no credentials.
+### Accounts you can sign in with
+
+| Who | Sign in with | Password |
+|---|---|---|
+| Administrator (the back office at `/admin`) | `admin@admin.com` | `12345678` |
+| Customer | create one on `/register` | what you choose |
+
+A customer signs in with their email address and password; the sign-in screen asks for nothing else.
+There is no username to remember, and no separate username field on the registration form.
+
+The administrator is seeded by the user service and **repaired on every boot**: if an administrator
+already exists, that account is moved to the login above rather than a second administrator
+appearing beside it. Change `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` to seed a
+different one; the values above are the defaults, and they are what the browser test signs in with.
+
+Only three things answer on your machine: the app on 4200, the gateway on 8888, and the infrastructure on loopback addresses (`127.0.0.1`) so a database client can reach Postgres and nothing on the network can. The seven services publish no host ports at all; they are reachable by container name inside the compose network.
 
 Redis and RabbitMQ are part of the stack, not optional extras. Redis holds the six-digit password-reset code: ten-minute life, sixty-second resend cooldown, and five wrong attempts destroy it, all inside Lua scripts so two requests cannot race. The code itself is stored as a hash, not as the digits. RabbitMQ carries notification messages: the consumer retries three times with backoff and republishes to `notification.dlq` when it gives up, so a mail server that is down does not lose the in-app notification.
 
@@ -124,7 +148,7 @@ Once it is up:
 
 Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves the computer.
 
-There is one seeded account: the administrator, username `admin` and email `admin@banking.local` unless `ADMIN_USERNAME` or `ADMIN_EMAIL` says otherwise, with the password from `ADMIN_PASSWORD`. No customer is seeded; register one from the app and open an account.
+There is one seeded account, the demo administrator: sign in with the email `admin@admin.com` and the password `12345678`. Sign-in takes an email address, never a username. The user service creates the administrator on first boot and repairs it to the configured values on every later boot, so changing `ADMIN_EMAIL` or `ADMIN_PASSWORD` in `.env` takes effect at the next start, unless another account already holds that address. No customer is seeded; register one from the app and open an account.
 
 ## Features
 
@@ -203,13 +227,16 @@ There is one seeded account: the administrator, username `admin` and email `admi
 
 - **Every service verifies the token itself.** `TokenVerifier` in the shared `security` module checks the signature and expiry with the same secret the user service signs with, and builds the caller from the claims. The gateway also verifies, but a service does not take the gateway's word for who is calling.
 - **The caller is never read from a header.** The gateway strips `X-User-Name`, `X-User-Id`, `X-Customer-Id`, `X-User-Role` and `X-Internal-Service-Token` from the incoming request. The only header a service trusts is the internal token, and only when nothing else has identified the caller, which is how a scheduled job acts as the bank rather than as a person.
+- **The edge decides the address it records.** The gateway takes the caller's address from the connection, believes a forwarding header only when the peer is a trusted proxy on the private network, and then removes every forwarding header and writes one `X-Client-IP` of its own. The user service records that, and only if it is a plain IP literal; `X-Forwarded-For` is never read, because its first entry is whatever the caller typed. nginx replaces the forwarding headers for the same reason instead of appending to them.
+- **The gateway routes by its own table, not by the registry.** A route names the service it calls, so an instance that registers under `account-service` receives nothing from the gateway. Service-to-service calls still resolve through Eureka (see the limitations).
+- **The API documentation and the metrics scrape are closed at the edge.** Both answer 404 through the gateway unless a local run switches them on, and the switches are documented in [Developer endpoints](#developer-endpoints).
 - **Refresh tokens are stored hashed.** Thirty-two random bytes, SHA-256 hashed at rest, rotated on every use, with the replacement id recorded. Reusing a rotated token revokes every session on that account in its own transaction, so the revocation survives the rejection.
 - **Card PINs are hashed, never stored or returned.** A salted PBKDF2 hash with 120,000 iterations, compared in constant time. Three wrong attempts lock the PIN for fifteen minutes, and the counter commits in its own transaction so a refused request still counts.
 - **Transfer codes are hashed per challenge.** A random salt per challenge and a SHA-256 of the code, so reading the table hands nobody a working code. One use, ten minutes, five attempts.
 - **Card payments are decided by the server.** `AuthorisationPolicy` reads the stored card and answers status, expiry, international use, per-payment limit, period limit, in that order, before any money moves. Hiding a control on the screen stops nothing.
 - **Roles are checked where the data is.** Admin-only operations (listing all accounts, cross-account transaction search, loan approval, cheque book and detail-change decisions, the full audit log) check `ADMIN` inside the service that owns the row.
 - **No secrets in responses.** Card numbers are masked, the CVV is not stored, the PIN is never returned, refresh tokens are never returned in a list, and passwords are BCrypt hashes.
-- **The JWT secret is guarded.** A secret shorter than 32 characters stops the service at startup unless `BANKING_DEV_MODE=true`, which exists for local runs only.
+- **The signing secret is not in the repository, and a weak one is refused.** Compose generates it on first start and keeps it in a volume. A supplied value shorter than 32 characters, or one this repository publishes, stops the stack rather than quietly signing tokens with a secret everybody can read. Each service reads the secret from the environment or from the file compose generated, and refuses to start without one.
 - **Every failure is one class.** Each failure a person can cause is an `ApiFailure` subclass carrying its status and code; one advice per service turns those, validation errors and unexpected exceptions into the envelope. An unexpected exception answers `INTERNAL_ERROR` with nothing internal in the body.
 
 ## Known limitations
@@ -221,15 +248,18 @@ There is one seeded account: the administrator, username `admin` and email `admi
 - **Bill payment is a fixed catalogue, not a payment network.** Money moves between rows in this database; no biller is contacted.
 - **The account-opening review is off by default.** `banking.account-opening.requires-review` is `false`, so an account is created `OPEN`; the `PENDING_REVIEW` path and the column exist, and the admin queue that would decide them does not yet.
 - **Standing orders run hourly and scheduled transfers run once a minute**, so neither executes at a chosen second.
-- **Services are reachable directly inside the compose network.** In any real deployment the gateway is the only door; here every service also listens on its own port for debugging.
+- **Every service still listens on its own port inside the compose network.** Nothing outside can reach those ports, but anything already inside the network can, so the trust boundary is the compose network rather than the gateway alone.
+- **Eureka itself is unauthenticated.** The gateway no longer routes by what the registry says, so a rogue registration cannot take a customer's traffic; but the services still resolve each other through Eureka, and 8761 is published on the loopback interface. Requiring a credential there means passing `EUREKA_USERNAME` and `EUREKA_PASSWORD` to the registry and to every client in the compose file, which is a change to that file rather than to the services.
 - **The browser journey runs in Chromium only**, at 1280, 768 and 375 pixels wide.
 
 ## Metrics and tracing
 
-Every service answers `/actuator/prometheus`, directly or through the gateway:
+Every service answers `/actuator/prometheus` on its own port inside the compose network, and the gateway answers 404 for the same path from outside: a scrape is machine traffic, and nothing about it belongs on the public edge. Only the gateway, the front end, MailHog, Eureka and the config server publish a port, and all but the gateway are on the loopback interface.
 
 ```bash
-curl -s http://localhost:8888/account-service/actuator/prometheus | grep '^http_server_requests'
+docker compose exec -T account bash -c \
+  'exec 3<>/dev/tcp/localhost/8082 && printf "GET /actuator/prometheus HTTP/1.0\r\n\r\n" >&3 && cat <&3' \
+  | grep '^http_server_requests'
 ```
 
 What is there: request rate and latency per endpoint, errors by status, `bank_api_failures_total` keyed by the failure code, HikariCP pool saturation, and the JVM basics. Logback event counters, HTTP sessions, class counts and file descriptor counts are switched off as noise.
@@ -245,15 +275,34 @@ TRACING_EXPORT=true docker compose --profile tracing up -d
 
 With export off, services still trace and still write trace ids to their logs; only the export is off.
 
+## Developer endpoints
+
+Two endpoints describe the inside of the bank: the generated API documentation (`/v3/api-docs`, `/swagger-ui/**`) and the metrics scrape (`/actuator/prometheus`). Through the gateway both answer **404** unless a local run switches them on, and each has its own switch:
+
+| Variable | Default | What it opens at the gateway |
+|---|---|---|
+| `BANKING_DOCS_ENABLED` | `false` | `/…/v3/api-docs`, `/…/swagger-ui/**`, `/…/swagger-ui.html` |
+| `BANKING_METRICS_ENABLED` | `false` | `/…/actuator/prometheus` and the gateway's own `/actuator/prometheus` |
+
+To reach Swagger while working locally, start the gateway with the documentation switched on:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.developer.yml up -d api-gateway
+```
+
+That override file adds the two variables to the gateway and changes nothing else. A browser can then open the gateway path, for example `http://localhost:8888/account-service/swagger-ui/index.html`. Without it the answer is 404: the services publish no port of their own, so the gateway is the only way in and it is shut.
+
+A deployment that anyone can reach leaves both switched off. The front-end nginx and the gateway both replace the forwarding headers rather than appending to them, so the address a request is recorded with is the one the gateway decided from the connection, never one the caller wrote.
+
 ## Tests
 
 ```bash
-./mvnw clean verify        # 66 tests in 13 classes
+./mvnw clean verify        # 104 tests in 22 classes
 cd frontend && npm ci && npx ng build
 cd frontend && npx playwright test    # against a running stack
 ```
 
-The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the internal-call filter, TOTP against the RFC 6238 vector, JWT claim round-tripping, customer access rules, request references and the support ticket service.
+The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the filter that keeps Swagger and the metrics scrape off the edge, the filter that decides the caller's address, the audit record's address parsing, the internal-call filter, TOTP against the RFC 6238 vector, JWT claim round-tripping, customer access rules, request references and the support ticket service.
 
 The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application and admin approval with the repayment schedule, standing order, bill payment, cheque book and support ticket requests, notifications, 2FA enrolment and login, dark theme, Arabic RTL, and phone viewports.
 

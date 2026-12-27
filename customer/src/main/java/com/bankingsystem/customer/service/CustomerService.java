@@ -5,6 +5,7 @@ import com.bankingsystem.customer.dto.CreateNotificationDto;
 import com.bankingsystem.customer.dto.CustomerDto;
 import com.bankingsystem.customer.entity.Customer;
 import com.bankingsystem.customer.exception.CustomerAlreadyExistsException;
+import com.bankingsystem.customer.exception.DetailsChangeRequiresReviewException;
 import com.bankingsystem.customer.exception.CustomerNotFoundException;
 import com.bankingsystem.customer.helper.CallerIdentity;
 import com.bankingsystem.customer.helper.CustomerMapper;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -52,7 +54,7 @@ public class CustomerService {
                             .customerEmail(customer.getEmail())
                             .title("Welcome to Our Platform!\n\n")
                             .type("GENERAL")
-                            .message("Hello " + customer.getUsername()
+                            .message("Hello " + customer.getFirstName()
                                     + ", your account has been successfully created. Enjoy our services!")
                             .build()
             );
@@ -103,6 +105,16 @@ public class CustomerService {
 
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new CustomerNotFoundException("Customer not found with id: " + id));
+
+        if (!CallerIdentity.isService() && !CallerIdentity.isAdmin()) {
+            boolean identityChanged = !Objects.equals(customer.getEmail(), customerDto.getEmail())
+                    || !Objects.equals(customer.getPhone(), customerDto.getPhone())
+                    || !Objects.equals(customer.getAddress(), customerDto.getAddress())
+                    || !Objects.equals(customer.getUsername(), customerDto.getUsername());
+            if (identityChanged) {
+                throw new DetailsChangeRequiresReviewException();
+            }
+        }
 
         if (!customer.getEmail().equals(customerDto.getEmail())
                 && customerRepository.existsByEmail(customerDto.getEmail())) {

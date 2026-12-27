@@ -15,10 +15,16 @@ import { BillsComponent } from './pages/bills/bills.component';
 import { StatementsComponent } from './pages/statements/statements.component';
 import { NotificationsComponent } from './pages/notifications/notifications.component';
 import { SettingsComponent } from './pages/settings/settings.component';
-import { AdminComponent } from './pages/admin/admin.component';
 import { ShellComponent } from './shell/shell.component';
 import { authGuard } from './core/auth.guard';
 import { adminGuard } from './core/admin.guard';
+import { AdminShellComponent } from './admin/admin-shell.component';
+import { AdminOverviewComponent } from './admin/admin-overview.component';
+import { AdminRequestsComponent } from './admin/admin-requests.component';
+import { AdminCustomersComponent } from './admin/admin-customers.component';
+import { AdminLoansComponent } from './admin/admin-loans.component';
+import { AdminAuditComponent } from './admin/admin-audit.component';
+import { AdminUsersComponent } from './admin/admin-users.component';
 // --- Stage 3: transfer limits (agent one) ---
 import { TransferLimitsComponent } from './pages/transfer-limits/transfer-limits.component';
 // --- end Stage 3: transfer limits ---
@@ -27,6 +33,22 @@ export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
   { path: 'forgot-password', component: ForgotPasswordComponent },
+  // The admin area has its own frame and its own navigation, and sits before the customer shell
+  // so /admin never renders inside it. Hiding it is cosmetic; the guard and the service checks
+  // are what keep a customer out.
+  {
+    path: 'admin',
+    component: AdminShellComponent,
+    canActivate: [adminGuard],
+    children: [
+      { path: '', component: AdminOverviewComponent },
+      { path: 'requests', component: AdminRequestsComponent },
+      { path: 'customers', component: AdminCustomersComponent },
+      { path: 'loans', component: AdminLoansComponent },
+      { path: 'audit', component: AdminAuditComponent },
+      { path: 'users', component: AdminUsersComponent },
+    ]
+  },
   {
     path: '',
     component: ShellComponent,
@@ -48,7 +70,6 @@ export const routes: Routes = [
       { path: 'statements', component: StatementsComponent },
       { path: 'notifications', component: NotificationsComponent },
       { path: 'settings', component: SettingsComponent },
-      { path: 'admin', component: AdminComponent, canActivate: [adminGuard] },
     ]
   },
   { path: '**', redirectTo: '' }

@@ -5,11 +5,24 @@ import fs from 'fs';
 const RUN = Date.now().toString(36);
 const USER = {
   fullName: 'Journey Tester',
-  username: `journey${RUN}`,
   email: `journey${RUN}@example.com`,
   password: 'Journey!234',
 };
-const ADMIN = { username: 'admin', password: process.env.ADMIN_PASSWORD || 'ci-admin-secret-0123456789' };
+const ADMIN = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
+
+// The bank judges "today" on its own calendar (banking.bank-zone, Africa/Cairo unless the stack
+// says otherwise), not on the runner's UTC clock. A date this journey sends has to be worked out
+// the same way, or a first execution date picked as today is already yesterday at the bank.
+const BANK_ZONE = process.env.BANK_ZONE || 'Africa/Cairo';
+
+function bankDate(offsetDays = 0): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: BANK_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: string) => Number(parts.find(p => p.type === type)?.value);
+  return new Date(Date.UTC(part('year'), part('month') - 1, part('day') + offsetDays))
+    .toISOString().slice(0, 10);
+}
 
 function base32ToBuffer(input: string): Buffer {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -37,6 +50,34 @@ function totpCode(secret: string): string {
   const offset = hmac[hmac.length - 1] & 0x0f;
   const code = ((hmac[offset] & 0x7f) << 24 | hmac[offset + 1] << 16 | hmac[offset + 2] << 8 | hmac[offset + 3]) % 1000000;
   return code.toString().padStart(6, '0');
+}
+
+// A code is single use: signing in twice inside one 30-second window has to wait for the next
+// code, exactly as a person does.
+let lastUsedLoginStep = -1;
+
+async function totpLoginCode(secret: string): Promise<string> {
+  let step = Math.floor(Date.now() / 1000 / 30);
+  while (step <= lastUsedLoginStep) {
+    await new Promise(r => setTimeout(r, 1000));
+    step = Math.floor(Date.now() / 1000 / 30);
+  }
+  lastUsedLoginStep = step;
+  return totpCode(secret);
+}
+
+// A code is single use: signing in twice inside one 30-second window has to wait for the next
+// code, exactly as a person does.
+let lastUsedLoginStep = -1;
+
+async function totpLoginCode(secret: string): Promise<string> {
+  let step = Math.floor(Date.now() / 1000 / 30);
+  while (step <= lastUsedLoginStep) {
+    await new Promise(r => setTimeout(r, 1000));
+    step = Math.floor(Date.now() / 1000 / 30);
+  }
+  lastUsedLoginStep = step;
+  return totpCode(secret);
 }
 
 async function setLanguage(page: Page, language: 'العربية' | 'English') {
@@ -137,13 +178,13 @@ async function signOut(page: Page) {
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 }
 
-async function signIn(page: Page, username: string, password: string, totpSecret?: string) {
-  await page.getByLabel('Username').fill(username);
+async function signIn(page: Page, email: string, password: string, totpSecret?: string) {
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   if (totpSecret) {
     await expect(page.getByLabel('Authenticator code')).toBeVisible();
-    await page.getByLabel('Authenticator code').fill(totpCode(totpSecret));
+    await page.getByLabel('Authenticator code').fill(await totpLoginCode(totpSecret));
     await page.getByRole('button', { name: 'Sign in' }).click();
   }
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
@@ -156,7 +197,7 @@ test.beforeAll(async () => {
   for (let i = 0; i < 60; i++) {
     try {
       const res = await ctx.post(`${base}/user-service/api/v1/auth/register`, {
-        data: { fullName: 'Probe', username: `probe${RUN}`, email: `probe${RUN}@example.com`, password: 'Probe!2345' },
+        data: { fullName: 'Probe', email: `probe${RUN}@example.com`, password: 'Probe!2345' },
         timeout: 10000,
       });
       if ([200, 201, 400, 409].includes(res.status())) { up = true; break; }
@@ -177,7 +218,6 @@ test('complete banking journey', async ({ page }) => {
   // 1. Register and land on the dashboard
   await page.goto('/register');
   await page.getByLabel('Full name').fill(USER.fullName);
-  await page.getByLabel('Username').fill(USER.username);
   await page.getByLabel('Email').fill(USER.email);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await shot(page, '01-register');
@@ -465,16 +505,17 @@ test('complete banking journey', async ({ page }) => {
   expect((await overPeriodLimit.json()).code).toBe('CARD_PERIOD_LIMIT_EXCEEDED');
 
   await cardPanel.getByRole('button', { name: 'Change PIN' }).click();
-  const firstPinForm = cardPanel.locator('.form-row').first();
-  await firstPinForm.locator('input').nth(0).fill('4821');
-  await firstPinForm.locator('input').nth(1).fill('4821');
+  await cardPanel.getByLabel('New PIN', { exact: true }).fill('4821');
+  await cardPanel.getByLabel('Confirm new PIN').fill('4821');
   await cardPanel.getByRole('button', { name: 'Save PIN' }).click();
   await expect(cardPanel.getByText('PIN changed.')).toBeVisible();
+  // The form grows a Current PIN field only once the card list says a PIN is set; clicking
+  // through before that reload lands fills a form that is about to be replaced.
+  await expect(cardPanel.locator('.control', { hasText: 'Card PIN' })).toContainText('A PIN is set');
   await cardPanel.getByRole('button', { name: 'Change PIN' }).click();
-  const secondPinForm = cardPanel.locator('.form-row').first();
-  await secondPinForm.locator('input').nth(0).fill('4821');
-  await secondPinForm.locator('input').nth(1).fill('7314');
-  await secondPinForm.locator('input').nth(2).fill('7314');
+  await cardPanel.getByLabel('Current PIN').fill('4821');
+  await cardPanel.getByLabel('New PIN', { exact: true }).fill('7314');
+  await cardPanel.getByLabel('Confirm new PIN').fill('7314');
   await cardPanel.getByRole('button', { name: 'Save PIN' }).click();
   await expect(cardPanel.getByText('PIN changed.')).toBeVisible();
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -515,12 +556,15 @@ test('complete banking journey', async ({ page }) => {
   await expect(ticketThread.locator('.reply').first()).toContainText('It happened again today.');
 
   const detailsPanel = page.locator('.panel', { hasText: 'Personal details' });
+  const reviewedEmail = `reviewed${RUN}@example.com`;
+  await detailsPanel.locator('input').nth(0).fill(reviewedEmail);
   await detailsPanel.locator('input').nth(2).fill('New address, Shibin al Qanatir');
   await detailsPanel.getByRole('button', { name: 'Request a change' }).click();
   await expect(detailsPanel.getByText('Change requested for review.')).toBeVisible();
   const changeRow = detailsPanel.locator('.table tbody tr').first();
   await expect(changeRow).toContainText('Under review');
   await expect(changeRow).toContainText('New address, Shibin al Qanatir');
+  await expect(changeRow).toContainText(reviewedEmail);
   await shot(page, '07d-requests');
 
   const requestsApi = await request.newContext({
@@ -528,16 +572,42 @@ test('complete banking journey', async ({ page }) => {
     extraHTTPHeaders: { Authorization: 'Bearer ' + requestsToken },
   });
   const adminLogin = await requestsApi.post('/user-service/api/v1/auth/login',
-    { data: { username: ADMIN.username, password: ADMIN.password } });
+    { data: { email: ADMIN.email, password: ADMIN.password } });
   const adminToken = (await adminLogin.json()).data.accessToken;
   const adminApi = await request.newContext({
     baseURL: requestsBaseUrl,
     extraHTTPHeaders: { Authorization: 'Bearer ' + adminToken },
   });
+  // The profile endpoint must not be a second door around the review: a customer writing their
+  // own record with a new email is refused, and the record stays as the bank holds it.
+  const detailsCustomerId = String(await page.evaluate(() => localStorage.getItem('customerId')));
+  const bypass = await requestsApi.put('/customer-service/api/v1/customers/' + detailsCustomerId, {
+    data: { firstName: 'Journey', lastName: 'Tester', username: USER.username,
+      email: 'bypass@example.com', phone: '01000000000', address: 'Somewhere else', active: true },
+  });
+  expect(bypass.status()).toBe(403);
+  expect((await bypass.json()).code).toBe('DETAILS_CHANGE_REQUIRES_REVIEW');
+  const recordAfterBypass = await (await requestsApi.get(
+    '/customer-service/api/v1/customers/' + detailsCustomerId)).json();
+  expect(recordAfterBypass.data.email).toBe(USER.email);
+  console.log('bypass refused, record still ' + recordAfterBypass.data.email);
+
   const myChanges = await (await requestsApi.get('/customer-service/api/v1/details-changes')).json();
   const approvedChange = await adminApi.put(
     '/customer-service/api/v1/details-changes/' + myChanges.data[0].id + '/approve');
   expect(approvedChange.status()).toBe(200);
+
+  // An approved change is the only way the address moves, and it moves in one place: the sign-in
+  // record the profile screen reads and the customer record the bank holds must both show it.
+  const profileAfterApproval = await (await requestsApi.get('/user-service/api/v1/auth/me')).json();
+  expect(profileAfterApproval.data.email).toBe(reviewedEmail);
+  const recordAfterApproval = await (await requestsApi.get(
+    '/customer-service/api/v1/customers/' + detailsCustomerId)).json();
+  expect(recordAfterApproval.data.email).toBe(reviewedEmail);
+  const detailsNotices = await (await requestsApi.get(
+    '/notification-service/api/v1/notifications/customer/' + detailsCustomerId)).json();
+  expect(detailsNotices.data.some((n: { title: string }) => n.title === 'Personal details updated')).toBe(true);
+  console.log('approved address on the sign-in record: ' + profileAfterApproval.data.email);
   const myCheques = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
   const approvedCheque = await adminApi.put(
     '/customer-service/api/v1/cheque-book-requests/' + myCheques.data[0].id + '/approve');
@@ -673,22 +743,93 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
 
   // 9. Standing orders: create, verify, stop
+
+  // 9. Standing orders pay any account the customer saved, not just their own
+  const journeyBase = process.env.BASE_URL || 'http://localhost:4200';
+  const landlord = { username: `landlord${RUN}`, email: `landlord${RUN}@example.com`, password: 'Landlord!234' };
+  const openApi = await request.newContext({ baseURL: journeyBase });
+  await openApi.post('/user-service/api/v1/auth/register',
+    { data: { fullName: 'Landlord Person', username: landlord.username, email: landlord.email, password: landlord.password } });
+  const landlordLogin = await (await openApi.post('/user-service/api/v1/auth/login',
+    { data: { username: landlord.username, password: landlord.password } })).json();
+  const landlordApi = await request.newContext({
+    baseURL: journeyBase,
+    extraHTTPHeaders: { Authorization: 'Bearer ' + landlordLogin.data.accessToken },
+  });
+  const landlordAccount = await (await landlordApi.post('/account-service/api/v1/accounts', {
+    data: { customerId: landlordLogin.data.customerId, balance: 0, accountType: 'SAVINGS', active: true },
+  })).json();
+  const landlordNumber: string = landlordAccount.data.accountNumber;
+  console.log('landlord account ' + landlordNumber + ' for customer ' + landlordLogin.data.customerId);
+  await openApi.dispose();
+  await landlordApi.dispose();
+
+  await page.goto('/transfer');
+  await page.getByLabel('Nickname').fill('Landlord');
+  await page.getByLabel('Account number').fill(landlordNumber);
+  await page.getByRole('button', { name: 'Save beneficiary' }).click();
+  await expect(page.getByText('Beneficiary saved.')).toBeVisible();
+
   await page.goto('/standing-orders');
   // 8c. With nothing unread left, the badge goes away on the next move
   await expect(unreadBadge).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Standing orders' })).toBeVisible();
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-  await page.getByLabel('To account').selectOption({ index: 0 });
+  const tomorrow = bankDate(1);
+  await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
   await page.getByLabel('Amount').fill('25');
   await page.getByLabel('Frequency').selectOption('WEEKLY');
   await page.getByLabel('First execution date').fill(tomorrow);
-  await page.getByLabel('Description').fill('Weekly savings');
+  await page.getByLabel('Description').fill('Rent to landlord');
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Standing order created.')).toBeVisible();
-  await expect(page.getByText('Weekly savings')).toBeVisible();
+  const rentCard = page.locator('.panel', { hasText: 'Rent to landlord' });
+  await expect(rentCard.locator('.so-destination')).toContainText('Landlord');
+  await expect(rentCard.locator('.so-destination')).toContainText(landlordNumber);
+
+  // The API refuses a destination that is not an account, whatever the screen offered.
+  const standingApi = await request.newContext({
+    baseURL: journeyBase,
+    extraHTTPHeaders: { Authorization: 'Bearer ' + requestsToken },
+  });
+  const myAccounts = await (await standingApi.get(
+    '/account-service/api/v1/accounts/customer/' + detailsCustomerId)).json();
+  const fromAccountId = myAccounts.data.find((a: { active: boolean }) => a.active).id;
+  const badDestination = await standingApi.post('/transaction-service/api/v1/standing-orders', {
+    data: { fromAccountId, toAccountId: 99999999, amount: 10,
+      frequency: 'MONTHLY', firstExecutionDate: tomorrow },
+  });
+  expect(badDestination.status()).toBe(400);
+  expect((await badDestination.json()).code).toBe('TRANSACTION_INVALID');
+
+  // A run that cannot pay keeps the order and says why on the card, and the customer is told.
+  const today = bankDate(0);
+  await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
+  await page.getByLabel('Amount').fill('1000');
+  await page.getByLabel('Frequency').selectOption('MONTHLY');
+  await page.getByLabel('First execution date').fill(today);
+  await page.getByLabel('Description').fill('Rent that cannot clear');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Standing order created.')).toBeVisible();
+  const adminRunApi = await request.newContext({
+    baseURL: journeyBase,
+    extraHTTPHeaders: { Authorization: 'Bearer ' + adminToken },
+  });
+  const runDue = await adminRunApi.post('/transaction-service/api/v1/standing-orders/run-due');
+  expect(runDue.status()).toBe(200);
+  await page.reload();
+  const failingCard = page.locator('.panel', { hasText: 'Rent that cannot clear' });
+  await expect(failingCard.locator('.so-failure')).toContainText('Last run failed');
+  await expect(failingCard.locator('.so-failure')).toContainText('not enough money');
+  await expect(failingCard.locator('.badge', { hasText: 'Active' })).toBeVisible();
+  const failureNotices = await (await standingApi.get(
+    '/notification-service/api/v1/notifications/customer/' + detailsCustomerId)).json();
+  expect(failureNotices.data.some((n: { title: string }) => n.title === 'Standing order did not go through')).toBe(true);
   await shot(page, '10-standing-orders');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await shot(page, '10b-standing-order-failed');
+  await page.getByRole('button', { name: 'Cancel' }).first().click();
   await expect(page.locator('.badge.off', { hasText: 'Stopped' }).first()).toBeVisible();
+  await standingApi.dispose();
+  await adminRunApi.dispose();
 
   // 10. Bill payment: pay a bill and see it in history
   await page.goto('/bills');
@@ -727,18 +868,18 @@ test('complete banking journey', async ({ page }) => {
 
   // 13. Logout and log back in through the TOTP challenge
   await signOut(page);
-  await page.getByLabel('Username').fill(USER.username);
+  await page.getByLabel('Email').fill(USER.email);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByLabel('Authenticator code')).toBeVisible();
   await shot(page, '14-login-totp');
-  await page.getByLabel('Authenticator code').fill(totpCode(secret));
+  await page.getByLabel('Authenticator code').fill(await totpLoginCode(secret));
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
 
   // 14. Admin: approve the pending loan, audit log renders
   await signOut(page);
-  await signIn(page, ADMIN.username, ADMIN.password);
+  await signIn(page, ADMIN.email, ADMIN.password);
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible();
   const pendingRow = page.locator('.panel', { hasText: 'Pending loan applications' })
@@ -751,7 +892,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 15. Back as the user: the approved loan shows its repayment schedule
   await signOut(page);
-  await signIn(page, USER.username, USER.password, secret);
+  await signIn(page, USER.email, USER.password, secret);
   await page.goto('/loans');
   const approvedLoan = page.locator('.panel', { hasText: '5,000.00' }).filter({ hasText: 'Approved' });
   await expect(approvedLoan).toBeVisible();
