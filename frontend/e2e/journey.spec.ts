@@ -100,12 +100,18 @@ async function transferCodeFromMail(): Promise<string> {
           const subject = (item.Content?.Headers?.Subject ?? []).join(' ');
           if (!/transfer confirmation code/i.test(subject)) { continue; }
           const body = String(item.Content?.Body ?? '');
-          const match = body.match(/id="otp-code"[^>]*>\s*(\d{6})/) ?? body.match(/(\d{6})/);
+          const primary = body.match(/id="otp-code"[^>]*>\s*(\d{6})/);
+          const match = primary ?? body.match(/(\d{6})/);
           if (match) {
-            console.log('transfer code email: subject=' + subject + ' code=' + match[1]);
+            const at = body.indexOf(match[1]);
+            console.log('transfer code email: subject=' + subject
+              + ' source=' + (primary ? 'otp-code element' : 'first six digits found')
+              + ' code=' + match[1]
+              + ' around=' + JSON.stringify(body.slice(Math.max(0, at - 60), at + 20)));
             return match[1];
           }
-          console.log('transfer code email had no six digit code: subject=' + subject);
+          console.log('transfer code email had no six digit code: subject=' + subject
+            + ' body=' + JSON.stringify(body.slice(0, 400)));
         }
       }
       await new Promise(r => setTimeout(r, 2000));
@@ -285,6 +291,8 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Ask me for a code emailed to me before every transfer').check();
   await page.getByRole('button', { name: 'Save limits' }).click();
   await expect(page.getByText('Transfer limits saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Daily limit')).toHaveValue('5000');
   await page.goto('/transfer');
   await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
   await page.getByLabel('Amount').fill('20');
