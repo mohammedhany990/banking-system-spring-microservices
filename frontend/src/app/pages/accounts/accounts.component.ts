@@ -5,11 +5,12 @@ import { RouterModule } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { BankingService, Account } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-accounts',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe],
   template: `
   <h1>{{ 'accounts.title' | t }}</h1>
 
@@ -31,7 +32,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
   <div class="panel" *ngFor="let a of accounts">
     <div class="row-between">
       <div>
-        <a [routerLink]="['/accounts', a.id]" class="acct-link">{{ a.accountType }} · {{ a.accountNumber }}</a>
+        <a [routerLink]="['/accounts', a.id]" class="acct-link">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</a>
         <div class="muted">{{ 'accounts.balance' | t }}: {{ a.balance | number:'1.2-2' }} {{ 'common.egp' | t }}</div>
       </div>
       <div class="row-actions">

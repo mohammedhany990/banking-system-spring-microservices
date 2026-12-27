@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, Beneficiary } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-transfer',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
   template: `
   <h1>{{ 'transfer.title' | t }}</h1>
 
@@ -22,13 +23,13 @@ import { TranslatePipe } from '../../core/translate.pipe';
 
     <label>{{ (mode === 'transfer' ? 'common.from' : 'common.account') | t }}
       <select [(ngModel)]="fromAccountId">
-        <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }} ({{ a.balance | number:'1.2-2' }})</option>
+        <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }} ({{ a.balance | number:'1.2-2' }})</option>
       </select>
     </label>
 
     <label *ngIf="mode === 'transfer'">{{ 'common.to' | t }}
       <select [(ngModel)]="toAccountId">
-        <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ 'transfer.toMyAccount' | t }}: {{ a.accountType }} · {{ a.accountNumber }}</option>
+        <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ 'transfer.toMyAccount' | t }}: {{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         <option *ngFor="let b of beneficiaries" [ngValue]="b.accountId">{{ b.nickname }} · {{ b.accountNumber }}</option>
       </select>
     </label>

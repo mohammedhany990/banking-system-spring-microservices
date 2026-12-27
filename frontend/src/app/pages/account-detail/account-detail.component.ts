@@ -4,15 +4,16 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { BankingService, Account, Page, TransactionItem } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-account-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe],
   template: `
   <a routerLink="/accounts" class="muted">← {{ 'common.back' | t }}</a>
   <div *ngIf="account">
-    <h1>{{ account.accountType }} · {{ account.accountNumber }}</h1>
+    <h1>{{ account.accountType | label:'accountType' }} · {{ account.accountNumber }}</h1>
     <div class="stat-card total">
       <div class="stat-label">{{ 'accounts.balance' | t }}</div>
       <div class="stat-value">{{ account.balance | number:'1.2-2' }} <span>{{ 'common.egp' | t }}</span></div>
@@ -35,7 +36,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
             <td>{{ tx.transactionDate | date:'yyyy-MM-dd HH:mm' }}</td>
             <td>{{ tx.transactionType }} · {{ tx.referenceNumber }}</td>
             <td [class.neg]="tx.transactionType !== 'DEPOSIT'"><span class="amount-cell">{{ tx.transactionType === 'DEPOSIT' ? '+' : '-' }}{{ tx.amount | number:'1.2-2' }}</span></td>
-            <td><span class="badge" [class.off]="tx.transactionStatus !== 'SUCCESS'">{{ tx.transactionStatus }}</span></td>
+            <td><span class="badge" [class.off]="tx.transactionStatus !== 'SUCCESS'">{{ tx.transactionStatus | label:'txnStatus' }}</span></td>
           </tr>
         </tbody>
       </table>

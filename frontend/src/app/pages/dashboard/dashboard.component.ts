@@ -4,11 +4,12 @@ import { RouterModule } from '@angular/router';
 import { AuthService, UserProfile } from '../../core/auth.service';
 import { BankingService, Account, TransactionItem } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslatePipe],
+  imports: [CommonModule, RouterModule, TranslatePipe, LabelPipe],
   template: `
   <div *ngIf="profile">
     <h1>{{ 'dashboard.welcome' | t }}, {{ firstName }}</h1>
@@ -20,7 +21,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
         <div class="stat-value">{{ totalBalance | number:'1.2-2' }} <span>{{ 'common.egp' | t }}</span></div>
       </div>
       <div class="stat-card" *ngFor="let a of accounts">
-        <div class="stat-label">{{ a.accountType }} · {{ a.accountNumber }}</div>
+        <div class="stat-label">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</div>
         <div class="stat-value small">{{ a.balance | number:'1.2-2' }} {{ 'common.egp' | t }}</div>
       </div>
     </div>

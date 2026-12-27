@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, Loan, LoanQuote, RepaymentScheduleEntry } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-loans',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
   template: `
   <h1>{{ 'loans.title' | t }}</h1>
 
@@ -32,7 +33,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
     <div class="form-row">
       <label>{{ 'loans.disburseAccount' | t }}
         <select [(ngModel)]="applyAccountId">
-          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
       <label>{{ 'loans.amount' | t }}<input type="number" min="1" [(ngModel)]="applyAmount"></label>
@@ -51,7 +52,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
         <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ 'loans.appliedOn' | t }} {{ l.createdAt | date:'yyyy-MM-dd' }}</span>
       </div>
       <div class="row-actions">
-        <span class="badge" [class.off]="l.status !== 'APPROVED'">{{ l.status }}</span>
+        <span class="badge" [class.off]="l.status !== 'APPROVED'">{{ l.status | label:'loanStatus' }}</span>
         <button class="link" (click)="toggleSchedule(l.id)">{{ 'loans.schedule' | t }}</button>
       </div>
     </div>
@@ -62,7 +63,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
           <td>{{ i + 1 }}</td>
           <td>{{ s.dueDate | date:'yyyy-MM-dd' }}</td>
           <td>{{ s.amountDue | number:'1.2-2' }}</td>
-          <td><span class="badge" [class.off]="s.status !== 'PAID'">{{ s.status }}</span></td>
+          <td><span class="badge" [class.off]="s.status !== 'PAID'">{{ s.status | label:'repaymentStatus' }}</span></td>
         </tr>
       </tbody>
     </table>

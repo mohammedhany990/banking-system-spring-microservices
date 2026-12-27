@@ -5,18 +5,19 @@ import { RouterModule } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { BankingService, Account } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-statements',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe],
   template: `
   <h1>{{ 'statements.title' | t }}</h1>
   <div class="panel">
     <div class="form-row">
       <label>{{ 'statements.pick' | t }}
         <select [(ngModel)]="accountId">
-          <option *ngFor="let a of accounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of accounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
       <label>{{ 'statements.start' | t }}<input type="date" [(ngModel)]="from"></label>

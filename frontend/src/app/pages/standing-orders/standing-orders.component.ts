@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, StandingOrder } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-standing-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
   template: `
   <h1>{{ 'so.title' | t }}</h1>
 
@@ -17,12 +18,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
     <div class="form-row">
       <label>{{ 'so.fromAccount' | t }}
         <select [(ngModel)]="fromAccountId">
-          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
       <label>{{ 'so.toAccount' | t }}
         <select [(ngModel)]="toAccountId">
-          <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
     </div>
@@ -46,14 +47,14 @@ import { TranslatePipe } from '../../core/translate.pipe';
     <div class="row-between">
       <div>
         <strong>{{ o.amount | number:'1.2-2' }} {{ 'common.egp' | t }}</strong>
-        <span class="muted"> · {{ o.frequency }} · {{ o.description }}</span>
+        <span class="muted"> · {{ o.frequency | label:'frequency' }} · {{ o.description }}</span>
         <div class="muted small-text">
           {{ 'so.nextRun' | t }}: {{ o.nextExecutionDate | date:'yyyy-MM-dd' }}
           <span *ngIf="o.lastExecutedDate"> · {{ 'so.lastRun' | t }}: {{ o.lastExecutedDate | date:'yyyy-MM-dd' }}</span>
         </div>
       </div>
       <div class="row-actions">
-        <span class="badge" [class.off]="!o.active">{{ o.active ? 'Active' : 'Stopped' }}</span>
+        <span class="badge" [class.off]="!o.active">{{ (o.active ? 'so.active' : 'so.stopped') | t }}</span>
         <button class="link" *ngIf="o.active" (click)="cancel(o.id)">{{ 'common.cancel' | t }}</button>
       </div>
     </div>

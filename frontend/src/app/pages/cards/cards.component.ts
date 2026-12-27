@@ -5,11 +5,12 @@ import { forkJoin, of } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, BankCard } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-cards',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
   template: `
   <h1>{{ 'cards.title' | t }}</h1>
 
@@ -18,7 +19,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
     <div class="form-row">
       <label>{{ 'common.account' | t }}
         <select [(ngModel)]="newAccountId">
-          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
       <label>{{ 'cards.network' | t }}
@@ -30,9 +31,9 @@ import { TranslatePipe } from '../../core/translate.pipe';
       </label>
       <label>{{ 'cards.type' | t }}
         <select [(ngModel)]="newType">
-          <option value="DEBIT">Debit</option>
-          <option value="CREDIT">Credit</option>
-          <option value="PAYROLL">Payroll</option>
+          <option value="DEBIT">{{ 'cardType.debit' | t }}</option>
+          <option value="CREDIT">{{ 'cardType.credit' | t }}</option>
+          <option value="PAYROLL">{{ 'cardType.payroll' | t }}</option>
         </select>
       </label>
       <button class="inline-btn" (click)="issue()" [disabled]="!newAccountId">{{ 'common.submit' | t }}</button>
@@ -46,7 +47,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
       <div class="bc-top">
         <span class="bc-brand">Hany Bank</span>
         <span class="bc-network">{{ c.cardNetwork }}</span>
-        <span class="badge" [class.off]="c.status !== 'ACTIVE'">{{ c.status }}</span>
+        <span class="badge" [class.off]="c.status !== 'ACTIVE'">{{ c.status | label:'cardStatus' }}</span>
       </div>
       <div class="bc-chip" aria-hidden="true"></div>
       <div class="bc-number" dir="ltr">{{ c.cardNumber }}</div>

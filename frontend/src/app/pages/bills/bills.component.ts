@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, Biller, BillPayment } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { LabelPipe } from '../../core/label.pipe';
 
 @Component({
   selector: 'app-bills',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
   template: `
   <h1>{{ 'bills.title' | t }}</h1>
 
@@ -21,7 +22,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
       </label>
       <label>{{ 'common.account' | t }}
         <select [(ngModel)]="accountId">
-          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType }} · {{ a.accountNumber }}</option>
+          <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
     </div>
@@ -44,7 +45,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
           <td>{{ p.billerName }}</td>
           <td>{{ p.billReference }}</td>
           <td>{{ p.amount | number:'1.2-2' }}</td>
-          <td><span class="badge" [class.off]="p.status !== 'SUCCESS'">{{ p.status }}</span></td>
+          <td><span class="badge" [class.off]="p.status !== 'SUCCESS'">{{ p.status | label:'billStatus' }}</span></td>
         </tr>
       </tbody>
     </table>
