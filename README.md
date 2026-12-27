@@ -36,7 +36,7 @@ Two modules are shared libraries rather than processes: `contract` (the response
 2. The gateway verifies the access token's signature and expiry. It removes any `X-User-Name`, `X-User-Id`, `X-Customer-Id` or `X-User-Role` the caller sent, and it removes `X-Internal-Service-Token` as well, so a client cannot pass off an identity of its own choosing or borrow the bank's own identity. The open paths are exact matches: registration, login, refresh, the two password-reset calls, and the two actuator endpoints a health check needs. The API documentation and the metrics scrape are not among them: see [Developer endpoints](#developer-endpoints).
 3. The gateway forwards to a service it names itself, from a route table in its own configuration, with the prefix removed, so `account-service` receives `/api/v1/accounts`. It does not build routes out of the registry, so registering an instance under an existing service name buys an attacker nothing.
 4. The service verifies the same token again with the shared secret (`TokenVerifier`) and builds the caller from the claims. The gateway's headers are not what the decision rests on. Every ownership check compares that caller with the row being read or written; `ADMIN` bypasses the ownership check and nothing else.
-5. Calls the bank makes to itself, with no customer behind them, carry `X-Internal-Service-Token` and are recognised by `InternalCallFilter` as the `SERVICE` role. That covers registration creating a customer before the customer can sign in, and the scheduled run of a transfer. A service refuses to start without `INTERNAL_SERVICE_TOKEN`, because a missing secret would surface later as a 403 that looks like somebody else's bug.
+5. Calls the bank makes to itself, with no customer behind them, carry `X-Internal-Service-Token` and are recognised by `InternalCallFilter` as the `SERVICE` role. That covers registration creating a customer before the customer can sign in, and the scheduled run of a transfer. A service refuses to start without that secret, because a missing one would surface later as a 403 that looks like somebody else's bug; compose generates it on first start if you do not supply it.
 6. A failure comes back in one shape with a stable code. The Angular client maps the code to a sentence in the reader's language.
 
 ### The response contract
@@ -96,18 +96,23 @@ Requirements: Docker with the compose plugin, and enough memory for ten JVMs plu
 ```bash
 git clone https://github.com/mohammedhany990/banking-system-spring-microservices.git
 cd banking-system-spring-microservices
-cp .env.example .env      # then fill in the secrets below
 docker compose up --build
 ```
 
-Set these in `.env` before the first start:
+There is no setup step and no `.env` to fill in. On the first start a `secrets-init` service generates the secrets the repository cannot ship with, the JWT signing secret, the internal service token and the token the notification service checks, writes them into the `banking-secrets` volume, and every service reads them from there. A restart keeps the same secrets, so tokens already issued stay valid.
 
-| Variable | Why it matters |
+To set your own values, copy `.env.example` to `.env` and fill them in. Two rules apply to a secret you supply: shorter than 32 characters stops the stack, and a value this repository publishes (anything starting `change-me`, the old `banking-internal-dev-token`, the old dev-mode signing key) is refused outright, because a secret everyone can read lets anyone sign a token every service believes.
+
+| Variable | What it does |
 |---|---|
-| `JWT_SECRET` | Signs and verifies every access token. At least 32 characters; a shorter one stops the services at startup unless dev mode is on. It has no default, so this is the one value you must supply. |
-| `ADMIN_PASSWORD` | Password of the `admin` account seeded on the user service's first boot. If it is blank, no admin is created at all, so set it if you want to sign in as an administrator. |
+| `JWT_SECRET` | Signs and verifies every access token. Empty means generate one on first start. |
+| `INTERNAL_SERVICE_TOKEN` | The secret one service presents to another when it calls on the bank's own business. Empty means generate one. |
+| `INTERNAL_NOTIFICATION_TOKEN` | The secret a service presents when it asks the notification service to send an email. Empty means generate one. |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | The demo administrator seeded on first boot. The defaults are in `.env.example`. |
+| `REDIS_PASSWORD` | Redis, which holds the password-reset codes. |
+| `NOTIFICATION_EMAIL_ENABLED` | `true` by default, so mail goes to Mailhog. |
 
-The rest of `.env.example` has a working default for a local run, and compose supplies it when the variable is missing: `INTERNAL_SERVICE_TOKEN` (`banking-internal-dev-token`), `REDIS_PASSWORD`, `DB_USERNAME`/`DB_PASSWORD`, `RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD`, `MAIL_*` (pointed at Mailhog), `NOTIFICATION_EMAIL_ENABLED` (true, into Mailhog), `ALLOWED_ORIGINS`, `JWT_ACCESS_TOKEN_MS`, `BANKING_DEV_MODE` (leave `false`). A real deployment sets its own values for all of them, the internal token included. `.env` is gitignored; the repository carries no credentials.
+Only three things answer on your machine: the app on 4200, the gateway on 8888, and the infrastructure on loopback addresses (`127.0.0.1`) so a database client can reach Postgres and nothing on the network can. The seven services publish no host ports at all; they are reachable by container name inside the compose network.
 
 Redis and RabbitMQ are part of the stack, not optional extras. Redis holds the six-digit password-reset code: ten-minute life, sixty-second resend cooldown, and five wrong attempts destroy it, all inside Lua scripts so two requests cannot race. The code itself is stored as a hash, not as the digits. RabbitMQ carries notification messages: the consumer retries three times with backoff and republishes to `notification.dlq` when it gives up, so a mail server that is down does not lose the in-app notification.
 
@@ -124,7 +129,7 @@ Once it is up:
 
 Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves the computer.
 
-There is one seeded account: the administrator, username `admin` and email `admin@banking.local` unless `ADMIN_USERNAME` or `ADMIN_EMAIL` says otherwise, with the password from `ADMIN_PASSWORD`. No customer is seeded; register one from the app and open an account.
+There is one seeded account, the demo administrator: sign in as `admin` with the password `12345678`, and its email address is `admin@admin.com`. Both values come from compose (`ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`) and can be changed in `.env` before the first start; once an administrator exists, the seeder leaves it alone. Started outside compose with no `ADMIN_PASSWORD`, the user service seeds no administrator at all. No customer is seeded; register one from the app and open an account.
 
 ## Features
 
@@ -212,7 +217,7 @@ There is one seeded account: the administrator, username `admin` and email `admi
 - **Card payments are decided by the server.** `AuthorisationPolicy` reads the stored card and answers status, expiry, international use, per-payment limit, period limit, in that order, before any money moves. Hiding a control on the screen stops nothing.
 - **Roles are checked where the data is.** Admin-only operations (listing all accounts, cross-account transaction search, loan approval, cheque book and detail-change decisions, the full audit log) check `ADMIN` inside the service that owns the row.
 - **No secrets in responses.** Card numbers are masked, the CVV is not stored, the PIN is never returned, refresh tokens are never returned in a list, and passwords are BCrypt hashes.
-- **The JWT secret is guarded.** A secret shorter than 32 characters stops the service at startup unless `BANKING_DEV_MODE=true`, which exists for local runs only.
+- **The signing secret is not in the repository, and a weak one is refused.** Compose generates it on first start and keeps it in a volume. A supplied value shorter than 32 characters, or one this repository publishes, stops the stack rather than quietly signing tokens with a secret everybody can read. Each service reads the secret from the environment or from the file compose generated, and refuses to start without one.
 - **Every failure is one class.** Each failure a person can cause is an `ApiFailure` subclass carrying its status and code; one advice per service turns those, validation errors and unexpected exceptions into the envelope. An unexpected exception answers `INTERNAL_ERROR` with nothing internal in the body.
 
 ## Known limitations
