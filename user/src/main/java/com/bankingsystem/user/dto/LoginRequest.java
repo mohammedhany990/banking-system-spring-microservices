@@ -12,8 +12,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class LoginRequest {
 
-    @NotBlank(message = "Username is required")
-    private String username;
+    @NotBlank(message = "Email is required")
+    @jakarta.validation.constraints.Email(message = "Enter a valid email address")
+    private String email;
 
     @NotBlank(message = "Password is required")
     private String password;

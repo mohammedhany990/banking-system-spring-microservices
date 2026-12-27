@@ -56,7 +56,7 @@ jobs:
           bash db/migration-proof.sh
       - name: Start the full stack
         run: |
-          JWT_SECRET=ci-e2e-secret-key-0123456789abcdef0123456789 BANKING_DEV_MODE=true ADMIN_PASSWORD=ci-admin-secret-0123456789 docker compose up -d
+          JWT_SECRET=ci-e2e-secret-key-0123456789abcdef0123456789 BANKING_DEV_MODE=true ADMIN_PASSWORD=12345678 docker compose up -d
       - name: Wait for infrastructure
         run: |
           for i in $(seq 1 30); do
@@ -73,7 +73,7 @@ jobs:
           for i in $(seq 1 40); do
             code=$(curl -s -o reg.json -w "%{http_code}" -X POST http://localhost:8888/user-service/api/v1/auth/register \
               -H "Content-Type: application/json" \
-              -d '{"fullName":"CI Smoke","username":"cismoke","email":"ci@example.com","password":"Passw0rd!123"}' || echo 000)
+              -d '{"fullName":"CI Smoke","email":"ci@example.com","password":"Passw0rd!123"}' || echo 000)
             if [ "$code" = "200" ] || [ "$code" = "201" ]; then ok=1; break; fi
             echo "attempt $i: HTTP $code - services still starting"; sleep 10
           done
@@ -83,12 +83,12 @@ jobs:
           for i in $(seq 1 10); do
             token=$(curl -s -X POST http://localhost:8888/user-service/api/v1/auth/login \
               -H "Content-Type: application/json" \
-              -d '{"username":"cismoke","password":"Passw0rd!123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])" 2>/dev/null || echo "")
+              -d '{"email":"ci@example.com","password":"Passw0rd!123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])" 2>/dev/null || echo "")
             [ -n "$token" ] && break
             sleep 5
           done
           [ -n "$token" ]
-          curl -fsS -H "Authorization: Bearer $token" http://localhost:8888/user-service/api/v1/auth/me | grep -q cismoke
+          curl -fsS -H "Authorization: Bearer $token" http://localhost:8888/user-service/api/v1/auth/me | grep -q ci@example.com
           fe=0
           for i in $(seq 1 12); do
             fcode=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:4200/ || echo 000)
@@ -143,7 +143,7 @@ jobs:
         run: |
           token=$(curl -s -X POST http://localhost:8888/user-service/api/v1/auth/login \
             -H "Content-Type: application/json" \
-            -d '{"username":"cismoke","password":"Passw0rd!123"}' \
+            -d '{"email":"ci@example.com","password":"Passw0rd!123"}' \
             | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
           # A call that must fail, so there is a failure to count.
           curl -s -o /dev/null -H "Authorization: Bearer $token" \

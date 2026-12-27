@@ -53,16 +53,13 @@ public class UserService {
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
-        if (userRepository.existsByUsername(request.getUsername())) {
-            throw new UsernameTakenException(request.getUsername());
-        }
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new EmailTakenException(request.getEmail());
         }
 
         User user = User.builder()
                 .fullName(request.getFullName())
-                .username(request.getUsername())
+                .username(request.getEmail())
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(Role.CUSTOMER)
@@ -98,10 +95,10 @@ public class UserService {
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+                    new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
         } catch (AuthenticationException e) {
-            User known = userRepository.findByUsername(request.getUsername()).orElse(null);
-            signInHistory.record(request.getUsername(), known, false, failureCodeOf(e), device);
+            User known = userRepository.findByEmailIgnoreCase(request.getEmail()).orElse(null);
+            signInHistory.record(request.getEmail(), known, false, failureCodeOf(e), device);
             throw e;
         }
 
@@ -112,7 +109,7 @@ public class UserService {
                 throw new TotpRequiredException();
             }
             if (!totpService.verifyCode(user.getTotpSecret(), request.getTotpCode())) {
-                signInHistory.record(request.getUsername(), user, false, "INVALID_TOTP_CODE", device);
+                signInHistory.record(request.getEmail(), user, false, "INVALID_TOTP_CODE", device);
                 auditService.record(user, "LOGIN_FAILED", "Invalid authenticator code");
                 throw new InvalidTotpCodeException();
             }
@@ -120,7 +117,7 @@ public class UserService {
 
         boolean newDevice = sessionService.isNewDevice(user.getId(), device);
         DeviceSession session = sessionService.open(user, device);
-        signInHistory.record(request.getUsername(), user, true, null, device);
+        signInHistory.record(request.getEmail(), user, true, null, device);
         auditService.record(user, "LOGIN_SUCCESS", "Signed in from " + device.label());
         if (newDevice) {
             securityNotice.newDevice(user, device.label(), device.roughLocation());

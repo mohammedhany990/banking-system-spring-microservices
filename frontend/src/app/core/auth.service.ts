@@ -68,7 +68,7 @@ export class AuthService {
     return id ? Number(id) : null;
   }
 
-  register(fullName: string, username: string, email: string, password: string) {
+  register(fullName: string, email: string, password: string) {
     return this.api.post<UserProfile>('/user-service/api/v1/auth/register', { fullName, username, email, password });
   }
 
@@ -80,10 +80,10 @@ export class AuthService {
     return this.api.post<void>('/user-service/api/v1/auth/reset-password', { email, code, newPassword });
   }
 
-  login(username: string, password: string, totpCode?: string) {
+  login(email: string, password: string, totpCode?: string) {
     return this.http.post<{ success: boolean; message: string; data: LoginResponse }>(
       `${API}/user-service/api/v1/auth/login`,
-      { username, password, totpCode, clientTimeZone: browserTimeZone() }).pipe(
+      { email, password, totpCode, clientTimeZone: browserTimeZone() }).pipe(
       tap(r => {
         if (r.success && r.data) {
           this.store(r.data);

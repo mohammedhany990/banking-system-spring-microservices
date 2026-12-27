@@ -10,11 +10,10 @@ import { test, expect, Page, request } from '@playwright/test';
 const RUN = Date.now().toString(36);
 const CUSTOMER = {
   fullName: 'Admin Queue Tester',
-  username: `adm${RUN}`,
   email: `adm${RUN}@example.com`,
   password: 'Admin!2345',
 };
-const ADMIN = { username: 'admin', password: process.env.ADMIN_PASSWORD || 'ci-admin-secret-0123456789' };
+const ADMIN = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
 const APPROVAL_REASON = 'Salary certificate checked';
 const FREEZE_REASON = 'Suspected fraud reported by the customer';
 
@@ -22,9 +21,9 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `e2e/screenshots/${name}.png`, fullPage: true });
 }
 
-async function signIn(page: Page, username: string, password: string) {
+async function signIn(page: Page, email: string, password: string) {
   await page.goto('/login');
-  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
@@ -35,13 +34,13 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   const api = await request.newContext({ baseURL: base });
 
   const registered = await api.post('/user-service/api/v1/auth/register', {
-    data: { fullName: CUSTOMER.fullName, username: CUSTOMER.username, email: CUSTOMER.email, password: CUSTOMER.password },
+    data: { fullName: CUSTOMER.fullName, email: CUSTOMER.email, password: CUSTOMER.password },
   });
   expect(registered.ok()).toBeTruthy();
   const customerId: number = (await registered.json()).data.customerId;
 
   const signInAsCustomer = await api.post('/user-service/api/v1/auth/login', {
-    data: { username: CUSTOMER.username, password: CUSTOMER.password, clientTimeZone: 'Africa/Cairo' },
+    data: { email: CUSTOMER.email, password: CUSTOMER.password, clientTimeZone: 'Africa/Cairo' },
   });
   const customerToken = (await signInAsCustomer.json()).data.accessToken;
 
@@ -54,7 +53,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   expect(pendingAccount.openingStatus).toBe('PENDING_REVIEW');
   expect(pendingAccount.active).toBe(false);
 
-  await signIn(page, ADMIN.username, ADMIN.password);
+  await signIn(page, ADMIN.email, ADMIN.password);
 
   // The admin area has its own frame and its own navigation.
   await page.goto('/admin');
@@ -85,7 +84,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
 
   // The customer file, and freezing them with a reason.
   await page.locator('.admin-nav a', { hasText: 'Customers' }).click();
-  await page.getByPlaceholder('Name, username or email').fill(CUSTOMER.username);
+  await page.getByPlaceholder('Name or email').fill(CUSTOMER.email);
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('button', { name: 'Open file' }).first().click();
   await expect(page.getByRole('heading', { name: new RegExp(CUSTOMER.fullName) })).toBeVisible();
@@ -116,7 +115,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
 
   // A customer cannot reach the admin area at all.
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await signIn(page, CUSTOMER.username, CUSTOMER.password);
+  await signIn(page, CUSTOMER.email, CUSTOMER.password);
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/$/);
 });

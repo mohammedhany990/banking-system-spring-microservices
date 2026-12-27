@@ -56,4 +56,13 @@ insert into loans (id, customer_id, bank_account_id, amount, term_in_months, int
 select setval(pg_get_serial_sequence('loans', 'id'), 900002);
 SQL
 
+psql_db userdb <<'SQL'
+-- The administrator an old install already has: a username login and a local-domain email.
+-- The seeder must repair this row to the documented login rather than add a second administrator.
+insert into users (id, full_name, username, email, password, role, customer_id, active, totp_enabled) values
+    (900001, 'Old Administrator', 'admin', 'admin@banking.local',
+     '$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5B0U0i5xqgB5eZbXe0mYqZ9nGm3Hy', 'ADMIN', null, true, false);
+select setval(pg_get_serial_sequence('users', 'id'), 900001);
+SQL
+
 echo "Pre-Flyway database seeded"

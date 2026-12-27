@@ -263,7 +263,11 @@ services:
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:-}
       BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # The administrator the demo ships with. Change it in .env if you want another one;
+      # the service repairs the existing administrator to whatever is configured here.
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin@admin.com}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@admin.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-12345678}
       JWT_ACCESS_TOKEN_MS: ${JWT_ACCESS_TOKEN_MS:-900000}
       PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
       REDIS_HOST: redis

@@ -10,7 +10,6 @@ import { test, expect, Page, request } from '@playwright/test';
 const RUN = Date.now().toString(36);
 const USER = {
   fullName: 'Security Tester',
-  username: `sec${RUN}`,
   email: `sec${RUN}@example.com`,
   password: 'Security!234',
 };
@@ -27,19 +26,19 @@ test('security: devices, attempts, and a password change', async ({ page }) => {
 
   // A customer with two sessions: this browser, and a phone that signed in through the API.
   const registered = await api.post('/user-service/api/v1/auth/register', {
-    data: { fullName: USER.fullName, username: USER.username, email: USER.email, password: USER.password },
+    data: { fullName: USER.fullName, email: USER.email, password: USER.password },
   });
   expect(registered.ok()).toBeTruthy();
 
   const phoneSignIn = await api.post('/user-service/api/v1/auth/login', {
-    data: { username: USER.username, password: USER.password, clientTimeZone: 'Africa/Cairo' },
+    data: { email: USER.email, password: USER.password, clientTimeZone: 'Africa/Cairo' },
     headers: { 'User-Agent': SECOND_DEVICE },
   });
   expect(phoneSignIn.ok()).toBeTruthy();
   const phoneTokens = await phoneSignIn.json();
 
   await page.goto('/login');
-  await page.getByLabel('Username').fill(USER.username);
+  await page.getByLabel('Email').fill(USER.email);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
@@ -84,11 +83,11 @@ test('security: devices, attempts, and a password change', async ({ page }) => {
 
   // The new password works and the old one does not.
   const oldPassword = await api.post('/user-service/api/v1/auth/login', {
-    data: { username: USER.username, password: USER.password },
+    data: { email: USER.email, password: USER.password },
   });
   expect(oldPassword.status()).toBe(401);
   const newPassword = await api.post('/user-service/api/v1/auth/login', {
-    data: { username: USER.username, password: NEW_PASSWORD },
+    data: { email: USER.email, password: NEW_PASSWORD },
   });
   expect(newPassword.ok()).toBeTruthy();
 });

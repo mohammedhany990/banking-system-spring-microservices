@@ -35,8 +35,8 @@ import { TranslateService } from '../../core/translate.service';
         <h1>{{ 'auth.login.title' | t }}</h1>
         <p class="muted">{{ 'auth.login.subtitle' | t }}</p>
         <form (ngSubmit)="submit()">
-          <label>{{ 'auth.username' | t }}
-            <input [(ngModel)]="username" name="username" required autocomplete="username">
+          <label>{{ 'auth.email' | t }}
+            <input [(ngModel)]="email" name="email" type="email" required autocomplete="email">
           </label>
           <label>{{ 'auth.password' | t }}
             <input [(ngModel)]="password" name="password" type="password" required autocomplete="current-password">
@@ -59,7 +59,7 @@ export class LoginComponent {
   private router = inject(Router);
   translate = inject(TranslateService);
 
-  username = '';
+  email = '';
   password = '';
   totpCode = '';
   needsTotp = false;
@@ -69,7 +69,7 @@ export class LoginComponent {
   submit() {
     this.loading = true;
     this.errorKey = '';
-    this.auth.login(this.username, this.password, this.totpCode || undefined).subscribe({
+    this.auth.login(this.email, this.password, this.totpCode || undefined).subscribe({
       next: () => this.router.navigate(['/']),
       error: err => {
         this.loading = false;

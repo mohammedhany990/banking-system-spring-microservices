@@ -103,7 +103,7 @@ Every image below was captured by the Playwright journey that runs in CI against
 Prerequisites: Docker with the compose plugin.
 
 ```bash
-cp .env.example .env        # then edit .env: set JWT_SECRET and ADMIN_PASSWORD
+cp .env.example .env        # then edit .env: set JWT_SECRET (the admin login has a default)
 docker compose up --build
 ```
 
@@ -115,7 +115,20 @@ Then open:
 - **Mailhog (local email):** http://localhost:8025
 - **RabbitMQ console:** http://localhost:15672
 
-An admin user is seeded on first boot: username `admin`, password from `ADMIN_PASSWORD` in `.env`.
+### Accounts you can sign in with
+
+| Who | Sign in with | Password |
+|---|---|---|
+| Administrator (the back office at `/admin`) | `admin@admin.com` | `12345678` |
+| Customer | create one on `/register` | what you choose |
+
+A customer signs in with their email address and password; the sign-in screen asks for nothing else.
+There is no username to remember, and no separate username field on the registration form.
+
+The administrator is seeded by the user service and **repaired on every boot**: if an administrator
+already exists, that account is moved to the login above rather than a second administrator
+appearing beside it. Change `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` to seed a
+different one; the values above are the defaults, and they are what the browser test signs in with.
 
 Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves your computer. A real deployment sets `NOTIFICATION_EMAIL_ENABLED=false` and the `MAIL_*` variables for its own SMTP account.
 
@@ -126,7 +139,8 @@ Every setting is an environment variable documented in `.env.example`. The compo
 | Variable | Purpose | Default |
 |---|---|---|
 | `JWT_SECRET` | JWT signing secret (required in production) | none |
-| `ADMIN_PASSWORD` | Seeded admin password | none |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` | Seeded administrator login | `admin@admin.com` |
+| `ADMIN_PASSWORD` | Seeded administrator password | `12345678` |
 | `BANKING_DEV_MODE` | Relaxes the JWT secret startup guard for local dev | `false` |
 | `NOTIFICATION_EMAIL_ENABLED` | Send notification emails, into MailHog locally | `true` |
 | `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailhog locally) | `mailhog:1025` |
