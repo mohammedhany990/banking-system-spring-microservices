@@ -41,7 +41,7 @@ class AdminLoanEndpointsRefuseCustomerTokenTest {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new AdminLoanController(mock(AdminLoanService.class), mock(LoanAuditTrail.class)))
                 .setControllerAdvice(new LoanFailureAdvice(new SimpleMeterRegistry()))
-                .addFilters(new IdentityFilter(new TokenVerifier(SECRET, false)))
+                .addFilters(new IdentityFilter(new TokenVerifier(SECRET)))
                 .build();
     }
 
