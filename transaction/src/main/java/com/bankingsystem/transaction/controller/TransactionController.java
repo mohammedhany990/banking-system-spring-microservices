@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.bankingsystem.transaction.dto.AccountStatementResponse;
 import com.bankingsystem.transaction.dto.DepositRequest;
 import com.bankingsystem.transaction.dto.LoanMoneyRequest;
 import com.bankingsystem.transaction.dto.TransactionDateRangeRequest;
@@ -169,6 +170,19 @@ public class TransactionController {
                 .build());
     }
 
+    @GetMapping("/account/{accountId}/statement-detail")
+    public ResponseEntity<ApiResponse<AccountStatementResponse>> getAccountStatementDetail(
+            @PathVariable Long accountId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+            @RequestParam(defaultValue = "500") int limit) {
+        return ResponseEntity.ok(ApiResponse.<AccountStatementResponse>builder()
+                .success(true)
+                .message("Statement fetched successfully")
+                .data(transactionService.getAccountStatement(accountId, from, to, limit))
+                .build());
+    }
+
     @GetMapping("/account/{accountId}/statement")
     public ResponseEntity<String> getAccountStatement(
             @PathVariable Long accountId,
@@ -178,7 +192,7 @@ public class TransactionController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=statement-" + accountId + ".csv")
-                .contentType(MediaType.parseMediaType("text/csv"))
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
                 .body(csv);
     }
 

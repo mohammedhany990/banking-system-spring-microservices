@@ -2,34 +2,30 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { BankingService, Account, Page, TransactionItem } from '../../core/banking.service';
+import { BankingService, Account, AccountStatement, StatementLine } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { TranslateService } from '../../core/translate.service';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
-
-interface StatementRow {
-  date: string;
-  type: string;
-  reference: string;
-  amount: number;
-  signed: number;
-  status: string;
-  runningBalance: number;
-}
+import { errorKey } from '../../core/api-error';
 
 interface StatementPage {
   number: number;
-  rows: StatementRow[];
+  rows: StatementLine[];
 }
 
 /**
- * A statement laid out for paper, built from the same data the account page shows.
+ * A statement laid out for paper, built from the server's own statement figures.
  *
  * The PDF comes from the browser's own print engine, which is the only thing here that shapes
  * Arabic correctly: a server-side PDF library renders Arabic letters unjoined and in the wrong
  * order. The page is paginated here rather than left to the browser, so every page carries its
- * own number and its own header, and the running balance is computed from the opening balance
- * of the period rather than only showing what happens to be on screen.
+ * own number and its own header.
+ *
+ * The opening balance, the running balance and the closing balance all come from the server,
+ * which reads them from the account's whole ledger. The page never works them out from the rows
+ * it happens to hold: a statement that silently starts its balance column from the wrong figure
+ * is worse than no statement, because the numbers look right.
  */
 @Component({
   selector: 'app-statement',
@@ -59,9 +55,15 @@ interface StatementPage {
       <span>{{ 'statements.period' | t }}:</span>
       <span *ngIf="from || to">{{ (from || '…') | localDate }} — {{ (to || '…') | localDate }}</span>
       <span *ngIf="!from && !to">{{ 'statements.allTime' | t }}</span>
-      <span class="spacer"></span>
-      <span *ngIf="account">{{ 'statements.closingBalance' | t }}: {{ account.balance | money }}</span>
     </div>
+
+    <div class="statement-summary" *ngIf="statement">
+      <span>{{ 'statements.openingBalance' | t }}: <strong class="num">{{ statement.openingBalance | money }}</strong></span>
+      <span>{{ 'statements.closingBalance' | t }}: <strong class="num">{{ statement.closingBalance | money }}</strong></span>
+    </div>
+
+    <p class="statement-notice" *ngIf="statement && statement.truncated">{{ truncatedNotice() }}</p>
+    <p class="error" *ngIf="loadError">{{ loadError | t }}</p>
 
     <table class="table statement-table">
       <thead><tr>
@@ -75,16 +77,16 @@ interface StatementPage {
       <tbody>
         <tr *ngFor="let row of sheet.rows">
           <td>{{ row.date | localDate:'datetime' }}</td>
-          <td>{{ row.type | label:'txnType' }}</td>
+          <td>{{ row.description || (row.type | label:'txnType') }}</td>
           <td class="num">{{ row.reference | acctNo }}</td>
-          <td class="num">{{ row.amount | money:(row.signed > 0 ? '+' : '-') }}</td>
-          <td class="num">{{ row.runningBalance | money }}</td>
+          <td class="num" [class.neg]="row.signedAmount < 0">{{ row.amount | money:(row.signedAmount < 0 ? '-' : '+') }}</td>
+          <td class="num">{{ row.balance | money }}</td>
           <td>{{ row.status | label:'txnStatus' }}</td>
         </tr>
       </tbody>
     </table>
 
-    <p class="muted" *ngIf="rows.length === 0">{{ 'common.none' | t }}</p>
+    <p class="muted" *ngIf="statement && statement.rows.length === 0 && !loadError">{{ 'common.none' | t }}</p>
 
     <footer class="statement-foot">
       <span>{{ 'statements.footNote' | t }}</span>
@@ -97,61 +99,56 @@ export class StatementComponent implements OnInit {
 
   private route = inject(ActivatedRoute);
   private banking = inject(BankingService);
+  private translate = inject(TranslateService);
 
   account: Account | null = null;
-  rows: StatementRow[] = [];
+  statement: AccountStatement | null = null;
   pages: StatementPage[] = [];
   from = '';
   to = '';
+  loadError = '';
 
   ngOnInit() {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     const query = this.route.snapshot.queryParamMap;
     this.from = query.get('from') || '';
     this.to = query.get('to') || '';
-    this.banking.getAccount(id).subscribe(a => {
-      this.account = a;
-      this.loadRows(id);
-    });
+    this.banking.getAccount(id).subscribe(a => this.account = a);
+    this.loadRows(id);
   }
 
   print() {
     window.print();
   }
 
+  /** The server caps the rows it sends; a statement that hides that would look complete and not be. */
+  truncatedNotice(): string {
+    const statement = this.statement;
+    if (!statement || !statement.truncated) {
+      return '';
+    }
+    return this.translate.t('statements.truncated')
+      .replace('{shown}', String(statement.returnedRows))
+      .replace('{total}', String(statement.totalRows));
+  }
+
   private loadRows(id: number) {
-    this.banking.history(id, this.asIso(this.from), this.asIso(this.to, true), 0, 200)
-      .subscribe((page: Page<TransactionItem>) => {
-        this.rows = this.withRunningBalance(page.content);
-        this.pages = this.paginate(this.rows);
+    this.loadError = '';
+    this.banking.accountStatement(id, this.asIso(this.from), this.asIso(this.to, true))
+      .subscribe({
+        next: statement => {
+          this.statement = statement;
+          this.pages = this.paginate(statement.rows);
+        },
+        error: e => {
+          this.statement = null;
+          this.pages = [{ number: 1, rows: [] }];
+          this.loadError = errorKey(e);
+        }
       });
   }
 
-  /**
-   * The opening balance is what the account holds now minus everything this statement lists,
-   * so the balance column starts where the period started instead of where the screen happens
-   * to be.
-   */
-  private withRunningBalance(transactions: TransactionItem[]): StatementRow[] {
-    const ordered = [...transactions].sort((a, b) => a.transactionDate.localeCompare(b.transactionDate));
-    const net = ordered.reduce((sum, tx) => sum + this.signedAmount(tx), 0);
-    let balance = (this.account ? this.account.balance : 0) - net;
-    return ordered.map(tx => {
-      const signed = this.signedAmount(tx);
-      balance += signed;
-      return {
-        date: tx.transactionDate,
-        type: tx.transactionType,
-        reference: tx.referenceNumber,
-        amount: tx.amount,
-        signed,
-        status: tx.transactionStatus,
-        runningBalance: balance
-      };
-    });
-  }
-
-  private paginate(rows: StatementRow[]): StatementPage[] {
+  private paginate(rows: StatementLine[]): StatementPage[] {
     if (rows.length === 0) {
       return [{ number: 1, rows: [] }];
     }
@@ -160,10 +157,6 @@ export class StatementComponent implements OnInit {
       pages.push({ number: pages.length + 1, rows: rows.slice(i, i + StatementComponent.ROWS_PER_PAGE) });
     }
     return pages;
-  }
-
-  private signedAmount(tx: TransactionItem): number {
-    return tx.direction === 'IN' ? tx.amount : -tx.amount;
   }
 
   private asIso(date: string, endOfDay = false): string | null {

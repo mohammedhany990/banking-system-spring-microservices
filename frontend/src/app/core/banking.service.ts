@@ -22,6 +22,7 @@ export interface TransactionItem {
   amount: number;
   balanceAfterTransaction: number;
   transactionType: string;
+  /** IN for money that arrived, OUT for money that left: the sign of the row, whatever its type. */
   direction: string | null;
   transactionStatus: string;
   transactionDate: string;
@@ -30,6 +31,34 @@ export interface TransactionItem {
   accountNumber: string;
   success: boolean;
   message: string;
+}
+
+export interface StatementLine {
+  date: string;
+  reference: string;
+  type: string;
+  status: string;
+  direction: string;
+  description: string | null;
+  relatedAccountId: number | null;
+  amount: number;
+  signedAmount: number;
+  balance: number;
+}
+
+export interface AccountStatement {
+  accountId: number;
+  accountNumber: string;
+  from: string;
+  to: string;
+  openingBalance: number;
+  closingBalance: number;
+  currentBalance: number;
+  totalRows: number;
+  returnedRows: number;
+  truncated: boolean;
+  rowLimit: number;
+  rows: StatementLine[];
 }
 
 export interface Page<T> {
@@ -349,6 +378,15 @@ export class BankingService {
     if (filters.maxAmount != null) { params['maxAmount'] = filters.maxAmount; }
     if (filters.search) { params['search'] = filters.search; }
     return this.api.get<Page<TransactionItem>>(`/transaction-service/api/v1/transactions/account/${accountId}`, params);
+  }
+
+  accountStatement(accountId: number, from: string | null, to: string | null,
+      limit = 500): Observable<AccountStatement> {
+    const params: Record<string, string | number> = { limit };
+    if (from) { params['from'] = from; }
+    if (to) { params['to'] = to; }
+    return this.api.get<AccountStatement>(
+      `/transaction-service/api/v1/transactions/account/${accountId}/statement-detail`, params);
   }
 
   statementCsv(accountId: number, from: string | null, to: string | null): Observable<string> {
