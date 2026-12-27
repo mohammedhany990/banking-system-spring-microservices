@@ -22,6 +22,18 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # Opt-in trace collector. Not started by a normal docker compose up: it needs
+  # TRACING_EXPORT=true and --profile tracing, which the README explains.
+  zipkin:
+    image: openzipkin/zipkin:3
+    container_name: banking-zipkin
+    profiles: ["tracing"]
+    ports:
+      - "9411:9411"
+    networks:
+      - banking
+    restart: unless-stopped
+
   rabbitmq:
     image: rabbitmq:3-management
     container_name: banking-rabbitmq
@@ -132,6 +144,10 @@ services:
       EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:-}
       BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+      # Spans are exported only when the tracing profile is on: TRACING_EXPORT=true with
+      # --profile tracing. Off by default so a normal start pays nothing for a collector.
+      TRACING_EXPORT: ${TRACING_EXPORT:-false}
+      ZIPKIN_ENDPOINT: ${ZIPKIN_ENDPOINT:-http://zipkin:9411/api/v2/spans}
     depends_on: &service-deps
       postgres:
         condition: service_healthy
