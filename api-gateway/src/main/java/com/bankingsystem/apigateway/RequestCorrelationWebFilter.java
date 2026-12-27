@@ -11,6 +11,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 
+import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 
 /**
@@ -19,6 +20,7 @@ import reactor.core.publisher.Mono;
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
+@Slf4j
 public class RequestCorrelationWebFilter implements WebFilter {
 
     static final String TRACE_ID = "traceId";
@@ -36,8 +38,13 @@ public class RequestCorrelationWebFilter implements WebFilter {
         ServerHttpRequest request = exchange.getRequest().mutate()
                 .header(TRACEPARENT_HEADER, "00-" + traceId + "-" + spanId + "-01")
                 .build();
+        long startedAt = System.nanoTime();
         return chain.filter(exchange.mutate().request(request).build())
                 .doFinally(signal -> {
+                    long tookMillis = (System.nanoTime() - startedAt) / 1_000_000;
+                    log.info("{} {} -> {} in {} ms", exchange.getRequest().getMethod(),
+                            exchange.getRequest().getPath().value(),
+                            exchange.getResponse().getStatusCode(), tookMillis);
                     MDC.remove(TRACE_ID);
                     MDC.remove(SPAN_ID);
                 });

@@ -13,6 +13,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Gives every request an id and puts it where the log lines can see it.
@@ -25,6 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
+@Slf4j
 public class RequestCorrelationFilter extends OncePerRequestFilter {
 
     static final String TRACE_ID = "traceId";
@@ -40,9 +42,13 @@ public class RequestCorrelationFilter extends OncePerRequestFilter {
         MDC.put(TRACE_ID, traceId);
         MDC.put(SPAN_ID, spanId);
         response.setHeader(REQUEST_ID_HEADER, traceId);
+        long startedAt = System.nanoTime();
         try {
             filterChain.doFilter(request, response);
         } finally {
+            long tookMillis = (System.nanoTime() - startedAt) / 1_000_000;
+            log.info("{} {} -> {} in {} ms", request.getMethod(), request.getRequestURI(),
+                    response.getStatus(), tookMillis);
             MDC.remove(TRACE_ID);
             MDC.remove(SPAN_ID);
         }
