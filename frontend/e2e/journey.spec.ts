@@ -39,17 +39,22 @@ function totpCode(secret: string): string {
 }
 
 async function setLanguage(page: Page, language: 'العربية' | 'English') {
-  const languageButton = page.getByRole('button', { name: language, exact: true });
-  if (await languageButton.isVisible()) {
-    await languageButton.click();
-    return;
+  const layout = page.locator('.layout');
+  // Below 860px the switcher only exists inside the drawer, and the drawer covers the menu button while open.
+  const drawerLayout = (page.viewportSize()?.width ?? 1280) <= 860;
+  if (drawerLayout && !(await layout.evaluate(el => el.classList.contains('menu-open')))) {
+    await page.locator('.menu-btn').click();
   }
-  // Phone width: the switcher lives in the drawer, and the drawer covers the menu button while open.
-  await page.locator('.menu-btn').click();
-  await expect(page.locator('.layout')).toHaveClass(/menu-open/);
-  await page.getByRole('button', { name: language, exact: true }).click();
-  await page.locator('.sidebar-close').click();
-  await expect(page.locator('.layout')).not.toHaveClass(/menu-open/);
+  if (drawerLayout) {
+    await expect(layout).toHaveClass(/menu-open/);
+  }
+  const languageButton = page.getByRole('button', { name: language, exact: true });
+  await expect(languageButton).toBeVisible();
+  await languageButton.click();
+  if (drawerLayout) {
+    await page.locator('.sidebar-close').click();
+    await expect(layout).not.toHaveClass(/menu-open/);
+  }
 }
 
 async function shot(page: Page, name: string) {
