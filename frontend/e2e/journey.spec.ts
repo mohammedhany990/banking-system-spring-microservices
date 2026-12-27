@@ -1,4 +1,4 @@
-import { test, expect, Page, APIRequestContext, request } from '@playwright/test';
+import { test, expect, Locator, Page, APIRequestContext, request } from '@playwright/test';
 import crypto from 'crypto';
 
 const RUN = Date.now().toString(36);
@@ -93,6 +93,19 @@ async function accountBalance(api: APIRequestContext, accountId: number): Promis
 
 function round(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+async function selectAccount(select: Locator, accountNumber: string) {
+  const options = select.locator('option');
+  const count = await options.count();
+  for (let i = 0; i < count; i++) {
+    const text = (await options.nth(i).innerText()).trim();
+    if (text.includes(accountNumber)) {
+      await select.selectOption({ index: i });
+      return;
+    }
+  }
+  throw new Error('No option carries account ' + accountNumber);
 }
 
 async function savingsBalance(page: Page): Promise<number> {
@@ -506,21 +519,22 @@ test('complete banking journey', async ({ page }) => {
   await calcPanel.getByRole('button', { name: 'Calculate' }).click();
   await expect(calcPanel.getByText('Monthly payment')).toBeVisible();
   await expect(calcPanel).toContainText('Starter personal loan');
+  const loanCustomer = Number(await page.evaluate(() => localStorage.getItem('customerId')));
+  const loanApi = await apiAs(page);
+  const myAccounts = (await (await loanApi.get('/account-service/api/v1/accounts/customer/' + loanCustomer)).json()).data;
+  const savings = myAccounts.find((a: { accountType: string }) => a.accountType === 'SAVINGS');
+  const current = myAccounts.find((a: { accountType: string }) => a.accountType === 'CURRENT');
   const applyPanel = page.locator('.panel', { hasText: 'Apply for a loan' });
   await applyPanel.getByLabel('Loan amount').fill('5000');
   await applyPanel.getByLabel('Term (months)').fill('12');
   await applyPanel.getByLabel('Loan type').selectOption('PERSONAL_STARTER');
+  await selectAccount(applyPanel.getByLabel('Disbursement account'), savings.accountNumber);
   await applyPanel.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Application submitted. The bank will review it.')).toBeVisible();
   await shot(page, '08-loans');
 
   // 7b. The rate belongs to the product: a rate in the request is ignored, and an application the
   // bank has not decided yet can be cancelled
-  const loanCustomer = Number(await page.evaluate(() => localStorage.getItem('customerId')));
-  const loanApi = await apiAs(page);
-  const myAccounts = (await (await loanApi.get('/account-service/api/v1/accounts/customer/' + loanCustomer)).json()).data;
-  const savings = myAccounts.find((a: { accountType: string }) => a.accountType === 'SAVINGS');
-  const current = myAccounts.find((a: { accountType: string }) => a.accountType === 'CURRENT');
   const zeroRateApply = await loanApi.post('/loan-service/api/v1/loans/apply', {
     data: {
       customerId: loanCustomer, accountId: savings.id, amount: 6000, termInMonths: 12,
@@ -650,19 +664,20 @@ test('complete banking journey', async ({ page }) => {
   await signOut(page);
   await signIn(page, USER.username, USER.password, secret);
   const lifeApi = await apiAs(page);
-  const balanceAfterPayout = await accountBalance(lifeApi, savings.id);
+  const myLoans = await (await lifeApi.get('/loan-service/api/v1/loans/customer/' + loanCustomer)).json();
+  const loan = myLoans.find((l: { amount: number }) => Number(l.amount) === 5000);
+  expect(loan.status).toBe('ACTIVE');
+  expect(loan.accountId).toBe(savings.id);
+  expect(loan.disbursedAt).toBeTruthy();
+  expect(loan.disbursementReference).toBeTruthy();
+  expect(loan.installmentsTotal).toBe(12);
+
+  const balanceAfterPayout = await accountBalance(lifeApi, loan.accountId);
   expect(round(balanceAfterPayout - balanceBeforePayout)).toBe(5000);
 
   await page.goto('/accounts');
   await expect(page.locator('.panel', { has: page.locator('.acct-link', { hasText: 'Savings' }) }).first())
     .toContainText(balanceAfterPayout.toLocaleString('en-US', { minimumFractionDigits: 2 }));
-
-  const myLoans = await (await lifeApi.get('/loan-service/api/v1/loans/customer/' + loanCustomer)).json();
-  const loan = myLoans.find((l: { amount: number }) => Number(l.amount) === 5000);
-  expect(loan.status).toBe('ACTIVE');
-  expect(loan.disbursedAt).toBeTruthy();
-  expect(loan.disbursementReference).toBeTruthy();
-  expect(loan.installmentsTotal).toBe(12);
   expect(Number(loan.outstandingBalance)).toBeGreaterThan(5000);
   const schedule = await (await lifeApi.get('/loan-service/api/v1/loans/' + loan.id + '/repayment-schedule')).json();
   expect(schedule.length).toBe(12);
