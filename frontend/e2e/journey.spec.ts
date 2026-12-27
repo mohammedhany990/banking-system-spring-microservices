@@ -303,6 +303,10 @@ test('complete banking journey', async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel('Daily limit')).toHaveValue('5000');
   await page.goto('/transfer');
+  // 150 was sent today and the ceiling is 5000, so the screen must say 4850 is left, not a number
+  // that merely looks plausible.
+  console.log('left today: ' + await page.locator('p.muted', { hasText: 'Left today' }).first().innerText());
+  await expect(page.getByText('Left today: 4,850.00')).toBeVisible();
   await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
   await page.getByLabel('Amount').fill('20');
   await page.getByLabel('Description').fill('Confirmed transfer');
