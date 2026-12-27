@@ -18,6 +18,6 @@ public class TransferException extends ApiFailure {
     }
 
     public TransferException(Throwable cause) {
-        super(cause);
+        super(HttpStatus.BAD_GATEWAY, "TRANSFER_FAILED", "Transfer failed", cause);
     }
 }
