@@ -17,7 +17,8 @@ create table if not exists refresh_tokens (
     user_id    bigint not null references users (id),
     token_hash varchar(64) not null unique,
     expires_at timestamp(6) with time zone not null,
-    revoked    boolean not null
+    revoked    boolean not null,
+    replaced_by_id bigint
 );
 
 create table if not exists audit_log (
