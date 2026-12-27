@@ -42,6 +42,13 @@ class CardNumberGeneratorTest {
     }
 
     @Test
+    void expiryIsAlwaysInTheFuture() {
+        for (int i = 0; i < 200; i++) {
+            assertTrue(CardNumberGenerator.generateExpiryDate().isAfter(java.time.LocalDate.now()));
+        }
+    }
+
+    @Test
     void aNumberWithABrokenCheckDigitIsRejected() {
         String number = CardNumberGenerator.generateNumber(CardNetwork.VISA);
         int lastDigit = number.charAt(number.length() - 1) - '0';

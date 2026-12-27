@@ -2,7 +2,6 @@ package com.bankingsystem.card.issuing;
 
 import java.security.SecureRandom;
 import java.time.LocalDate;
-import java.time.Year;
 
 import com.bankingsystem.card.entity.Card;
 import com.bankingsystem.card.entity.CardNetwork;
@@ -68,15 +67,10 @@ public final class CardNumberGenerator {
         return String.valueOf(RANDOM.nextInt(maximum - minimum + 1) + minimum);
     }
 
+    /** An expiry between one and forty-eight months from today, on the last day of its month. */
     public static LocalDate generateExpiryDate() {
-        int currentYear = Year.now().getValue();
-        int year = currentYear + RANDOM.nextInt(5);
-        int month = RANDOM.nextInt(12) + 1;
-        if (year == currentYear) {
-            month = Math.max(month, LocalDate.now().getMonthValue() + 1);
-        }
-        LocalDate firstOfMonth = LocalDate.of(year, month, 1);
-        return firstOfMonth.withDayOfMonth(firstOfMonth.lengthOfMonth());
+        LocalDate expiry = LocalDate.now().plusMonths(1 + RANDOM.nextInt(48));
+        return expiry.withDayOfMonth(expiry.lengthOfMonth());
     }
 
     private static int lengthFor(CardNetwork network) {
