@@ -100,6 +100,10 @@ public class ScheduledTransferService {
      * key, so a retry after a crash answers from the row it already wrote instead of moving the
      * money twice. One failing does not stop the others: it is marked failed with the code that
      * says why, and the rest still run.
+     *
+     * The claim is proven by the conditional update and the idempotency key, not by the journey:
+     * proving it end to end needs two senders picking the same row at the same moment, which the
+     * single-instance journey cannot produce.
      */
     public int executeDue() {
         int released = scheduledTransferRepository

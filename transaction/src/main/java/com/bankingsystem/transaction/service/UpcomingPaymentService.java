@@ -1,5 +1,6 @@
 package com.bankingsystem.transaction.service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -17,8 +18,10 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * What the customer has already set up and has not paid yet, soonest first: the transfers they
- * dated and the standing orders that are still running. Nothing is projected or estimated here;
- * every row is a payment that exists.
+ * dated and the standing orders that are still running. A dated transfer that was meant to go out
+ * and did not stays on the list for a month, marked with the reason, because a payment that did not
+ * happen is the one the customer most needs to see. Nothing is projected or estimated here; every
+ * row is a payment that exists.
  */
 @Service
 @RequiredArgsConstructor
@@ -26,21 +29,32 @@ public class UpcomingPaymentService {
 
     private static final int HOW_MANY = 5;
 
+    /** How long a transfer that did not go out stays in front of the customer. */
+    private static final int FAILED_WINDOW_DAYS = 30;
+
     private final ScheduledTransferRepository scheduledTransferRepository;
     private final StandingOrderRepository standingOrderRepository;
 
     public List<UpcomingPayment> next() {
         Long customerId = CallerIdentity.requireCustomerId();
         List<UpcomingPayment> payments = new ArrayList<>();
+        LocalDate failedSince = LocalDate.now().minusDays(FAILED_WINDOW_DAYS);
         for (ScheduledTransfer scheduled : scheduledTransferRepository
-                .findByCustomerIdAndStatusOrderByExecuteOnAsc(customerId, ScheduledTransfer.Status.SCHEDULED)) {
+                .findByCustomerIdAndStatusInOrderByExecuteOnAsc(customerId,
+                        List.of(ScheduledTransfer.Status.SCHEDULED, ScheduledTransfer.Status.FAILED))) {
+            boolean failed = scheduled.getStatus() == ScheduledTransfer.Status.FAILED;
+            if (failed && scheduled.getExecuteOn().isBefore(failedSince)) {
+                continue;
+            }
             payments.add(new UpcomingPayment(scheduled.getExecuteOn(), scheduled.getAmount(),
-                    "SCHEDULED_TRANSFER", scheduled.getDescription(), mask(scheduled.getToAccountNumber())));
+                    "SCHEDULED_TRANSFER", failed ? "FAILED" : "PENDING",
+                    scheduled.getDescription(), mask(scheduled.getToAccountNumber()),
+                    failed ? scheduled.getFailureReason() : null));
         }
         for (StandingOrder order : standingOrderRepository.findByCustomerId(customerId)) {
             if (order.isActive()) {
                 payments.add(new UpcomingPayment(order.getNextExecutionDate(), order.getAmount(),
-                        "STANDING_ORDER", order.getDescription(), null));
+                        "STANDING_ORDER", "PENDING", order.getDescription(), null, null));
             }
         }
         payments.sort(Comparator.comparing(UpcomingPayment::dueOn));

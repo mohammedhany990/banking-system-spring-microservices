@@ -53,8 +53,10 @@ export interface UpcomingPayment {
   dueOn: string;
   amount: number;
   kind: string;
+  state: string;
   description: string | null;
   toAccountNumber: string | null;
+  failureReason: string | null;
 }
 
 export interface TransferConfirmation {

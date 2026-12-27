@@ -6,7 +6,7 @@ import { BankingService, Account, Beneficiary, TransferLimits, ScheduledTransfer
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe, LocalDatePipe } from '../../core/local-format.pipe';
-import { errorKey } from '../../core/api-error';
+import { errorKey, failureReasonKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 
 @Component({
@@ -289,16 +289,9 @@ export class TransferComponent implements OnInit {
     });
   }
 
-  /**
-   * Why a scheduled transfer did not go out. The server stores a stable code; a screen shows the
-   * sentence written for that code, and a sentence about the transfer itself for one nobody has
-   * written yet. A code is never printed raw.
-   */
+  /** Why a scheduled transfer did not go out, as the sentence for the code it stored. */
   reasonKey(code: string | null): string {
-    const known = ['insufficient_funds', 'transaction_invalid', 'transfer_failed',
-      'transfer_daily_limit_exceeded', 'transfer_monthly_limit_exceeded', 'account_not_found'];
-    const key = (code ?? '').toLowerCase();
-    return known.includes(key) ? `error.${key}` : 'error.transfer_failed';
+    return failureReasonKey(code);
   }
 
   cancelScheduled(id: number) {

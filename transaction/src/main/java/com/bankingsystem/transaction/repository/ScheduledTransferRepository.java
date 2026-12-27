@@ -21,6 +21,9 @@ public interface ScheduledTransferRepository extends JpaRepository<ScheduledTran
     List<ScheduledTransfer> findByCustomerIdAndStatusOrderByExecuteOnAsc(Long customerId,
             ScheduledTransfer.Status status);
 
+    List<ScheduledTransfer> findByCustomerIdAndStatusInOrderByExecuteOnAsc(Long customerId,
+            List<ScheduledTransfer.Status> statuses);
+
     /**
      * Claims one row for sending. The update only lands when the row is still waiting, so of two
      * senders that picked the same row exactly one gets a 1 back and the other gets 0.
