@@ -225,20 +225,14 @@ services:
       dockerfile: notification/Dockerfile
     container_name: banking-notification
     environment:
-      CONFIG_SERVER_URL: http://config-server:8889
-      DB_HOST: postgres
-      DB_USERNAME: ${DB_USERNAME:-banking}
-      DB_PASSWORD: ${DB_PASSWORD:-banking}
-      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
-      # The notification service verifies the caller's token for the inbox, so it needs the same
-      # signing secret as every other service.
-      JWT_SECRET: ${JWT_SECRET:-}
-      BANKING_DEV_MODE: ${BANKING_DEV_MODE:-true}
+      # Everything the shared block carries, plus what only this service needs. Adding a variable
+      # to the bank's services should not mean remembering to edit this list: this service has
+      # now failed to start three times over a variable every other service already had.
+      <<: *service-env
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-banking}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-banking}
       NOTIFICATION_EMAIL_ENABLED: ${NOTIFICATION_EMAIL_ENABLED:-true}
-      INTERNAL_NOTIFICATION_TOKEN: ${INTERNAL_NOTIFICATION_TOKEN:-${PASSWORD_RESET_NOTIFICATION_TOKEN:-local-internal-notification-token}}
       PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
       MAIL_HOST: ${MAIL_HOST:-mailhog}
       MAIL_PORT: ${MAIL_PORT:-1025}
