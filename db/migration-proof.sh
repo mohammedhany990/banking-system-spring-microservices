@@ -15,7 +15,7 @@ psql_db() {
 
 echo "Creating the pre-Flyway schema from each service's V1 baseline"
 psql_db customer     < customer/src/main/resources/db/migration/V1__baseline.sql
-psql_db bankaccount  < bankaccount/src/main/resources/db/migration/V1__baseline.sql
+psql_db bankaccount  < account/src/main/resources/db/migration/V1__baseline.sql
 psql_db transaction  < transaction/src/main/resources/db/migration/V1__baseline.sql
 psql_db card         < card/src/main/resources/db/migration/V1__baseline.sql
 psql_db loan         < loan/src/main/resources/db/migration/V1__baseline.sql

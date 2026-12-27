@@ -17,7 +17,7 @@ public class CardUtils {
     private static final String MASTERCARD_TEST_BIN = "555555";
     private static final String AMEX_TEST_BIN = "378282";
     private static final String DISCOVER_TEST_BIN = "601111";
-    private static final String MEEZA_TEST_BIN = "999999";
+    private static final String MEEZA_TEST_BIN = "5078";
 
 
     public static Card generateCard(Long accountId, CardType type, CardNetwork network, String holderName) {
@@ -159,10 +159,9 @@ public class CardUtils {
         }
 
         if (cardNumber.startsWith("37")) return CardNetwork.AMEX;
-        if (cardNumber.startsWith("50")) return CardNetwork.MEEZA;
+        if (cardNumber.startsWith("5078") || cardNumber.startsWith("5079")) return CardNetwork.MEEZA;
         if (cardNumber.startsWith("4")) return CardNetwork.VISA;
-        if (cardNumber.startsWith("51") || cardNumber.startsWith("52") || cardNumber.startsWith("53")
-                || cardNumber.startsWith("54") || cardNumber.startsWith("55")) return CardNetwork.MASTERCARD;
+        if (cardNumber.startsWith("5")) return CardNetwork.MASTERCARD;
         if (cardNumber.startsWith("6")) return CardNetwork.DISCOVER;
         
         return null;
