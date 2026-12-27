@@ -90,6 +90,12 @@ public class AccountService {
         CustomerDto customer = getCustomerOrThrow(dto.getCustomerId());
 
         Account bankAccount = bankAccountMapper.toEntity(dto);
+        // The opening balance is the bank's decision, not the caller's. A customer opens an empty
+        // account and the money arrives through the bank's own deposit flow; only the bank itself,
+        // or an administrator, may open an account with money already in it.
+        if (!CallerIdentity.isAdmin() && !CallerIdentity.isService()) {
+            bankAccount.setBalance(BigDecimal.ZERO);
+        }
         bankAccount.setOpeningStatus(status);
         bankAccount.setActive(status == AccountOpeningStatus.OPEN);
         String accountNumber = accountNumberGenerator.accountNumberFor(
@@ -188,6 +194,12 @@ public class AccountService {
                 .build();
     }
 
+    /** Whose account this is, for the bank's own work. The customer-facing lookup does not say. */
+    @Transactional(readOnly = true)
+    public Long customerOf(Long id) {
+        return findOrThrow(id).getCustomerId();
+    }
+
     @Transactional(readOnly = true)
     public List<AccountDto> getAccountsByAccountNumber(String accountNumber) {
         if (accountNumber == null || accountNumber.trim().isEmpty()) {
@@ -232,12 +244,34 @@ public class AccountService {
     public AccountDto credit(Long id, BigDecimal amount) {
         validateAmount(amount);
         Account account = findOrThrow(id);
-        requireOpenForMoney(account);
-        int updated = bankAccountRepository.credit(id, amount);
-        if (updated == 0) {
-            throw whyMoneyCannotMove(findOrThrow(id));
+        // A customer does not create money, not even in their own account: money comes into an
+        // account from the bank's own flows, which arrive through creditAsBank. Only the bank, or
+        // an administrator acting as the bank, credits an account directly.
+        if (!CallerIdentity.isAdmin() && !CallerIdentity.isService()) {
+            throw new ForbiddenOperationException("Only the bank credits an account");
         }
-        return bankAccountMapper.toDto(findOrThrow(id));
+        return applyCredit(account, amount);
+    }
+
+    /**
+     * The receiving side of a transfer. The customer's own authorisation happened in the service
+     * that moved the money, and the receiving account belongs to someone else by design, so this
+     * one is reachable only with the bank's own credential.
+     */
+    @Transactional
+    public AccountDto creditAsBank(Long id, BigDecimal amount) {
+        validateAmount(amount);
+        Account account = findOrThrow(id);
+        return applyCredit(account, amount);
+    }
+
+    private AccountDto applyCredit(Account account, BigDecimal amount) {
+        requireOpenForMoney(account);
+        int updated = bankAccountRepository.credit(account.getId(), amount);
+        if (updated == 0) {
+            throw whyMoneyCannotMove(findOrThrow(account.getId()));
+        }
+        return bankAccountMapper.toDto(findOrThrow(account.getId()));
     }
 
     /**

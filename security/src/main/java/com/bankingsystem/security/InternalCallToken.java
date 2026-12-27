@@ -25,4 +25,14 @@ public class InternalCallToken {
     public String value() {
         return value;
     }
+
+    /** Whether a supplied header value is the bank's own credential. */
+    public boolean matches(String supplied) {
+        if (supplied == null || supplied.isBlank()) {
+            return false;
+        }
+        return java.security.MessageDigest.isEqual(
+                value.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                supplied.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
 }

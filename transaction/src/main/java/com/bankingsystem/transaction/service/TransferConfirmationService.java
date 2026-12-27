@@ -118,7 +118,8 @@ public class TransferConfirmationService {
      * A matching code is used up; a wrong one is counted and left in place.
      */
     @Transactional
-    public void requireValidCode(Long customerId, String confirmationId, String code) {
+    public void requireValidCode(Long customerId, String confirmationId, String code,
+            Long fromAccountId, String toAccountNumber, BigDecimal amount) {
         if (confirmationId == null || confirmationId.isBlank() || code == null || code.isBlank()) {
             throw new TransferCodeRejectedException(TransferCodeRejectedException.REQUIRED,
                     "This transfer needs the code we emailed you");
@@ -144,6 +145,16 @@ public class TransferConfirmationService {
         if (confirmation.getAttempts() >= MAX_ATTEMPTS) {
             throw new TransferCodeRejectedException(TransferCodeRejectedException.LOCKED,
                     "Too many wrong codes; ask for a new one");
+        }
+        // A code answers one question: this amount, from this account, to that one. Anything
+        // else about the transfer changing after the email arrives makes the code void.
+        boolean sameTransfer = confirmation.getFromAccountId().equals(fromAccountId)
+                && confirmation.getToAccountNumber().equals(toAccountNumber)
+                && amount != null
+                && confirmation.getAmount().compareTo(amount) == 0;
+        if (!sameTransfer) {
+            throw new TransferCodeRejectedException(TransferCodeRejectedException.MISMATCH,
+                    "That code was sent for a different transfer; ask for a new one");
         }
         String submitted = hash(confirmation.getCodeSalt(), code.trim());
         if (!submitted.equals(confirmation.getCodeHash())) {

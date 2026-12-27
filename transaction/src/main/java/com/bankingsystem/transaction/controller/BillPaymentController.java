@@ -1,7 +1,6 @@
 package com.bankingsystem.transaction.controller;
 
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import jakarta.validation.Valid;
@@ -13,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.transaction.dto.BillersResponse;
 import com.bankingsystem.transaction.dto.CreateBillPaymentRequest;
 import com.bankingsystem.transaction.entity.BillPayment;
 import com.bankingsystem.transaction.service.BillPaymentService;
@@ -27,8 +27,8 @@ public class BillPaymentController {
     private final BillPaymentService billPaymentService;
 
     @GetMapping("/billers")
-    public ResponseEntity<ApiResponse<List<Map<String, String>>>> billers() {
-        return ResponseEntity.ok(ApiResponse.<List<Map<String, String>>>builder()
+    public ResponseEntity<ApiResponse<BillersResponse>> billers() {
+        return ResponseEntity.ok(ApiResponse.<BillersResponse>builder()
                 .success(true)
                 .message("Billers fetched")
                 .data(billPaymentService.billers())

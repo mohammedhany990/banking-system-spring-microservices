@@ -39,7 +39,7 @@ public class TransferLimitController {
                 .success(true)
                 .message("Transfer limits saved")
                 .data(transferLimitService.set(request.getDailyLimit(), request.getMonthlyLimit(),
-                        request.isConfirmTransfers()))
+                        request.getConfirmTransfers()))
                 .build());
     }
 }

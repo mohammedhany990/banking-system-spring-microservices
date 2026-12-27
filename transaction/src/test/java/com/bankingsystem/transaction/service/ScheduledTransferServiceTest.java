@@ -32,9 +32,10 @@ class ScheduledTransferServiceTest {
 
     private final ScheduledTransferRepository scheduled = mock(ScheduledTransferRepository.class);
     private final TransactionService transactions = mock(TransactionService.class);
+    private final TransferConfirmationService confirmations = mock(TransferConfirmationService.class);
 
     private ScheduledTransferService serviceAt(String instant) {
-        return new ScheduledTransferService(scheduled, transactions,
+        return new ScheduledTransferService(scheduled, transactions, confirmations,
                 new BankClock(Clock.fixed(Instant.parse(instant), ZoneOffset.UTC), CAIRO));
     }
 

@@ -34,9 +34,16 @@ public class Loan {
     private Integer termInMonths;
     private Double interestRate;
 
+    private String productCode;
+    private String productName;
+
     @Enumerated(EnumType.STRING)
     private LoanStatus status;
 
     private LocalDate createdAt;
     private LocalDate dueDate;
+
+    private LocalDate disbursedAt;
+    private BigDecimal disbursedAmount;
+    private String disbursementReference;
 }

@@ -28,6 +28,8 @@ public class ScheduledTransfer {
 
     public enum Status {
         SCHEDULED,
+        /** Claimed by one sender; it is being sent right now. */
+        EXECUTING,
         EXECUTED,
         CANCELLED,
         FAILED
@@ -68,6 +70,9 @@ public class ScheduledTransfer {
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
+
+    /** When a sender claimed this row. A claim older than the recovery window is put back. */
+    private LocalDateTime claimedAt;
 
     private LocalDateTime executedAt;
 }
