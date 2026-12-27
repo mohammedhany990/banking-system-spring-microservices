@@ -24,7 +24,7 @@ class JwtAuthFilterTest {
 
     private static final String SECRET = "test-secret-key-0123456789abcdef0123456789";
 
-    private final JwtAuthFilter filter = new JwtAuthFilter(SECRET, true);
+    private final JwtAuthFilter filter = new JwtAuthFilter(SECRET);
 
     @Test
     void aPublicPathIsCarriedWithoutAToken() {

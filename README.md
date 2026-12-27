@@ -87,7 +87,7 @@ and a rejected body adds one entry per field, so the client can put a message un
 }
 ```
 
-`code` is the contract. The English `message` is for logs and for clients with no mapping; a screen never shows it. The front end turns the code into a key (`error.insufficient_funds`) and looks the sentence up in its own English or Arabic table. Fifty-five codes, each with a sentence in both the English table and the Arabic one.
+`code` is the contract. The English `message` is for logs and for clients with no mapping; a screen never shows it. The front end turns the code into a key (`error.insufficient_funds`) and looks the sentence up in its own English or Arabic table. Fifty-six codes, each with a sentence in both the English table and the Arabic one.
 
 ## Run it from a clean checkout
 
