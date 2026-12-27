@@ -493,11 +493,8 @@ test('complete banking journey', async ({ page }) => {
   }
   await expect(page.locator('.panel.notif').first()).toBeVisible();
   await shot(page, '09-notifications');
-  // 8b. The inbox is the caller's own, and marking it read is a server call, not a screen trick
-  await page.getByRole('button', { name: 'Mark all as read' }).click();
-  await expect(page.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
 
-  // --- Mark as read (added with the review fixes: the button never worked before) ---
+  // --- Mark one as read (added with the review fixes: the button never worked before) ---
   {
     const unread = page.locator('.panel.notif', {
       has: page.getByRole('button', { name: 'Mark as read' })
@@ -508,6 +505,13 @@ test('complete banking journey', async ({ page }) => {
     await expect.poll(async () => unread.count(), { timeout: 15000 }).toBeLessThan(before);
     await shot(page, '09b-notification-read');
   }
+
+  // --- Then mark the rest as read, which must leave nothing unread behind ---
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(page.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
+  await expect(page.locator('.panel.notif', {
+    has: page.getByRole('button', { name: 'Mark as read' })
+  })).toHaveCount(0);
 
   // 9. Standing orders: create, verify, stop
   await page.goto('/standing-orders');
