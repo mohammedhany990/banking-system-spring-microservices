@@ -455,7 +455,7 @@ test('complete banking journey', async ({ page }) => {
     expect(reg.ok()).toBeTruthy();
     const otherCustomerId = (await reg.json()).data.customerId;
     const login = await other.post('/user-service/api/v1/auth/login', {
-      data: { username: `other${stamp}`, password: 'Other!2345' }
+      data: { email: `other${stamp}@example.com`, password: 'Other!2345' }
     });
     const otherToken = (await login.json()).data.accessToken;
     const created = await other.post(`/account-service/api/v1/accounts`, {
@@ -921,7 +921,7 @@ test('complete banking journey', async ({ page }) => {
   await openApi.post('/user-service/api/v1/auth/register',
     { data: { fullName: 'Landlord Person', username: landlord.username, email: landlord.email, password: landlord.password } });
   const landlordLogin = await (await openApi.post('/user-service/api/v1/auth/login',
-    { data: { username: landlord.username, password: landlord.password } })).json();
+    { data: { email: landlord.email, password: landlord.password } })).json();
   const landlordApi = await request.newContext({
     baseURL: journeyBase,
     extraHTTPHeaders: { Authorization: 'Bearer ' + landlordLogin.data.accessToken },
