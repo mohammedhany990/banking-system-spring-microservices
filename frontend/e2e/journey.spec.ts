@@ -1066,7 +1066,8 @@ test('complete banking journey', async ({ page }) => {
 
   // 13. Logout and log back in through the TOTP challenge
   await signOut(page);
-  await page.getByLabel('Email').fill(USER.email);
+  // The reviewed change moved this customer's sign-in address, and the address is the login now.
+  await page.getByLabel('Email').fill(reviewedEmail);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByLabel('Authenticator code')).toBeVisible();
