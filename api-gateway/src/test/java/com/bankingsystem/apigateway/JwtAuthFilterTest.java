@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
@@ -64,6 +65,6 @@ class JwtAuthFilterTest {
         return new Answer(exchange.getResponse().getStatusCode(), reached.get());
     }
 
-    private record Answer(HttpStatus status, boolean reached) {
+    private record Answer(HttpStatusCode status, boolean reached) {
     }
 }
