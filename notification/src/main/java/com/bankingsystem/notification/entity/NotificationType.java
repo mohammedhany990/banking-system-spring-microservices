@@ -9,5 +9,6 @@ public enum NotificationType
     ACCOUNT,
     SECURITY,
     PASSWORD_RESET,
-    TRANSFER_CODE
+    TRANSFER_CODE,
+    SCHEDULED_TRANSFER_FAILED
 }

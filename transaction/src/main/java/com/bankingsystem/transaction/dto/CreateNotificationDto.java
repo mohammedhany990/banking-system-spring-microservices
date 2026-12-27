@@ -27,4 +27,7 @@ public class CreateNotificationDto {
 
     @NotNull(message = "Notification type must not be null")
     private String type;
+
+    /** Why the payment failed, as the code a screen translates; absent on notices that cannot fail. */
+    private String reasonCode;
 }

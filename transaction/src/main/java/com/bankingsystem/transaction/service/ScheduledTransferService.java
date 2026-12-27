@@ -8,7 +8,6 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.bankingsystem.contract.ApiFailure;
 import com.bankingsystem.transaction.dto.AccountDto;
 import com.bankingsystem.transaction.dto.TransactionResponse;
 import com.bankingsystem.transaction.entity.ScheduledTransfer;
@@ -32,6 +31,7 @@ public class ScheduledTransferService {
 
     private final ScheduledTransferRepository scheduledTransferRepository;
     private final TransactionService transactionService;
+    private final FailedScheduledTransferNotifier failedScheduledTransferNotifier;
 
     @Transactional
     public ScheduledTransfer create(Long fromAccountId, String toAccountNumber, BigDecimal amount,
@@ -83,7 +83,9 @@ public class ScheduledTransferService {
 
     /**
      * Sends every transfer dated today or earlier that has not gone out. One failing does not
-     * stop the others: it is marked failed with the code that says why, and the rest still run.
+     * stop the others: it is marked failed with the code that says why, and the customer is told
+     * what happened and why. A transfer dated for later is never retried on its own, so staying
+     * silent would leave the customer believing a payment went out when it did not.
      */
     @Transactional
     public int executeDue() {
@@ -97,18 +99,18 @@ public class ScheduledTransferService {
                 scheduled.setReferenceNumber(response.getReferenceNumber());
                 executed++;
             } catch (Exception failure) {
+                String reason = failedScheduledTransferNotifier.reasonCode(failure);
                 log.warn("Scheduled transfer {} did not go out: {}", scheduled.getId(), failure.getMessage());
                 scheduled.setStatus(ScheduledTransfer.Status.FAILED);
-                scheduled.setFailureReason(reasonCode(failure));
+                scheduled.setFailureReason(reason);
+                failedScheduledTransferNotifier.scheduledTransferFailed(scheduled.getCustomerId(),
+                        scheduled.getAmount(),
+                        FailedScheduledTransferNotifier.masked(scheduled.getToAccountNumber()),
+                        scheduled.getExecuteOn(), reason);
             }
             scheduled.setExecutedAt(LocalDateTime.now());
             scheduledTransferRepository.save(scheduled);
         }
         return executed;
-    }
-
-    /** The stable code that says why a scheduled transfer failed, for a screen to translate. */
-    private String reasonCode(Exception failure) {
-        return failure instanceof ApiFailure apiFailure ? apiFailure.getCode() : "TRANSFER_FAILED";
     }
 }

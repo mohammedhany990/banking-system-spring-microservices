@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { BankingService, Account, Beneficiary, TransferLimits, ScheduledTransfer, TransferRow, TransferConfirmation } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { TranslateService } from '../../core/translate.service';
 import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe, LocalDatePipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
@@ -89,6 +90,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
         <span class="num">{{ s.amount | money }}</span>
         <span class="muted"> · {{ s.toAccountNumber | acctNo }} · {{ 'scheduled.executesOn' | t }} {{ s.executeOn | localDate }}</span>
         <span class="muted" *ngIf="s.description"> · {{ s.description }}</span>
+        <span class="error small-text" *ngIf="s.status === 'FAILED' && reason(s.failureReason)"> · {{ 'scheduled.reason' | t }}: {{ reason(s.failureReason) }}</span>
       </span>
       <span>
         <span class="badge" [class.off]="s.status !== 'EXECUTED'">{{ s.status | label:'scheduledStatus' }}</span>
@@ -116,6 +118,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
 export class TransferComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
+  private translate = inject(TranslateService);
 
   accounts: Account[] = [];
   beneficiaries: Beneficiary[] = [];
@@ -295,6 +298,16 @@ export class TransferComponent implements OnInit {
       next: () => this.reload(),
       error: e => this.scheduledError = errorKey(e)
     });
+  }
+
+  /** Why a dated transfer did not go out, in the reader's language; the server sends the code. */
+  reason(code: string | null): string {
+    if (!code) {
+      return '';
+    }
+    const key = `error.${code.toLowerCase()}`;
+    const text = this.translate.t(key);
+    return text === key ? '' : text;
   }
 
   addBeneficiary() {

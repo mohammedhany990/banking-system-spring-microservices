@@ -166,6 +166,8 @@ test.beforeAll(async () => {
 });
 
 test('complete banking journey', async ({ page }) => {
+  // The dated-transfer proof below waits for the real scheduler, which runs once a minute.
+  test.setTimeout(420000);
   page.on('request', request => {
     if (request.url().includes('/transfer-limits')) {
       console.log('limits ' + request.method() + ' ' + (request.postData() ?? ''));
@@ -512,6 +514,43 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.panel.notif', {
     has: page.getByRole('button', { name: 'Mark as read' })
   })).toHaveCount(0);
+
+  // --- 8b. A dated transfer that cannot go out must not fail silently ---
+  // The customer's story: rent dated for a day the balance could not cover. The scheduler runs
+  // once a minute, so this waits for the real run instead of pretending the attempt happened.
+  await page.goto('/transfer-limits');
+  await page.getByLabel('Daily limit').fill('1000000');
+  await page.getByLabel('Monthly limit').fill('1000000');
+  await page.getByRole('button', { name: 'Save limits' }).click();
+  await expect(page.getByText('Transfer limits saved.')).toBeVisible();
+  const rentDate = new Date().toISOString().slice(0, 10);
+  await page.goto('/transfer');
+  await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
+  await page.getByLabel('Amount').fill('250000');
+  await page.getByLabel('Description').fill('Rent beyond the balance');
+  await page.getByLabel('Send later').check();
+  await page.getByLabel('Date').fill(rentDate);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer scheduled for that date.')).toBeVisible();
+  const rentRow = () => page.locator('.row-between', { hasText: 'Rent beyond the balance' });
+  for (let i = 0; i < 24; i++) {
+    await page.goto('/transfer');
+    if (await rentRow().locator('.badge.off', { hasText: 'Failed' }).count() > 0) {
+      break;
+    }
+    await page.waitForTimeout(5000);
+  }
+  await expect(rentRow().locator('.badge.off', { hasText: 'Failed' })).toBeVisible();
+  await expect(rentRow().getByText('Reason: There is not enough money in the account.')).toBeVisible();
+  await shot(page, '09c-scheduled-transfer-failed');
+  // and the customer is told why, in the language they are reading
+  await page.goto('/notifications');
+  await expect(page.getByText('Scheduled transfer did not go out').first()).toBeVisible();
+  await expect(page.getByText('Reason: There is not enough money in the account.').first()).toBeVisible();
+  await setLanguage(page, 'العربية');
+  await expect(page.getByText('التحويل المجدول لم يُرسل').first()).toBeVisible();
+  await expect(page.getByText('السبب: الرصيد في الحساب لا يكفي.').first()).toBeVisible();
+  await setLanguage(page, 'English');
 
   // 9. Standing orders: create, verify, stop
   await page.goto('/standing-orders');

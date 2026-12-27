@@ -22,6 +22,7 @@ public class NotificationDto {
     private String title;
     private String message;
     private NotificationType type;
+    private String reasonCode;
     private boolean read;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
