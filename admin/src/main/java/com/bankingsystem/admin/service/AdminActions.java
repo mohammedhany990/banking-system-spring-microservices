@@ -1,0 +1,116 @@
+package com.bankingsystem.admin.service;
+
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+
+import com.bankingsystem.admin.client.AccountAdminClient;
+import com.bankingsystem.admin.client.CustomerAdminClient;
+import com.bankingsystem.admin.client.LoanAdminClient;
+import com.bankingsystem.admin.client.UserAdminClient;
+import com.bankingsystem.admin.dto.AccountView;
+import com.bankingsystem.admin.dto.CustomerStatusRequest;
+import com.bankingsystem.admin.dto.CustomerView;
+import com.bankingsystem.admin.dto.DecisionRequest;
+import com.bankingsystem.admin.dto.LoanView;
+import com.bankingsystem.admin.dto.RoleRequest;
+import com.bankingsystem.admin.dto.UserStatusRequest;
+import com.bankingsystem.admin.dto.UserView;
+import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.security.AuthenticatedCaller;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Every action an administrator takes, in one place, so that each one does the same three things:
+ * the owning service makes the change, the admin service records who did it and why in the audit
+ * log, and the answer comes back from the service that owns the row.
+ *
+ * Freezing or suspending a customer also moves the accounts and the sign-in together, because a
+ * freeze that leaves the app open, or a suspension that leaves the money moving, is not a freeze.
+ */
+@Service
+@RequiredArgsConstructor
+public class AdminActions {
+
+    private static final String FROZEN = "FROZEN";
+    private static final String SUSPENDED = "SUSPENDED";
+
+    private final CustomerAdminClient customerAdminClient;
+    private final AccountAdminClient accountAdminClient;
+    private final LoanAdminClient loanAdminClient;
+    private final UserAdminClient userAdminClient;
+
+    public CustomerView setCustomerStatus(Long customerId, CustomerStatusRequest request) {
+        AuthenticatedCaller actor = AdminGate.require();
+        CustomerView customer = data(customerAdminClient.setStatus(customerId, request));
+        boolean blocked = FROZEN.equals(request.status()) || SUSPENDED.equals(request.status());
+
+        if (blocked) {
+            data(accountAdminClient.freeze(customerId, new AccountAdminClient.ReasonOnly(request.reason())));
+        } else {
+            data(accountAdminClient.reactivate(customerId, new AccountAdminClient.ReasonOnly(request.reason())));
+        }
+        data(userAdminClient.setStatusByCustomer(customerId,
+                new UserStatusRequest(!SUSPENDED.equals(request.status()), request.reason())));
+
+        record(actor, blocked ? (SUSPENDED.equals(request.status()) ? "CUSTOMER_SUSPENDED" : "CUSTOMER_FROZEN")
+                        : "CUSTOMER_REACTIVATED",
+                customer.username() + " set to " + request.status(), request.reason(), customerId, null);
+        return customer;
+    }
+
+    public AccountView decideAccountOpening(Long accountId, DecisionRequest request) {
+        AuthenticatedCaller actor = AdminGate.require();
+        AccountView account = data(accountAdminClient.decide(accountId, request));
+        record(actor, Boolean.TRUE.equals(request.approved()) ? "ACCOUNT_OPENING_APPROVED" : "ACCOUNT_OPENING_REJECTED",
+                (Boolean.TRUE.equals(request.approved()) ? "Approved opening of " : "Rejected opening of ")
+                        + account.accountNumber(),
+                request.reason(), account.customerId(), null);
+        return account;
+    }
+
+    public LoanView decideLoan(Long loanId, DecisionRequest request) {
+        AuthenticatedCaller actor = AdminGate.require();
+        LoanView loan = data(loanAdminClient.decide(loanId, request));
+        record(actor, Boolean.TRUE.equals(request.approved()) ? "LOAN_APPROVED" : "LOAN_REJECTED",
+                (Boolean.TRUE.equals(request.approved()) ? "Approved loan " : "Rejected loan ") + loanId,
+                request.reason(), loan.customerId(), null);
+        return loan;
+    }
+
+    public UserView changeRole(Long userId, RoleRequest request) {
+        AuthenticatedCaller actor = AdminGate.require();
+        UserView user = data(userAdminClient.changeRole(userId, request));
+        record(actor, "ROLE_CHANGED", user.username() + " is now " + user.role(), request.reason(),
+                user.customerId(), userId);
+        return user;
+    }
+
+    public UserView setUserActive(Long userId, UserStatusRequest request) {
+        AuthenticatedCaller actor = AdminGate.require();
+        UserView user = data(userAdminClient.setStatus(userId, request));
+        record(actor, Boolean.TRUE.equals(request.active()) ? "USER_REACTIVATED" : "USER_SUSPENDED",
+                user.username() + (Boolean.TRUE.equals(request.active()) ? " reactivated" : " suspended"),
+                request.reason(), user.customerId(), userId);
+        return user;
+    }
+
+    public List<LoanView> loans(String status) {
+        AdminGate.require();
+        return data(loanAdminClient.applications(status == null || status.isBlank() ? "PENDING" : status));
+    }
+
+    private void record(AuthenticatedCaller actor, String eventType, String details, String reason,
+            Long subjectCustomerId, Long subjectUserId) {
+        data(userAdminClient.recordAudit(new UserAdminClient.RecordAudit(
+                eventType, details, reason, subjectCustomerId, subjectUserId)));
+    }
+
+    private <T> T data(ApiResponse<T> response) {
+        if (response == null || !response.isSuccess()) {
+            throw new IllegalStateException("A service refused the change");
+        }
+        return response.getData();
+    }
+}

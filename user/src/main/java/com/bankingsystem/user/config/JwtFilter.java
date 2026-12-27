@@ -28,6 +28,7 @@ public class JwtFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
+        SignedInSession.clear();
         String authHeader = request.getHeader("Authorization");
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
@@ -37,7 +38,10 @@ public class JwtFilter extends OncePerRequestFilter {
         String jwt = authHeader.substring(7);
         String username;
         try {
-            username = jwtService.parse(jwt).getSubject();
+            Claims claims = jwtService.parse(jwt);
+            username = claims.getSubject();
+            Object sessionId = claims.get("sid");
+            SignedInSession.set(sessionId instanceof Number number ? number.longValue() : null);
         } catch (Exception e) {
             filterChain.doFilter(request, response);
             return;
@@ -50,6 +54,10 @@ public class JwtFilter extends OncePerRequestFilter {
             authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(authToken);
         }
-        filterChain.doFilter(request, response);
+        try {
+            filterChain.doFilter(request, response);
+        } finally {
+            SignedInSession.clear();
+        }
     }
 }
