@@ -8,8 +8,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import com.bankingsystem.security.InternalCall;
-
 import feign.RequestInterceptor;
 
 /**
@@ -20,6 +18,13 @@ import feign.RequestInterceptor;
  */
 @Configuration
 public class FeignHeaderPropagationConfig {
+
+    /**
+     * The header the other services read as the bank's own call. The user service does not depend
+     * on the security module, so the name is repeated here rather than pulling that module's
+     * filters into this service.
+     */
+    private static final String INTERNAL_CALL_HEADER = "X-Internal-Service-Token";
 
     private static final List<String> FORWARDED = List.of("Authorization");
 
@@ -42,7 +47,7 @@ public class FeignHeaderPropagationConfig {
                 }
             }
             if (!internalToken.isBlank()) {
-                template.header(InternalCall.HEADER, internalToken);
+                template.header(INTERNAL_CALL_HEADER, internalToken);
             }
         };
     }
