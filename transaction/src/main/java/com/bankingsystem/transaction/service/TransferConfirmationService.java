@@ -96,6 +96,8 @@ public class TransferConfirmationService {
                 .createdAt(LocalDateTime.now())
                 .build());
         sendCode(customer, code, amount);
+        log.info("Transfer code challenge {} opened for customer {}, expires {}",
+                confirmation.getId(), customerId, confirmation.getExpiresAt());
         return new TransferConfirmationResponse(confirmation.getId(), confirmation.getExpiresAt());
     }
 
@@ -132,6 +134,8 @@ public class TransferConfirmationService {
                     "Too many wrong codes; ask for a new one");
         }
         if (!hash(confirmation.getCodeSalt(), code.trim()).equals(confirmation.getCodeHash())) {
+            log.warn("Transfer code refused for challenge {} of customer {} on attempt {}",
+                    confirmation.getId(), customerId, confirmation.getAttempts() + 1);
             confirmation.setAttempts(confirmation.getAttempts() + 1);
             confirmationRepository.save(confirmation);
             throw new TransferCodeRejectedException(TransferCodeRejectedException.INVALID,
@@ -139,6 +143,7 @@ public class TransferConfirmationService {
         }
         confirmation.setUsedAt(LocalDateTime.now());
         confirmationRepository.save(confirmation);
+        log.info("Transfer code accepted for challenge {} of customer {}", confirmation.getId(), customerId);
     }
 
     private void sendCode(CustomerDto customer, String code, BigDecimal amount) {

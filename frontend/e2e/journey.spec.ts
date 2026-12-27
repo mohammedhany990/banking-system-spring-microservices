@@ -99,8 +99,13 @@ async function transferCodeFromMail(): Promise<string> {
         for (const item of body.items ?? []) {
           const subject = (item.Content?.Headers?.Subject ?? []).join(' ');
           if (!/transfer confirmation code/i.test(subject)) { continue; }
-          const match = String(item.Content?.Body ?? '').match(/(\d{6})/);
-          if (match) { return match[1]; }
+          const body = String(item.Content?.Body ?? '');
+          const match = body.match(/id="otp-code"[^>]*>\s*(\d{6})/) ?? body.match(/(\d{6})/);
+          if (match) {
+            console.log('transfer code email: subject=' + subject + ' code=' + match[1]);
+            return match[1];
+          }
+          console.log('transfer code email had no six digit code: subject=' + subject);
         }
       }
       await new Promise(r => setTimeout(r, 2000));
