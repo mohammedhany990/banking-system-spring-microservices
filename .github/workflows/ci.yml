@@ -118,4 +118,7 @@ jobs:
           retention-days: 14
       - name: Dump logs on failure
         if: failure()
-        run: docker compose logs --tail=60
+        run: |
+          docker compose logs --tail=250
+          echo "--- card, account and customer services, errors only ---"
+          docker compose logs --tail=2000 banking-card banking-bankaccount banking-customer | grep -iE "error|exception|caused by" | tail -60 || true

@@ -55,6 +55,8 @@ async function setLanguage(page: Page, language: 'العربية' | 'English') {
   if (drawerLayout && !drawerWasOpen) {
     await page.locator('.sidebar-close').click();
     await expect(layout).not.toHaveClass(/menu-open/);
+    // The drawer slides for 280ms; screenshots taken inside that window catch it half open.
+    await page.waitForTimeout(350);
   }
 }
 
