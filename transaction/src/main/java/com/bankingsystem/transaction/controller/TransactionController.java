@@ -29,8 +29,10 @@ import com.bankingsystem.contract.PageResponse;
 import com.bankingsystem.transaction.dto.TransferConfirmationRequest;
 import com.bankingsystem.transaction.dto.TransferConfirmationResponse;
 import com.bankingsystem.transaction.dto.TransferHistoryRow;
+import com.bankingsystem.transaction.dto.UpcomingPayment;
 import com.bankingsystem.transaction.service.TransferConfirmationService;
 import com.bankingsystem.transaction.service.TransferHistoryService;
+import com.bankingsystem.transaction.service.UpcomingPaymentService;
 import com.bankingsystem.transaction.service.TransactionService;
 
 import jakarta.validation.Valid;
@@ -44,6 +46,7 @@ public class TransactionController {
     private final TransactionService transactionService;
     private final TransferHistoryService transferHistoryService;
     private final TransferConfirmationService transferConfirmationService;
+    private final UpcomingPaymentService upcomingPaymentService;
 
     @PostMapping("/deposit")
     public ResponseEntity<ApiResponse<TransactionResponse>> deposit(
@@ -101,6 +104,15 @@ public class TransactionController {
                 .success(true)
                 .message("Transfer successful")
                 .data(transactionService.transferToAccount(request, idempotencyKey, confirmationId, transferCode))
+                .build());
+    }
+
+    @GetMapping("/upcoming-payments")
+    public ResponseEntity<ApiResponse<List<UpcomingPayment>>> upcomingPayments() {
+        return ResponseEntity.ok(ApiResponse.<List<UpcomingPayment>>builder()
+                .success(true)
+                .message("Upcoming payments fetched")
+                .data(upcomingPaymentService.next())
                 .build());
     }
 

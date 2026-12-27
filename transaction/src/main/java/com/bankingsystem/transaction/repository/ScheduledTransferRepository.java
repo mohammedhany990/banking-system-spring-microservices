@@ -12,4 +12,7 @@ public interface ScheduledTransferRepository extends JpaRepository<ScheduledTran
     List<ScheduledTransfer> findByCustomerIdOrderByExecuteOnDesc(Long customerId);
 
     List<ScheduledTransfer> findByStatusAndExecuteOnLessThanEqual(ScheduledTransfer.Status status, LocalDate date);
+
+    List<ScheduledTransfer> findByCustomerIdAndStatusOrderByExecuteOnAsc(Long customerId,
+            ScheduledTransfer.Status status);
 }

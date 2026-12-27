@@ -49,6 +49,14 @@ export interface TransferLimits {
   monthlyRemaining: number | null;
 }
 
+export interface UpcomingPayment {
+  dueOn: string;
+  amount: number;
+  kind: string;
+  description: string | null;
+  toAccountNumber: string | null;
+}
+
 export interface TransferConfirmation {
   confirmationId: number;
   expiresAt: string;
@@ -327,6 +335,10 @@ export class BankingService {
 
   listBeneficiaries(): Observable<Beneficiary[]> {
     return this.api.get<Beneficiary[]>('/transaction-service/api/v1/beneficiaries');
+  }
+
+  upcomingPayments(): Observable<UpcomingPayment[]> {
+    return this.api.get<UpcomingPayment[]>('/transaction-service/api/v1/transactions/upcoming-payments');
   }
 
   transfers(page = 0, size = 10): Observable<Page<TransferRow>> {

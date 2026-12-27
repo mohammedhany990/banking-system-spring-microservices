@@ -259,6 +259,11 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Transfer scheduled for that date.')).toBeVisible();
   await expect(page.getByText('Rent share')).toBeVisible();
+  // the dashboard shows it as a payment that has not gone out yet
+  await page.goto('/');
+  await expect(page.locator('.tx-upcoming').first()).toBeVisible();
+  await expect(page.getByText('Rent share')).toBeVisible();
+  await page.goto('/transfer');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('.badge.off', { hasText: 'Cancelled' }).first()).toBeVisible();
   await shot(page, '06d-scheduled-transfer');

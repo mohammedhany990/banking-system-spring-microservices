@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { AuthService, UserProfile } from '../../core/auth.service';
-import { BankingService, Account, TransactionItem } from '../../core/banking.service';
+import { BankingService, Account, TransactionItem, UpcomingPayment } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
@@ -46,6 +46,21 @@ import { errorKey } from '../../core/api-error';
       </a>
     </div>
 
+    <h2>{{ 'dashboard.upcoming' | t }}</h2>
+    <div class="error" *ngIf="upcomingError">{{ upcomingError | t }}</div>
+    <div class="panel" *ngIf="upcoming.length > 0; else nothingUpcoming">
+      <div class="row-between tx-upcoming" *ngFor="let payment of upcoming">
+        <span>
+          <span class="badge" [class.off]="payment.kind !== 'SCHEDULED_TRANSFER'">{{ payment.kind | label:'paymentKind' }}</span>
+          <span class="num">{{ payment.amount | money }}</span>
+          <span class="muted" *ngIf="payment.toAccountNumber"> · <span class="num">{{ payment.toAccountNumber }}</span></span>
+          <span class="muted" *ngIf="payment.description"> · {{ payment.description }}</span>
+        </span>
+        <span class="muted small-text">{{ payment.dueOn | localDate }}</span>
+      </div>
+    </div>
+    <ng-template #nothingUpcoming><p class="muted" *ngIf="!upcomingError">{{ 'dashboard.nothingUpcoming' | t }}</p></ng-template>
+
     <h2>{{ 'dashboard.recentTransactions' | t }}</h2>
     <div class="error" *ngIf="recentError">{{ recentError | t }}</div>
     <div class="panel" *ngIf="recent.length > 0; else noTx">
@@ -69,6 +84,8 @@ export class DashboardComponent implements OnInit {
   profile: UserProfile | null = null;
   accounts: Account[] = [];
   recent: TransactionItem[] = [];
+  upcoming: UpcomingPayment[] = [];
+  upcomingError = '';
   recentError = '';
 
   get firstName(): string {
@@ -86,6 +103,10 @@ export class DashboardComponent implements OnInit {
       this.banking.getMyAccounts(p.customerId).subscribe(accounts => {
         this.accounts = accounts;
         if (accounts.length > 0) {
+          this.banking.upcomingPayments().subscribe({
+            next: payments => this.upcoming = payments,
+            error: e => this.upcomingError = errorKey(e)
+          });
           this.banking.history(accounts[0].id, null, null, 0, 5).subscribe({
             next: page => this.recent = page.content,
             error: e => this.recentError = errorKey(e)
