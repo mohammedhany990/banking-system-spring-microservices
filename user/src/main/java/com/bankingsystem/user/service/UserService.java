@@ -5,6 +5,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.user.client.CustomerClient;
@@ -18,11 +19,15 @@ import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
+import com.bankingsystem.user.exception.BankWorkRequiredException;
 import com.bankingsystem.user.exception.EmailTakenException;
 import com.bankingsystem.user.exception.UsernameTakenException;
 import com.bankingsystem.user.exception.InvalidTotpCodeException;
 import com.bankingsystem.user.exception.TotpRequiredException;
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.security.AuthenticatedCaller;
+import com.bankingsystem.security.CallerContext;
+import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.user.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -186,6 +191,33 @@ public class UserService {
         userRepository.save(managed);
         refreshTokenService.revokeAll(managed);
         auditService.record(managed, "PASSWORD_CHANGED", "Password changed, all sessions revoked");
+    }
+
+    @Transactional
+    public void updateSignInAddress(Long customerId, String email) {
+        AuthenticatedCaller caller = CallerContext.current();
+        boolean bankWork = caller != null
+                && (InternalCall.ROLE.equals(caller.role()) || "ADMIN".equals(caller.role()));
+        if (!bankWork) {
+            throw new BankWorkRequiredException();
+        }
+        if (customerId == null || !StringUtils.hasText(email)) {
+            throw new IllegalArgumentException("A customer and a new sign-in address are required");
+        }
+        String address = email.trim();
+        User user = userRepository.findByCustomerId(customerId)
+                .orElseThrow(() -> new IllegalArgumentException("No sign-in account for customer " + customerId));
+        if (address.equalsIgnoreCase(user.getEmail())) {
+            return;
+        }
+        userRepository.findByEmailIgnoreCaseForUpdate(address).ifPresent(other -> {
+            if (!other.getId().equals(user.getId())) {
+                throw new EmailTakenException(address);
+            }
+        });
+        user.setEmail(address);
+        userRepository.save(user);
+        auditService.record(user, "SIGN_IN_ADDRESS_CHANGED", "Sign-in address changed after a reviewed details request");
     }
 
     private LoginResponse issueTokens(User user) {

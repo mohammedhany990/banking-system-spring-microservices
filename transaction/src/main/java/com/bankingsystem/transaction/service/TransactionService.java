@@ -305,11 +305,16 @@ public class TransactionService {
     }
 
     public void executeStandingOrder(com.bankingsystem.transaction.entity.StandingOrder order) {
+        String idempotencyKey = "standing-order-" + order.getId() + "-" + order.getNextExecutionDate();
+        if (findDuplicate(idempotencyKey) != null) {
+            log.info("Standing order {} for {} has already been paid", order.getId(), order.getNextExecutionDate());
+            return;
+        }
         AccountDto sender = getAccountOrThrow(order.getFromAccountId());
         AccountDto receiver = getAccountOrThrow(order.getToAccountId());
         transferInternal(sender, receiver, order.getAmount(),
                 order.getDescription() != null ? order.getDescription() : "Standing order",
-                "standing-order-" + order.getId() + "-" + order.getNextExecutionDate());
+                idempotencyKey);
     }
 
     public void executeBillDebit(Long accountId, BigDecimal amount, String description, String idempotencyKey) {
