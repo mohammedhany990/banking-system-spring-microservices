@@ -27,7 +27,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
 
     <label>{{ (mode === 'transfer' ? 'common.from' : 'common.account') | t }}
       <select [(ngModel)]="fromAccountId">
-        <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · <span class="num">{{ a.accountNumber | acctNo }}</span> ({{ a.balance | money }})</option>
+        <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber | acctNo }} ({{ a.balance | money }})</option>
       </select>
     </label>
 
@@ -37,8 +37,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
 
     <label *ngIf="mode === 'transfer'">{{ 'common.to' | t }}
       <select [(ngModel)]="toAccountId">
-        <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ 'transfer.toMyAccount' | t }}: {{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
-        <option *ngFor="let b of beneficiaries" [ngValue]="b.accountId">{{ b.nickname }} · {{ b.accountNumber }}</option>
+        <option *ngFor="let a of otherAccounts" [ngValue]="a.id">{{ 'transfer.toMyAccount' | t }}: {{ a.accountType | label:'accountType' }} · {{ a.accountNumber | acctNo }}</option>
+        <option *ngFor="let b of beneficiaries" [ngValue]="b.accountId">{{ b.nickname }} · {{ b.accountNumber | acctNo }}</option>
       </select>
     </label>
 
@@ -61,7 +61,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
     <div class="error" *ngIf="benError">{{ benError | t }}</div>
     <app-problem-reference></app-problem-reference>
     <div class="row-between" *ngFor="let b of beneficiaries">
-      <span>{{ b.nickname }} <span class="muted">· {{ b.accountNumber }}</span></span>
+      <span>{{ b.nickname }} <span class="muted">· {{ b.accountNumber | acctNo }}</span></span>
       <button class="link" (click)="removeBeneficiary(b.id)">{{ 'common.delete' | t }}</button>
     </div>
     <p class="muted" *ngIf="beneficiaries.length === 0">{{ 'common.none' | t }}</p>

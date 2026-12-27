@@ -501,13 +501,13 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 
 /* ---------- tabs (segmented) ---------- */
 .tabs {
-  display: inline-flex; gap: 4px; margin-bottom: 10px;
+  display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 4px; margin-bottom: 10px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   padding: 4px; border-radius: 13px;
 }
 button.tab {
-  width: auto; background: transparent; color: var(--muted);
+  width: auto; max-width: 100%; background: transparent; color: var(--muted);
   padding: 8px 18px; border-radius: 10px; box-shadow: none; font-size: .88rem;
 }
 button.tab:hover:not(:disabled) { color: var(--text); filter: none; transform: none; }
