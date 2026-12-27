@@ -48,6 +48,22 @@ export interface TransferLimits {
   monthlyRemaining: number | null;
 }
 
+export interface ScheduledTransfer {
+  id: number;
+  customerId: number;
+  fromAccountId: number;
+  toAccountId: number;
+  toAccountNumber: string;
+  amount: number;
+  description: string | null;
+  executeOn: string;
+  status: string;
+  failureReason: string | null;
+  referenceNumber: string | null;
+  createdAt: string;
+  executedAt: string | null;
+}
+
 export interface Beneficiary {
   id: number;
   customerId: number;
@@ -218,6 +234,20 @@ export class BankingService {
 
   listBeneficiaries(): Observable<Beneficiary[]> {
     return this.api.get<Beneficiary[]>('/transaction-service/api/v1/beneficiaries');
+  }
+
+  scheduledTransfers(): Observable<ScheduledTransfer[]> {
+    return this.api.get<ScheduledTransfer[]>('/transaction-service/api/v1/scheduled-transfers');
+  }
+
+  scheduleTransfer(fromAccountId: number, toAccountNumber: string, amount: number,
+                   description: string, executeOn: string): Observable<ScheduledTransfer> {
+    return this.api.post<ScheduledTransfer>('/transaction-service/api/v1/scheduled-transfers',
+      { fromAccountId, toAccountNumber, amount, description, executeOn });
+  }
+
+  cancelScheduledTransfer(id: number): Observable<void> {
+    return this.api.delete<void>(`/transaction-service/api/v1/scheduled-transfers/${id}`);
   }
 
   transferLimits(): Observable<TransferLimits> {

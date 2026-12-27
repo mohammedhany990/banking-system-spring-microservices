@@ -5,6 +5,7 @@ import com.bankingsystem.transaction.client.CustomerClient;
 import com.bankingsystem.transaction.client.NotificationClient;
 import com.bankingsystem.transaction.dto.*;
 import com.bankingsystem.transaction.entity.Transaction;
+import com.bankingsystem.transaction.entity.ScheduledTransfer;
 import com.bankingsystem.transaction.entity.TransactionDirection;
 import com.bankingsystem.transaction.entity.TransactionStatus;
 import com.bankingsystem.transaction.entity.TransactionType;
@@ -257,6 +258,32 @@ public class TransactionService {
 
     public AccountDto getAccountForInternal(Long accountId) {
         return getAccountOrThrow(accountId);
+    }
+
+    /**
+     * Resolves an account number for a caller inside this service, such as the scheduled
+     * transfers service checking a destination while the customer is still looking at it.
+     */
+    public AccountDto resolveAccountForInternal(String accountNumber) {
+        try {
+            ApiResponse<AccountDto> resolved = accountClient.resolve(accountNumber);
+            AccountDto account = resolved == null ? null : resolved.getData();
+            if (account == null) {
+                throw new InvalidTransactionException("No account matches that number");
+            }
+            return account;
+        } catch (FeignException.NotFound e) {
+            throw new InvalidTransactionException("No account matches that number");
+        }
+    }
+
+    /** Sends a transfer the customer dated for later, through the same path as one made now. */
+    public TransactionResponse executeScheduledTransfer(ScheduledTransfer scheduled) {
+        AccountDto sender = getAccountOrThrow(scheduled.getFromAccountId());
+        AccountDto receiver = getAccountOrThrow(scheduled.getToAccountId());
+        return transferInternal(sender, receiver, scheduled.getAmount(),
+                scheduled.getDescription() != null ? scheduled.getDescription() : "Scheduled transfer",
+                "scheduled-transfer-" + scheduled.getId());
     }
 
     public void executeStandingOrder(com.bankingsystem.transaction.entity.StandingOrder order) {

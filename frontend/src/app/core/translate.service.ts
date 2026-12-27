@@ -20,6 +20,19 @@ const EN: Record<string, string> = {
   'error.transfer_daily_limit_exceeded': 'That transfer is over your daily limit.',
   'error.transfer_monthly_limit_exceeded': 'That transfer is over your monthly limit.',
   // --- end Stage 3: transfer limits ---
+  // --- Stage 3: scheduled transfers (agent one) ---
+  'scheduled.sendLater': 'Send later',
+  'scheduled.when': 'Date',
+  'scheduled.scheduled': 'Transfer scheduled for that date.',
+  'scheduled.title': 'Scheduled transfers',
+  'scheduled.executesOn': 'Leaves on',
+  'scheduled.none': 'No transfer is scheduled.',
+  'scheduled.cancel': 'Cancel',
+  'scheduledStatus.scheduled': 'Scheduled',
+  'scheduledStatus.executed': 'Sent',
+  'scheduledStatus.cancelled': 'Cancelled',
+  'scheduledStatus.failed': 'Failed',
+  // --- end Stage 3: scheduled transfers ---
   'nav.dashboard': 'Dashboard',
   'auth.login.heroTitle': 'Banking that feels effortless.',
   'auth.login.heroTagline': 'Accounts, transfers, cards and loans in one clean dashboard. A demo platform built on Spring microservices.',
@@ -367,6 +380,19 @@ const AR: Record<string, string> = {
   'error.transfer_daily_limit_exceeded': 'هذا التحويل يتجاوز حدك اليومي.',
   'error.transfer_monthly_limit_exceeded': 'هذا التحويل يتجاوز حدك الشهري.',
   // --- end Stage 3: transfer limits ---
+  // --- Stage 3: scheduled transfers (agent one) ---
+  'scheduled.sendLater': 'إرسال لاحقاً',
+  'scheduled.when': 'التاريخ',
+  'scheduled.scheduled': 'تم جدولة التحويل لهذا التاريخ.',
+  'scheduled.title': 'التحويلات المجدولة',
+  'scheduled.executesOn': 'يُرسل في',
+  'scheduled.none': 'لا يوجد تحويل مجدول.',
+  'scheduled.cancel': 'إلغاء',
+  'scheduledStatus.scheduled': 'مجدول',
+  'scheduledStatus.executed': 'أُرسل',
+  'scheduledStatus.cancelled': 'ملغى',
+  'scheduledStatus.failed': 'فشل',
+  // --- end Stage 3: scheduled transfers ---
   'nav.dashboard': 'الرئيسية',
   'auth.login.heroTitle': 'معاملات مصرفية بلا تعقيد.',
   'auth.login.heroTagline': 'حسابات وتحويلات وبطاقات وقروض في لوحة واحدة. منصة تجريبية مبنية بخدمات Spring المصغّرة.',
