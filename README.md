@@ -148,7 +148,7 @@ Once it is up:
 
 Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves the computer.
 
-There is one seeded account, the demo administrator: sign in as `admin` with the password `12345678`, and its email address is `admin@admin.com`. Both values come from compose (`ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`) and can be changed in `.env` before the first start; once an administrator exists, the seeder leaves it alone. Started outside compose with no `ADMIN_PASSWORD`, the user service seeds no administrator at all. No customer is seeded; register one from the app and open an account.
+There is one seeded account, the demo administrator: sign in with the email `admin@admin.com` and the password `12345678`. Sign-in takes an email address, never a username. The user service creates the administrator on first boot and repairs it to the configured values on every later boot, so changing `ADMIN_EMAIL` or `ADMIN_PASSWORD` in `.env` takes effect at the next start, unless another account already holds that address. No customer is seeded; register one from the app and open an account.
 
 ## Features
 
