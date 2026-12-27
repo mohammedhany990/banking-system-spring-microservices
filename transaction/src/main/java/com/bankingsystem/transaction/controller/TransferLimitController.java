@@ -38,7 +38,8 @@ public class TransferLimitController {
         return ResponseEntity.ok(ApiResponse.<TransferLimitResponse>builder()
                 .success(true)
                 .message("Transfer limits saved")
-                .data(transferLimitService.set(request.getDailyLimit(), request.getMonthlyLimit()))
+                .data(transferLimitService.set(request.getDailyLimit(), request.getMonthlyLimit(),
+                        request.isConfirmTransfers()))
                 .build());
     }
 }

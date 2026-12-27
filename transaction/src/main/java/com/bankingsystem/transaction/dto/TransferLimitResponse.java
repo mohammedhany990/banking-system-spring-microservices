@@ -7,6 +7,7 @@ import java.math.BigDecimal;
  * has not set that ceiling.
  */
 public record TransferLimitResponse(
+        boolean confirmTransfers,
         BigDecimal dailyLimit,
         BigDecimal monthlyLimit,
         BigDecimal sentToday,

@@ -41,13 +41,14 @@ public class TransferLimitService {
         BigDecimal sentToday = sentBetween(accountIds, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
         BigDecimal sentThisMonth = sentBetween(accountIds, today.withDayOfMonth(1).atStartOfDay(),
                 today.withDayOfMonth(1).plusMonths(1).atStartOfDay());
-        return new TransferLimitResponse(daily, monthly, sentToday, sentThisMonth,
+        return new TransferLimitResponse(limit != null && limit.isConfirmTransfers(), daily, monthly, sentToday,
+                sentThisMonth,
                 daily == null ? null : daily.subtract(sentToday).max(BigDecimal.ZERO),
                 monthly == null ? null : monthly.subtract(sentThisMonth).max(BigDecimal.ZERO));
     }
 
     @Transactional
-    public TransferLimitResponse set(BigDecimal dailyLimit, BigDecimal monthlyLimit) {
+    public TransferLimitResponse set(BigDecimal dailyLimit, BigDecimal monthlyLimit, boolean confirmTransfers) {
         Long customerId = requireCustomer();
         if (dailyLimit != null && dailyLimit.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("The daily limit must be greater than zero");
@@ -62,6 +63,7 @@ public class TransferLimitService {
                 .orElseGet(() -> TransferLimit.builder().customerId(customerId).build());
         limit.setDailyLimit(dailyLimit);
         limit.setMonthlyLimit(monthlyLimit);
+        limit.setConfirmTransfers(confirmTransfers);
         limit.setUpdatedAt(LocalDateTime.now());
         transferLimitRepository.save(limit);
         return view();

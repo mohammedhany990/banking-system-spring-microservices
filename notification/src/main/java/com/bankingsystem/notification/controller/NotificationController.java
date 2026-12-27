@@ -18,6 +18,7 @@ import com.bankingsystem.notification.service.NotificationService;
 import com.bankingsystem.notification.dto.CreateNotificationDto;
 import com.bankingsystem.notification.dto.NotificationDto;
 import com.bankingsystem.notification.dto.PasswordResetEmailRequest;
+import com.bankingsystem.notification.dto.TransferCodeEmailRequest;
 import com.bankingsystem.contract.ApiResponse;
 import lombok.RequiredArgsConstructor;
 
@@ -61,6 +62,25 @@ public class NotificationController {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
         notificationPublisher.sendPasswordResetEmail(request);
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/internal/transfer-code-email")
+    public ResponseEntity<Void> sendTransferCode(
+            @RequestHeader(value = "X-Internal-Notification-Token", required = false) String suppliedToken,
+            @Valid @RequestBody TransferCodeEmailRequest request) {
+        if (!StringUtils.hasText(passwordResetNotificationToken)) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        if (!StringUtils.hasText(suppliedToken)
+                || !MessageDigest.isEqual(passwordResetNotificationToken.getBytes(StandardCharsets.UTF_8),
+                        suppliedToken.getBytes(StandardCharsets.UTF_8))) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!notificationDeliveryService.isEmailEnabled()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        notificationPublisher.sendTransferCode(request);
         return ResponseEntity.accepted().build();
     }
 

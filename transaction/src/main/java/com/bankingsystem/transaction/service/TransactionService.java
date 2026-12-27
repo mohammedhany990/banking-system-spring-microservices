@@ -45,6 +45,7 @@ public class TransactionService {
     private final CustomerClient customerClient;
     private final NotificationClient notificationClient;
     private final TransferLimitService transferLimitService;
+    private final TransferConfirmationService transferConfirmationService;
 
     public TransactionResponse deposit(DepositRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
@@ -119,7 +120,8 @@ public class TransactionService {
                 "Withdrawal successful");
     }
 
-    public TransactionResponse transfer(TransferRequest request, String idempotencyKey) {
+    public TransactionResponse transfer(TransferRequest request, String idempotencyKey,
+            String confirmationId, String transferCode) {
         if (request == null || request.getFromAccountId() == null || request.getToAccountId() == null
                 || request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new InvalidTransactionException("Invalid transfer request");
@@ -135,6 +137,7 @@ public class TransactionService {
 
         AccountDto sender = getAccountOrThrow(request.getFromAccountId());
         CallerIdentity.requireOwnership(sender.getCustomerId());
+        requireTransferCode(sender.getCustomerId(), confirmationId, transferCode);
         return transferInternal(sender, getAccountOrThrow(request.getToAccountId()), request.getAmount(),
                 request.getDescription(), idempotencyKey);
     }
@@ -144,7 +147,8 @@ public class TransactionService {
      * resolved by the account service, which is the only place that knows what an account
      * number means, and the same atomic move is used as for a transfer between own accounts.
      */
-    public TransactionResponse transferToAccount(TransferToAccountRequest request, String idempotencyKey) {
+    public TransactionResponse transferToAccount(TransferToAccountRequest request, String idempotencyKey,
+            String confirmationId, String transferCode) {
         if (request == null || request.getFromAccountId() == null || request.getAmount() == null
                 || request.getAmount().compareTo(BigDecimal.ZERO) <= 0
                 || request.getToAccountNumber() == null || request.getToAccountNumber().isBlank()) {
@@ -157,6 +161,7 @@ public class TransactionService {
 
         AccountDto sender = getAccountOrThrow(request.getFromAccountId());
         CallerIdentity.requireOwnership(sender.getCustomerId());
+        requireTransferCode(sender.getCustomerId(), confirmationId, transferCode);
 
         AccountDto receiver;
         try {
@@ -260,6 +265,17 @@ public class TransactionService {
 
     public AccountDto getAccountForInternal(Long accountId) {
         return getAccountOrThrow(accountId);
+    }
+
+    /**
+     * The code step, when the customer asked for one. It sits in front of the two endpoints a
+     * person uses; a scheduled transfer and a standing order were authorised when they were set
+     * up and do not go through here.
+     */
+    private void requireTransferCode(Long customerId, String confirmationId, String transferCode) {
+        if (transferConfirmationService.isRequired(customerId)) {
+            transferConfirmationService.requireValidCode(customerId, confirmationId, transferCode);
+        }
     }
 
     /**

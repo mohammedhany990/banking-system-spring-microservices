@@ -39,6 +39,10 @@ public class TransferLimit {
     @Column(precision = 18, scale = 2)
     private BigDecimal monthlyLimit;
 
+    /** Whether the customer asked to be sent a code before every transfer. */
+    @Column(nullable = false)
+    private boolean confirmTransfers;
+
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 }

@@ -26,7 +26,10 @@ import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.dto.WithdrawRequest;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.contract.PageResponse;
+import com.bankingsystem.transaction.dto.TransferConfirmationRequest;
+import com.bankingsystem.transaction.dto.TransferConfirmationResponse;
 import com.bankingsystem.transaction.dto.TransferHistoryRow;
+import com.bankingsystem.transaction.service.TransferConfirmationService;
 import com.bankingsystem.transaction.service.TransferHistoryService;
 import com.bankingsystem.transaction.service.TransactionService;
 
@@ -40,6 +43,7 @@ public class TransactionController {
 
     private final TransactionService transactionService;
     private final TransferHistoryService transferHistoryService;
+    private final TransferConfirmationService transferConfirmationService;
 
     @PostMapping("/deposit")
     public ResponseEntity<ApiResponse<TransactionResponse>> deposit(
@@ -63,25 +67,40 @@ public class TransactionController {
                 .build());
     }
 
+    @PostMapping("/transfer-confirmations")
+    public ResponseEntity<ApiResponse<TransferConfirmationResponse>> requestTransferConfirmation(
+            @Valid @RequestBody TransferConfirmationRequest request) {
+        return ResponseEntity.ok(ApiResponse.<TransferConfirmationResponse>builder()
+                .success(true)
+                .message("A code was emailed to you")
+                .data(transferConfirmationService.request(request.getFromAccountId(), request.getToAccountNumber(),
+                        request.getAmount(), request.getDescription()))
+                .build());
+    }
+
     @PostMapping("/transfer")
     public ResponseEntity<ApiResponse<TransactionResponse>> transfer(
             @Valid @RequestBody TransferRequest transferRequest,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestHeader(value = "X-Confirmation-Id", required = false) String confirmationId,
+            @RequestHeader(value = "X-Transfer-Code", required = false) String transferCode) {
         return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
                 .success(true)
                 .message("Transfer successful")
-                .data(transactionService.transfer(transferRequest, idempotencyKey))
+                .data(transactionService.transfer(transferRequest, idempotencyKey, confirmationId, transferCode))
                 .build());
     }
 
     @PostMapping("/transfer-to-account")
     public ResponseEntity<ApiResponse<TransactionResponse>> transferToAccount(
             @Valid @RequestBody TransferToAccountRequest request,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestHeader(value = "X-Confirmation-Id", required = false) String confirmationId,
+            @RequestHeader(value = "X-Transfer-Code", required = false) String transferCode) {
         return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
                 .success(true)
                 .message("Transfer successful")
-                .data(transactionService.transferToAccount(request, idempotencyKey))
+                .data(transactionService.transferToAccount(request, idempotencyKey, confirmationId, transferCode))
                 .build());
     }
 
