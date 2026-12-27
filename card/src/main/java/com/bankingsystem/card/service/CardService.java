@@ -29,7 +29,7 @@ import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.card.helper.CallerIdentity;
 import com.bankingsystem.card.helper.CardMapper;
 import com.bankingsystem.card.helper.CardUtils;
-import com.bankingsystem.card.repository.CardRepo;
+import com.bankingsystem.card.repository.CardRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class CardService {
 
-    private final CardRepo cardRepo;
+    private final CardRepository cardRepository;
     private final AccountClient accountClient;
     private final CustomerClient customerClient;
     private final CardMapper cardMapper;
@@ -58,7 +58,7 @@ public class CardService {
                 cardRequestDto.getCardNetwork(),
                 customer.getFirstName() + " " + customer.getLastName());
 
-        Card savedCard = cardRepo.save(card);
+        Card savedCard = cardRepository.save(card);
         notify(customer, "New Card Created",
                 "Dear " + customer.getFirstName() + ", your new card ending in " + last4(savedCard.getCardNumber())
                         + " has been successfully created.");
@@ -74,14 +74,14 @@ public class CardService {
     public List<CardResponse> getCardsByAccountId(Long accountId) {
         AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
-        return cardRepo.findByAccountId(accountId).stream().map(this::masked).toList();
+        return cardRepository.findByAccountId(accountId).stream().map(this::masked).toList();
     }
 
     public void deactivateCard(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         card.setStatus(CardStatus.INACTIVE);
-        cardRepo.save(card);
+        cardRepository.save(card);
         notifyCardOwner(card, "Card Deactivated",
                 "your card ending in " + last4(card.getCardNumber()) + " has been deactivated.");
     }
@@ -90,7 +90,7 @@ public class CardService {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
         card.setStatus(CardStatus.BLOCKED);
-        cardRepo.save(card);
+        cardRepository.save(card);
         notifyCardOwner(card, "Card Blocked",
                 "your card ending in " + last4(card.getCardNumber()) + " has been blocked.");
     }
@@ -102,7 +102,7 @@ public class CardService {
             throw new CardNotActiveException("Only an active card can be frozen.");
         }
         card.setStatus(CardStatus.FROZEN);
-        Card saved = cardRepo.save(card);
+        Card saved = cardRepository.save(card);
         notifyCardOwner(card, "Card Frozen",
                 "your card ending in " + last4(card.getCardNumber()) + " has been frozen. You can unfreeze it anytime.");
         return masked(saved);
@@ -115,7 +115,7 @@ public class CardService {
             throw new CardNotActiveException("Only a frozen card can be unfrozen.");
         }
         card.setStatus(CardStatus.ACTIVE);
-        Card saved = cardRepo.save(card);
+        Card saved = cardRepository.save(card);
         notifyCardOwner(card, "Card Unfrozen",
                 "your card ending in " + last4(card.getCardNumber()) + " is active again.");
         return masked(saved);
@@ -128,14 +128,14 @@ public class CardService {
             throw new IllegalArgumentException("Spending limit must be positive, or empty to remove it.");
         }
         card.setSpendingLimit(spendingLimit);
-        Card saved = cardRepo.save(card);
+        Card saved = cardRepository.save(card);
         return masked(saved);
     }
 
     public void deleteCard(Long cardId) {
         Card card = findOrThrow(cardId);
         requireCardOwnership(card);
-        cardRepo.delete(card);
+        cardRepository.delete(card);
         notifyCardOwner(card, "Card Deleted",
                 "your card ending in " + last4(card.getCardNumber()) + " has been deleted successfully.");
     }
@@ -150,7 +150,7 @@ public class CardService {
             throw new IllegalArgumentException("Invalid card status: " + status);
         }
         card.setStatus(newStatus);
-        Card updatedCard = cardRepo.save(card);
+        Card updatedCard = cardRepository.save(card);
         notifyCardOwner(card, "Card Status Updated", "your card status has been updated to " + newStatus + ".");
         return masked(updatedCard);
     }
@@ -165,9 +165,9 @@ public class CardService {
                 oldCard.getCardNetwork(),
                 oldCard.getCardHolderName());
 
-        Card savedNewCard = cardRepo.save(newCard);
+        Card savedNewCard = cardRepository.save(newCard);
         oldCard.setStatus(CardStatus.INACTIVE);
-        cardRepo.save(oldCard);
+        cardRepository.save(oldCard);
 
         notifyCardOwner(oldCard, "Card Regenerated",
                 "your card ending in " + last4(oldCard.getCardNumber())
@@ -235,7 +235,7 @@ public class CardService {
     }
 
     private Card findOrThrow(Long cardId) {
-        return cardRepo.findById(cardId)
+        return cardRepository.findById(cardId)
                 .orElseThrow(() -> new CardNotFoundException("Card with ID " + cardId + " not found."));
     }
 

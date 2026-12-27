@@ -23,7 +23,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.bankingsystem.account.entity.AccountType;
 import com.bankingsystem.account.entity.Account;
-import com.bankingsystem.account.repository.AccountRepo;
+import com.bankingsystem.account.repository.AccountRepository;
 
 @DataJpaTest
 @Testcontainers(disabledWithoutDocker = true)
@@ -35,7 +35,7 @@ class AccountConcurrencyIT {
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
 
     @Autowired
-    private AccountRepo repo;
+    private AccountRepository repo;
 
     @Autowired
     private PlatformTransactionManager transactionManager;

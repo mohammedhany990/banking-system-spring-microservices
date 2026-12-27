@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
-import com.bankingsystem.user.repository.UserRepo;
+import com.bankingsystem.user.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class AdminSeeder implements ApplicationRunner {
 
-    private final UserRepo userRepo;
+    private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
 
     @Value("${ADMIN_USERNAME:admin}")
@@ -32,10 +32,10 @@ public class AdminSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (adminPassword == null || adminPassword.isBlank() || userRepo.existsByRole(Role.ADMIN)) {
+        if (adminPassword == null || adminPassword.isBlank() || userRepository.existsByRole(Role.ADMIN)) {
             return;
         }
-        userRepo.save(User.builder()
+        userRepository.save(User.builder()
                 .fullName("System Administrator")
                 .username(adminUsername)
                 .email(adminEmail)

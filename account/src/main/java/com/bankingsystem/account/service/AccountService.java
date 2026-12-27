@@ -16,7 +16,7 @@ import com.bankingsystem.account.exception.InvalidAccountOperationException;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.account.helper.AccountMapper;
 import com.bankingsystem.account.helper.CallerIdentity;
-import com.bankingsystem.account.repository.AccountRepo;
+import com.bankingsystem.account.repository.AccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -42,7 +42,7 @@ public class AccountService {
     private static final String NOTIFICATION_ACCOUNT_STATUS =
             "Hello {0}, your bank account with number {1} has been {2} successfully.";
 
-    private final AccountRepo bankAccountRepo;
+    private final AccountRepository bankAccountRepository;
     private final AccountNumberGenerator accountNumberGenerator;
     private final AccountMapper bankAccountMapper;
     private final CustomerClient customerClient;
@@ -58,7 +58,7 @@ public class AccountService {
         }
         CallerIdentity.requireOwnership(dto.getCustomerId());
 
-        Optional<Account> existingAccount = bankAccountRepo.findByCustomerIdAndAccountType(
+        Optional<Account> existingAccount = bankAccountRepository.findByCustomerIdAndAccountType(
                 dto.getCustomerId(), dto.getAccountType());
         if (existingAccount.isPresent()) {
             throw new AccountAlreadyExistsException("Customer already has a " + dto.getAccountType() + " account.");
@@ -69,11 +69,11 @@ public class AccountService {
         Account bankAccount = bankAccountMapper.toEntity(dto);
         bankAccount.setActive(true);
         String accountNumber = accountNumberGenerator.accountNumberFor(
-                dto.getAccountType(), bankAccountRepo.nextAccountNumberSequence());
+                dto.getAccountType(), bankAccountRepository.nextAccountNumberSequence());
         bankAccount.setAccountNumber(accountNumber);
         bankAccount.setIban(accountNumberGenerator.ibanFor(accountNumber));
 
-        Account savedAccount = bankAccountRepo.saveAndFlush(bankAccount);
+        Account savedAccount = bankAccountRepository.saveAndFlush(bankAccount);
 
         notify(customer, "Welcome to Our Platform!", MessageFormat.format(
                 NOTIFICATION_ACCOUNT_CREATED,
@@ -89,7 +89,7 @@ public class AccountService {
         if (!CallerIdentity.isAdmin()) {
             throw new ForbiddenOperationException("Only administrators can list all accounts");
         }
-        return bankAccountRepo.findAll().stream().map(bankAccountMapper::toDto).toList();
+        return bankAccountRepository.findAll().stream().map(bankAccountMapper::toDto).toList();
     }
 
     @Transactional(readOnly = true)
@@ -111,7 +111,7 @@ public class AccountService {
         notify(customer, "Bank Account Closure Notice", MessageFormat.format(
                 NOTIFICATION_ACCOUNT_CLOSED, customer.getUsername(), bankAccount.getAccountNumber()));
 
-        bankAccountRepo.deleteById(id);
+        bankAccountRepository.deleteById(id);
     }
 
     @Transactional
@@ -122,7 +122,7 @@ public class AccountService {
         if (dto.getAccountType() != null) {
             existingAccount.setAccountType(dto.getAccountType());
         }
-        Account updatedAccount = bankAccountRepo.save(existingAccount);
+        Account updatedAccount = bankAccountRepository.save(existingAccount);
 
         CustomerDto customer = getCustomerOrThrow(existingAccount.getCustomerId());
         notify(customer, "Bank Account Update Notice", MessageFormat.format(
@@ -137,7 +137,7 @@ public class AccountService {
             throw new InvalidAccountOperationException("Invalid customer ID");
         }
         CallerIdentity.requireOwnership(customerId);
-        return bankAccountRepo.findByCustomerId(customerId).stream().map(bankAccountMapper::toDto).toList();
+        return bankAccountRepository.findByCustomerId(customerId).stream().map(bankAccountMapper::toDto).toList();
     }
 
     @Transactional(readOnly = true)
@@ -146,7 +146,7 @@ public class AccountService {
             throw new InvalidAccountOperationException("Account number cannot be null or empty");
         }
         String trimmed = accountNumber.trim();
-        Account account = bankAccountRepo.findByAccountNumberOrLegacyAccountNumber(trimmed, trimmed).stream()
+        Account account = bankAccountRepository.findByAccountNumberOrLegacyAccountNumber(trimmed, trimmed).stream()
                 .findFirst()
                 .orElseThrow(() -> new AccountNotFoundException("No account matches that number"));
         return AccountDto.builder()
@@ -162,7 +162,7 @@ public class AccountService {
         if (accountNumber == null || accountNumber.trim().isEmpty()) {
             throw new InvalidAccountOperationException("Account number cannot be null or empty");
         }
-        return bankAccountRepo.findByAccountNumber(accountNumber).stream()
+        return bankAccountRepository.findByAccountNumber(accountNumber).stream()
                 .peek(a -> CallerIdentity.requireOwnership(a.getCustomerId()))
                 .map(bankAccountMapper::toDto)
                 .toList();
@@ -175,7 +175,7 @@ public class AccountService {
         }
         try {
             AccountType type = AccountType.valueOf(accountType.toUpperCase());
-            return bankAccountRepo.findByAccountType(type).stream().map(bankAccountMapper::toDto).toList();
+            return bankAccountRepository.findByAccountType(type).stream().map(bankAccountMapper::toDto).toList();
         } catch (IllegalArgumentException e) {
             throw new InvalidAccountOperationException("Invalid account type: " + accountType);
         }
@@ -192,7 +192,7 @@ public class AccountService {
         if (account.getBalance().compareTo(amount) < 0) {
             throw new InsufficientBalanceException("Insufficient balance");
         }
-        int updated = bankAccountRepo.debit(id, amount);
+        int updated = bankAccountRepository.debit(id, amount);
         if (updated == 0) {
             throw new InsufficientBalanceException("Insufficient balance");
         }
@@ -206,7 +206,7 @@ public class AccountService {
         if (!account.isActive()) {
             throw new InvalidAccountOperationException("Account is not active");
         }
-        int updated = bankAccountRepo.credit(id, amount);
+        int updated = bankAccountRepository.credit(id, amount);
         if (updated == 0) {
             throw new InvalidAccountOperationException("Account is not active");
         }
@@ -218,7 +218,7 @@ public class AccountService {
         Account bankAccount = findOrThrow(id);
         CallerIdentity.requireOwnership(bankAccount.getCustomerId());
         bankAccount.setActive(true);
-        Account updatedAccount = bankAccountRepo.save(bankAccount);
+        Account updatedAccount = bankAccountRepository.save(bankAccount);
         sendAccountStatusNotification(updatedAccount, true);
         return bankAccountMapper.toDto(updatedAccount);
     }
@@ -228,7 +228,7 @@ public class AccountService {
         Account bankAccount = findOrThrow(id);
         CallerIdentity.requireOwnership(bankAccount.getCustomerId());
         bankAccount.setActive(false);
-        Account updatedAccount = bankAccountRepo.save(bankAccount);
+        Account updatedAccount = bankAccountRepository.save(bankAccount);
         sendAccountStatusNotification(updatedAccount, false);
         return bankAccountMapper.toDto(updatedAccount);
     }
@@ -240,7 +240,7 @@ public class AccountService {
     }
 
     private Account findOrThrow(Long id) {
-        return bankAccountRepo.findById(id)
+        return bankAccountRepository.findById(id)
                 .orElseThrow(() -> new AccountNotFoundException("Bank account not found with id: " + id));
     }
 

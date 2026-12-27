@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.account.entity.Account;
-import com.bankingsystem.account.repository.AccountRepo;
+import com.bankingsystem.account.repository.AccountRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,24 +24,24 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class AccountNumberBackfill implements ApplicationRunner {
 
-    private final AccountRepo bankAccountRepo;
+    private final AccountRepository bankAccountRepository;
     private final AccountNumberGenerator accountNumberGenerator;
 
     @Override
     @Transactional
     public void run(ApplicationArguments arguments) {
-        List<Account> accountsWithoutIban = bankAccountRepo.findByIbanIsNull();
+        List<Account> accountsWithoutIban = bankAccountRepository.findByIbanIsNull();
         if (accountsWithoutIban.isEmpty()) {
             return;
         }
         for (Account account : accountsWithoutIban) {
             account.setLegacyAccountNumber(account.getAccountNumber());
             String accountNumber = accountNumberGenerator.accountNumberFor(
-                    account.getAccountType(), bankAccountRepo.nextAccountNumberSequence());
+                    account.getAccountType(), bankAccountRepository.nextAccountNumberSequence());
             account.setAccountNumber(accountNumber);
             account.setIban(accountNumberGenerator.ibanFor(accountNumber));
         }
-        bankAccountRepo.saveAll(accountsWithoutIban);
+        bankAccountRepository.saveAll(accountsWithoutIban);
         log.info("Backfilled account number and IBAN for {} accounts", accountsWithoutIban.size());
     }
 }

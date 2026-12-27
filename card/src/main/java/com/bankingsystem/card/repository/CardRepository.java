@@ -8,7 +8,7 @@ import org.springframework.stereotype.Repository;
 import com.bankingsystem.card.entity.Card;
 
 @Repository
-public interface CardRepo extends JpaRepository<Card, Long> {
+public interface CardRepository extends JpaRepository<Card, Long> {
     List<Card> findByAccountId(Long accountId);
 
 }

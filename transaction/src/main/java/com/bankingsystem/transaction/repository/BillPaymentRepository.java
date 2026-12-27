@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.bankingsystem.transaction.entity.BillPayment;
 
-public interface BillPaymentRepo extends JpaRepository<BillPayment, Long> {
+public interface BillPaymentRepository extends JpaRepository<BillPayment, Long> {
     List<BillPayment> findByCustomerIdOrderByPaidAtDesc(Long customerId);
     Optional<BillPayment> findByIdempotencyKey(String idempotencyKey);
 }

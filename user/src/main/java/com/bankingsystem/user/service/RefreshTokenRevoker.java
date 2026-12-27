@@ -4,7 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.bankingsystem.user.repository.RefreshTokenRepo;
+import com.bankingsystem.user.repository.RefreshTokenRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -17,10 +17,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RefreshTokenRevoker {
 
-    private final RefreshTokenRepo refreshTokenRepo;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void revokeEverySessionOf(Long userId) {
-        refreshTokenRepo.revokeAllForUserId(userId);
+        refreshTokenRepository.revokeAllForUserId(userId);
     }
 }

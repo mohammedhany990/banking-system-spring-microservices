@@ -14,7 +14,7 @@ import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
 
 @Repository
-public interface UserRepo extends JpaRepository<User, Long> {
+public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByUsername(String username);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

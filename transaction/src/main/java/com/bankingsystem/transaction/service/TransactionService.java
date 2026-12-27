@@ -13,7 +13,7 @@ import com.bankingsystem.transaction.exception.InvalidTransactionException;
 import com.bankingsystem.transaction.exception.TransferException;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.transaction.helper.CallerIdentity;
-import com.bankingsystem.transaction.repository.TransactionRepo;
+import com.bankingsystem.transaction.repository.TransactionRepository;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +33,7 @@ import java.util.UUID;
 @Slf4j
 public class TransactionService {
 
-    private final TransactionRepo transactionRepo;
+    private final TransactionRepository transactionRepository;
     private final AccountClient accountClient;
     private final CustomerClient customerClient;
     private final NotificationClient notificationClient;
@@ -181,7 +181,7 @@ public class TransactionService {
                 .idempotencyKey(idempotencyKey)
                 .build(), idempotencyKey);
 
-        transactionRepo.save(Transaction.builder()
+        transactionRepository.save(Transaction.builder()
                 .accountId(receiver.getId())
                 .relatedAccountId(sender.getId())
                 .amount(amount)
@@ -237,8 +237,8 @@ public class TransactionService {
         PageRequest pageable = PageRequest.of(page, Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.DESC, "transactionDate"));
         Page<Transaction> transactions = (from != null && to != null)
-                ? transactionRepo.findByAccountIdAndTransactionDateBetween(accountId, from, to, pageable)
-                : transactionRepo.findByAccountId(accountId, pageable);
+                ? transactionRepository.findByAccountIdAndTransactionDateBetween(accountId, from, to, pageable)
+                : transactionRepository.findByAccountId(accountId, pageable);
         return transactions.map(t -> buildResponse(t, null, account.getAccountNumber(), null, null));
     }
 
@@ -251,7 +251,7 @@ public class TransactionService {
         if (to == null) {
             to = LocalDateTime.now();
         }
-        List<Transaction> transactions = transactionRepo
+        List<Transaction> transactions = transactionRepository
                 .findByAccountIdAndTransactionDateBetweenOrderByTransactionDateAsc(accountId, from, to);
         StringBuilder csv = new StringBuilder("date,reference,type,status,amount,related_account,description\n");
         for (Transaction t : transactions) {
@@ -269,7 +269,7 @@ public class TransactionService {
     public List<TransactionResponse> getTransactionsByAccountId(Long accountId) {
         AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());
-        return transactionRepo.findByAccountId(accountId).stream()
+        return transactionRepository.findByAccountId(accountId).stream()
                 .map(t -> buildResponse(t, null, account.getAccountNumber(), null, null))
                 .toList();
     }
@@ -278,7 +278,7 @@ public class TransactionService {
         if (!CallerIdentity.isAdmin()) {
             throw new ForbiddenOperationException("Only administrators can search across all transactions");
         }
-        return transactionRepo.findByTransactionDateBetween(dateRangeRequest.getFrom(), dateRangeRequest.getTo())
+        return transactionRepository.findByTransactionDateBetween(dateRangeRequest.getFrom(), dateRangeRequest.getTo())
                 .stream()
                 .map(t -> buildResponse(t, null, null, null, null))
                 .toList();
@@ -294,7 +294,7 @@ public class TransactionService {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             return null;
         }
-        return transactionRepo.findByIdempotencyKey(idempotencyKey).orElse(null);
+        return transactionRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
     }
 
     private TransactionResponse duplicateResponse(Transaction existing) {
@@ -305,10 +305,10 @@ public class TransactionService {
 
     private Transaction saveTransaction(Transaction transaction, String idempotencyKey) {
         try {
-            return transactionRepo.save(transaction);
+            return transactionRepository.save(transaction);
         } catch (DataIntegrityViolationException e) {
             if (idempotencyKey != null) {
-                Transaction existing = transactionRepo.findByIdempotencyKey(idempotencyKey).orElse(null);
+                Transaction existing = transactionRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
                 if (existing != null) {
                     return existing;
                 }

@@ -6,6 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.bankingsystem.transaction.entity.Beneficiary;
 
-public interface BeneficiaryRepo extends JpaRepository<Beneficiary, Long> {
+public interface BeneficiaryRepository extends JpaRepository<Beneficiary, Long> {
     List<Beneficiary> findByCustomerId(Long customerId);
 }

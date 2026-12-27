@@ -12,7 +12,7 @@ import com.bankingsystem.user.entity.RefreshToken;
 import com.bankingsystem.user.entity.User;
 
 @Repository
-public interface RefreshTokenRepo extends JpaRepository<RefreshToken, Long> {
+public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 

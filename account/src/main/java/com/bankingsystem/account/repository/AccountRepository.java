@@ -14,7 +14,7 @@ import com.bankingsystem.account.entity.AccountType;
 import com.bankingsystem.account.entity.Account;
 
 @Repository
-public interface AccountRepo extends JpaRepository<Account, Long> {
+public interface AccountRepository extends JpaRepository<Account, Long> {
 
     List<Account> findByCustomerId(Long customerId);
 

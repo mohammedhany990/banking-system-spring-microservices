@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.user.entity.User;
 import com.bankingsystem.user.exception.PasswordResetCodeException;
-import com.bankingsystem.user.repository.UserRepo;
+import com.bankingsystem.user.repository.UserRepository;
 
 import lombok.Getter;
 
@@ -47,7 +47,7 @@ public class PasswordResetService {
                     + "redis.call('DEL', KEYS[1], KEYS[2], KEYS[3]); return 1 "
                     + "end return 0");
 
-    private final UserRepo userRepository;
+    private final UserRepository userRepositorysitory;
     private final StringRedisTemplate redisTemplate;
     private final BCryptPasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
@@ -56,13 +56,13 @@ public class PasswordResetService {
     private final SecureRandom random = new SecureRandom();
 
     public PasswordResetService(
-            UserRepo userRepository,
+            UserRepository userRepositorysitory,
             StringRedisTemplate redisTemplate,
             BCryptPasswordEncoder passwordEncoder,
             RefreshTokenService refreshTokenService,
             AuditService auditService,
             @Value("${jwt.secret:}") String jwtSecret) {
-        this.userRepository = userRepository;
+        this.userRepositorysitory = userRepositorysitory;
         this.redisTemplate = redisTemplate;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
@@ -72,7 +72,7 @@ public class PasswordResetService {
 
     @Transactional
     public Optional<PasswordResetEmailPayload> createResetCodeForEmail(String email) {
-        User user = userRepository.findByEmailIgnoreCaseForUpdate(email.trim()).orElse(null);
+        User user = userRepositorysitory.findByEmailIgnoreCaseForUpdate(email.trim()).orElse(null);
         if (user == null) {
             return Optional.empty();
         }
@@ -104,7 +104,7 @@ public class PasswordResetService {
 
     @Transactional
     public void resetPassword(String email, String code, String newPassword) {
-        User user = userRepository.findByEmailIgnoreCaseForUpdate(email.trim()).orElse(null);
+        User user = userRepositorysitory.findByEmailIgnoreCaseForUpdate(email.trim()).orElse(null);
         if (user == null) {
             throw new PasswordResetCodeException();
         }
@@ -118,7 +118,7 @@ public class PasswordResetService {
         }
 
         user.setPassword(passwordEncoder.encode(newPassword));
-        userRepository.save(user);
+        userRepositorysitory.save(user);
         refreshTokenService.revokeAll(user);
         auditService.record(user, "PASSWORD_RESET", "Password reset; refresh sessions revoked");
     }

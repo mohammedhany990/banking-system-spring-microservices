@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.bankingsystem.user.entity.AuditLog;
 
-public interface AuditLogRepo extends JpaRepository<AuditLog, Long> {
+public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     List<AuditLog> findByUserIdOrderByOccurredAtDesc(Long userId);
     Page<AuditLog> findAllByOrderByOccurredAtDesc(Pageable pageable);
 }

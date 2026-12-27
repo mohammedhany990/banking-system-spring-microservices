@@ -15,9 +15,9 @@ import com.bankingsystem.transaction.entity.BillPayment;
 import com.bankingsystem.transaction.entity.StandingOrder;
 import com.bankingsystem.transaction.exception.InvalidTransactionException;
 import com.bankingsystem.transaction.helper.CallerIdentity;
-import com.bankingsystem.transaction.repository.BeneficiaryRepo;
-import com.bankingsystem.transaction.repository.BillPaymentRepo;
-import com.bankingsystem.transaction.repository.StandingOrderRepo;
+import com.bankingsystem.transaction.repository.BeneficiaryRepository;
+import com.bankingsystem.transaction.repository.BillPaymentRepository;
+import com.bankingsystem.transaction.repository.StandingOrderRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,9 +33,9 @@ public class PaymentExtrasService {
             "INTERNET", "Home Internet",
             "MOBILE", "Mobile Top-Up");
 
-    private final BeneficiaryRepo beneficiaryRepo;
-    private final StandingOrderRepo standingOrderRepo;
-    private final BillPaymentRepo billPaymentRepo;
+    private final BeneficiaryRepository beneficiaryRepository;
+    private final StandingOrderRepository standingOrderRepository;
+    private final BillPaymentRepository billPaymentRepository;
     private final TransactionService transactionService;
     private final com.bankingsystem.transaction.client.AccountClient accountClient;
 
@@ -57,7 +57,7 @@ public class PaymentExtrasService {
         if (!resolved.getData().isActive()) {
             throw new InvalidTransactionException("That account is not active");
         }
-        return beneficiaryRepo.save(Beneficiary.builder()
+        return beneficiaryRepository.save(Beneficiary.builder()
                 .customerId(customerId)
                 .accountId(resolved.getData().getId())
                 .accountNumber(accountNumber.trim())
@@ -67,15 +67,15 @@ public class PaymentExtrasService {
     }
 
     public List<Beneficiary> listBeneficiaries() {
-        return beneficiaryRepo.findByCustomerId(requireCustomer());
+        return beneficiaryRepository.findByCustomerId(requireCustomer());
     }
 
     @Transactional
     public void deleteBeneficiary(Long id) {
-        Beneficiary beneficiary = beneficiaryRepo.findById(id)
+        Beneficiary beneficiary = beneficiaryRepository.findById(id)
                 .orElseThrow(() -> new InvalidTransactionException("Beneficiary not found"));
         CallerIdentity.requireOwnership(beneficiary.getCustomerId());
-        beneficiaryRepo.delete(beneficiary);
+        beneficiaryRepository.delete(beneficiary);
     }
 
     @Transactional
@@ -94,7 +94,7 @@ public class PaymentExtrasService {
         }
         AccountDto from = transactionService.getAccountForInternal(fromAccountId);
         CallerIdentity.requireOwnership(from.getCustomerId());
-        return standingOrderRepo.save(StandingOrder.builder()
+        return standingOrderRepository.save(StandingOrder.builder()
                 .customerId(customerId)
                 .fromAccountId(fromAccountId)
                 .toAccountId(toAccountId)
@@ -108,21 +108,21 @@ public class PaymentExtrasService {
     }
 
     public List<StandingOrder> listStandingOrders() {
-        return standingOrderRepo.findByCustomerId(requireCustomer());
+        return standingOrderRepository.findByCustomerId(requireCustomer());
     }
 
     @Transactional
     public void cancelStandingOrder(Long id) {
-        StandingOrder order = standingOrderRepo.findById(id)
+        StandingOrder order = standingOrderRepository.findById(id)
                 .orElseThrow(() -> new InvalidTransactionException("Standing order not found"));
         CallerIdentity.requireOwnership(order.getCustomerId());
         order.setActive(false);
-        standingOrderRepo.save(order);
+        standingOrderRepository.save(order);
     }
 
     @Transactional
     public int executeDueStandingOrders() {
-        List<StandingOrder> due = standingOrderRepo
+        List<StandingOrder> due = standingOrderRepository
                 .findByActiveTrueAndNextExecutionDateLessThanEqual(LocalDate.now());
         int executed = 0;
         for (StandingOrder order : due) {
@@ -137,7 +137,7 @@ public class PaymentExtrasService {
                 order.setFailureCount(order.getFailureCount() + 1);
                 order.setNextExecutionDate(advance(order.getNextExecutionDate(), order.getFrequency()));
             }
-            standingOrderRepo.save(order);
+            standingOrderRepository.save(order);
         }
         return executed;
     }
@@ -171,7 +171,7 @@ public class PaymentExtrasService {
             throw new InvalidTransactionException("Amount must be positive");
         }
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-            var existing = billPaymentRepo.findByIdempotencyKey(idempotencyKey);
+            var existing = billPaymentRepository.findByIdempotencyKey(idempotencyKey);
             if (existing.isPresent()) {
                 return existing.get();
             }
@@ -183,7 +183,7 @@ public class PaymentExtrasService {
         transactionService.executeBillDebit(accountId, amount,
                 "Bill payment: " + billerName + " (" + billReference + ")", idempotencyKey);
 
-        return billPaymentRepo.save(BillPayment.builder()
+        return billPaymentRepository.save(BillPayment.builder()
                 .customerId(customerId)
                 .accountId(accountId)
                 .billerCode(billerCode.toUpperCase())
@@ -197,7 +197,7 @@ public class PaymentExtrasService {
     }
 
     public List<BillPayment> listBillPayments() {
-        return billPaymentRepo.findByCustomerIdOrderByPaidAtDesc(requireCustomer());
+        return billPaymentRepository.findByCustomerIdOrderByPaidAtDesc(requireCustomer());
     }
 
     private Long requireCustomer() {

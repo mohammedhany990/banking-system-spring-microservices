@@ -10,13 +10,13 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 
 import com.bankingsystem.account.entity.AccountType;
 import com.bankingsystem.account.entity.Account;
-import com.bankingsystem.account.repository.AccountRepo;
+import com.bankingsystem.account.repository.AccountRepository;
 
 @DataJpaTest
-class AccountRepoTest {
+class AccountRepositoryTest {
 
     @Autowired
-    private AccountRepo repo;
+    private AccountRepository repo;
 
     private Account account(String balance) {
         return repo.save(Account.builder()

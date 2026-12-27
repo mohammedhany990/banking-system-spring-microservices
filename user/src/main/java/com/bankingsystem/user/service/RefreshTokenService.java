@@ -14,7 +14,7 @@ import com.bankingsystem.user.entity.RefreshToken;
 import com.bankingsystem.user.exception.InvalidRefreshTokenException;
 import com.bankingsystem.user.exception.RefreshTokenReuseException;
 import com.bankingsystem.user.entity.User;
-import com.bankingsystem.user.repository.RefreshTokenRepo;
+import com.bankingsystem.user.repository.RefreshTokenRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,7 +24,7 @@ public class RefreshTokenService {
 
     private static final long REFRESH_TOKEN_DAYS = 30;
 
-    private final RefreshTokenRepo refreshTokenRepo;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final RefreshTokenRevoker refreshTokenRevoker;
     private final SecureRandom random = new SecureRandom();
 
@@ -42,12 +42,12 @@ public class RefreshTokenService {
                 .expiresAt(Instant.now().plus(REFRESH_TOKEN_DAYS, ChronoUnit.DAYS))
                 .revoked(false)
                 .build();
-        return new IssuedToken(raw, refreshTokenRepo.save(entity));
+        return new IssuedToken(raw, refreshTokenRepository.save(entity));
     }
 
     @Transactional
     public IssuedToken rotate(String rawToken) {
-        RefreshToken existing = refreshTokenRepo.findByTokenHash(hash(rawToken))
+        RefreshToken existing = refreshTokenRepository.findByTokenHash(hash(rawToken))
                 .orElseThrow(InvalidRefreshTokenException::new);
 
         if (existing.isRevoked()) {
@@ -63,21 +63,21 @@ public class RefreshTokenService {
         IssuedToken next = issue(existing.getUser());
         existing.setRevoked(true);
         existing.setReplacedById(next.entity().getId());
-        refreshTokenRepo.save(existing);
+        refreshTokenRepository.save(existing);
         return next;
     }
 
     @Transactional
     public void revoke(String rawToken) {
-        refreshTokenRepo.findByTokenHash(hash(rawToken)).ifPresent(t -> {
+        refreshTokenRepository.findByTokenHash(hash(rawToken)).ifPresent(t -> {
             t.setRevoked(true);
-            refreshTokenRepo.save(t);
+            refreshTokenRepository.save(t);
         });
     }
 
     @Transactional
     public void revokeAll(User user) {
-        refreshTokenRepo.revokeAllForUser(user);
+        refreshTokenRepository.revokeAllForUser(user);
     }
 
     static String hash(String raw) {
