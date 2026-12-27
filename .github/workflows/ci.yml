@@ -1,9 +1,15 @@
 name: CI
 
+# Every branch gets a run, so work in progress is proven before anyone asks for a pull
+# request, and a pull request runs too because that is the event a reviewer watches.
 on:
   push:
-    branches: [main]
   pull_request:
+
+# A new push to the same ref makes the run it replaces worthless, so stop it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
