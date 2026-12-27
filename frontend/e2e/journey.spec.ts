@@ -182,6 +182,26 @@ test('complete banking journey', async ({ page }) => {
   ]);
   expect(download.suggestedFilename()).toContain('statement-');
 
+  // 5b. The history filters narrow the table, and clearing brings it back
+  const allRows = await page.locator('.table tbody tr').count();
+  await page.getByLabel('Type').selectOption('DEPOSIT');
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page.locator('.table tbody tr').first()).toBeVisible();
+  const depositRows = await page.locator('.table tbody tr').count();
+  expect(depositRows).toBeLessThanOrEqual(allRows);
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(page.locator('.table tbody tr')).toHaveCount(allRows);
+
+  // 5c. The statement page stands on its own: account, IBAN, period, running balance, page number
+  await page.getByRole('link', { name: 'Statement' }).click();
+  await expect(page).toHaveURL(/\/statement/);
+  await expect(page.getByRole('heading', { name: 'Account statement' })).toBeVisible();
+  await expect(page.locator('.statement-account')).toContainText('IBAN');
+  await expect(page.getByText('All transactions to date')).toBeVisible();
+  await expect(page.locator('.statement-table thead')).toContainText('Balance');
+  await expect(page.locator('.statement-foot .page-number')).toContainText('Page 1 / 1');
+  await shot(page, '06b-statement');
+
   // 6. Cards: issue and freeze
   await page.goto('/cards');
   await page.getByRole('button', { name: 'Submit' }).click();
