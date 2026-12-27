@@ -8,11 +8,12 @@ import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
+import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-bills',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'bills.title' | t }}</h1>
 
@@ -35,7 +36,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
     </div>
     <p class="muted" *ngIf="maxAmount">{{ 'bills.limit' | t }} {{ maxAmount | money }}</p>
     <button (click)="ask()" [disabled]="busy || !valid || overLimit">{{ 'bills.pay' | t }}</button>
-    <div class="error" *ngIf="overLimit">{{ 'bills.overLimit' | t }}</div>
+    <app-notice kind="error" *ngIf="overLimit">{{ 'bills.overLimit' | t }}</app-notice>
     <div class="confirm-row" *ngIf="pending">
       <span class="small-text">{{ 'bills.confirmAsk' | t }}</span>
       <strong>{{ billerCode | label:'biller' }}</strong>
@@ -44,8 +45,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <button class="inline-btn" (click)="pay()" [disabled]="busy">{{ 'common.confirm' | t }}</button>
       <button class="link" (click)="pending = false">{{ 'common.cancel' | t }}</button>
     </div>
-    <div class="success" *ngIf="paid">{{ 'bills.paid' | t }}</div>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-notice kind="success" *ngIf="paid">{{ 'bills.paid' | t }}</app-notice>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
   </div>
 

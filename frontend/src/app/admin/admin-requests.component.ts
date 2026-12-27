@@ -6,12 +6,13 @@ import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
 import { errorKey } from '../core/api-error';
+import { NoticeComponent } from '../core/notice.component';
 
 /** The account-opening queue: a decision needs a reason, because the customer is told it. */
 @Component({
   selector: 'app-admin-requests',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
   template: `
   <h1>{{ 'adm.requests.title' | t }}</h1>
   <div class="panel">
@@ -33,8 +34,8 @@ import { errorKey } from '../core/api-error';
       </div>
     </div>
     <p class="muted" *ngIf="requests.length === 0">{{ 'adm.noPendingRequests' | t }}</p>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
-    <div class="success" *ngIf="decided">{{ decided | t }}</div>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
+    <app-notice kind="success" *ngIf="decided">{{ decided | t }}</app-notice>
   </div>`
 })
 export class AdminRequestsComponent implements OnInit {

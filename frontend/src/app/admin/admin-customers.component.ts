@@ -6,12 +6,13 @@ import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
 import { errorKey } from '../core/api-error';
+import { NoticeComponent } from '../core/notice.component';
 
 /** Find a customer, read their file, and freeze, suspend or reactivate them with a reason. */
 @Component({
   selector: 'app-admin-customers',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
   template: `
   <h1>{{ 'adm.nav.customers' | t }}</h1>
 
@@ -34,7 +35,7 @@ import { errorKey } from '../core/api-error';
       </tbody>
     </table>
     <p class="muted" *ngIf="customers.length === 0 && searched">{{ 'adm.noResults' | t }}</p>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
   </div>
 
   <div class="panel" *ngIf="file">
@@ -51,7 +52,7 @@ import { errorKey } from '../core/api-error';
       <button class="action danger" (click)="setStatus('SUSPENDED')">{{ 'adm.suspend' | t }}</button>
       <button class="action" (click)="setStatus('ACTIVE')">{{ 'adm.reactivate' | t }}</button>
     </div>
-    <div class="success" *ngIf="statusDone">{{ statusDone | t }}</div>
+    <app-notice kind="success" *ngIf="statusDone">{{ statusDone | t }}</app-notice>
 
     <h2>{{ 'adm.accounts' | t }}</h2>
     <table class="table" *ngIf="file.accounts.length > 0">

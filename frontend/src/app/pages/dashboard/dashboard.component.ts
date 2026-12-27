@@ -9,6 +9,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 import { errorKey, failureReasonKey } from '../../core/api-error';
+import { NoticeComponent } from '../../core/notice.component';
 
 /** A movement with the account it belongs to, because the list covers every account. */
 interface RecentRow extends TransactionItem {
@@ -18,7 +19,7 @@ interface RecentRow extends TransactionItem {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
+  imports: [NoticeComponent, CommonModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
   template: `
   <div *ngIf="profile">
     <h1>{{ 'dashboard.welcome' | t }}, {{ firstName }}</h1>
@@ -54,7 +55,7 @@ interface RecentRow extends TransactionItem {
     </div>
 
     <h2>{{ 'dashboard.upcoming' | t }}</h2>
-    <div class="error" *ngIf="upcomingError">{{ upcomingError | t }}</div>
+    <app-notice kind="error" *ngIf="upcomingError">{{ upcomingError | t }}</app-notice>
     <div class="panel" *ngIf="upcoming.length > 0; else nothingUpcoming">
       <div class="row-between tx-upcoming" *ngFor="let payment of upcoming">
         <span>
@@ -71,7 +72,7 @@ interface RecentRow extends TransactionItem {
     <ng-template #nothingUpcoming><p class="muted" *ngIf="!upcomingError">{{ 'dashboard.nothingUpcoming' | t }}</p></ng-template>
 
     <h2>{{ 'dashboard.recentTransactions' | t }}</h2>
-    <div class="error" *ngIf="recentError">{{ recentError | t }}</div>
+    <app-notice kind="error" *ngIf="recentError">{{ recentError | t }}</app-notice>
     <div class="panel" *ngIf="recent.length > 0; else noTx">
       <div class="tx-row" *ngFor="let tx of recent">
         <span class="tx-type" [class.neg]="!isCredit(tx)">{{ tx.transactionType | label:'txnType' }}</span>
@@ -84,7 +85,7 @@ interface RecentRow extends TransactionItem {
     </div>
     <ng-template #noTx><p class="muted" *ngIf="!recentError">{{ 'common.none' | t }}</p></ng-template>
   </div>
-  <div class="error" *ngIf="loadError">{{ loadError | t }}</div>
+  <app-notice kind="error" *ngIf="loadError">{{ loadError | t }}</app-notice>
   <p class="muted" *ngIf="!profile && !loadError">{{ 'common.loading' | t }}</p>`
 })
 export class DashboardComponent implements OnInit {

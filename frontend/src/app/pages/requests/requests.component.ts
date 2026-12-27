@@ -10,11 +10,12 @@ import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
+import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-requests',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'requests.title' | t }}</h1>
   <p class="muted">{{ 'requests.subtitle' | t }}</p>
@@ -37,8 +38,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <button class="inline-btn" (click)="requestChequeBook()" [disabled]="!chequeAccountId">{{ 'requests.cheque.submit' | t }}</button>
     </div>
     <p class="muted small-text" *ngIf="accountsLoaded && !chequeAccounts.length">{{ 'requests.cheque.noCurrentAccount' | t }}</p>
-    <div class="success" *ngIf="chequeMessage">{{ chequeMessage | t }}</div>
-    <div class="error" *ngIf="chequeError">{{ chequeError | t }}</div>
+    <app-notice kind="success" *ngIf="chequeMessage">{{ chequeMessage | t }}</app-notice>
+    <app-notice kind="error" *ngIf="chequeError">{{ chequeError | t }}</app-notice>
 
     <table class="table" *ngIf="chequeRequests.length">
       <thead>
@@ -89,8 +90,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       </label>
       <button class="inline-btn" (click)="openTicket()" [disabled]="!ticketSubject || !ticketDescription">{{ 'requests.ticket.open' | t }}</button>
     </div>
-    <div class="success" *ngIf="ticketMessage">{{ ticketMessage | t }}</div>
-    <div class="error" *ngIf="ticketError">{{ ticketError | t }}</div>
+    <app-notice kind="success" *ngIf="ticketMessage">{{ ticketMessage | t }}</app-notice>
+    <app-notice kind="error" *ngIf="ticketError">{{ ticketError | t }}</app-notice>
 
     <table class="table" *ngIf="tickets.length">
       <thead>
@@ -153,8 +154,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       </label>
       <button class="inline-btn" (click)="requestDetailsChange()">{{ 'requests.details.submit' | t }}</button>
     </div>
-    <div class="success" *ngIf="detailsMessage">{{ detailsMessage | t }}</div>
-    <div class="error" *ngIf="detailsError">{{ detailsError | t }}</div>
+    <app-notice kind="success" *ngIf="detailsMessage">{{ detailsMessage | t }}</app-notice>
+    <app-notice kind="error" *ngIf="detailsError">{{ detailsError | t }}</app-notice>
 
     <table class="table" *ngIf="detailsChanges.length">
       <thead>

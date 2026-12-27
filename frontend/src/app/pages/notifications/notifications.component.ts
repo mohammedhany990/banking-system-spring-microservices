@@ -4,17 +4,18 @@ import { BankingService, AppNotification } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
 import { LocalDatePipe } from '../../core/local-format.pipe';
+import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [CommonModule, TranslatePipe, LocalDatePipe],
+  imports: [NoticeComponent, CommonModule, TranslatePipe, LocalDatePipe],
   template: `
   <h1>{{ 'notifications.title' | t }}</h1>
-  <div class="error" *ngIf="loadFailed">
+  <app-notice kind="error" *ngIf="loadFailed">
     {{ 'notifications.loadFailed' | t }}
     <button class="link" (click)="load()">{{ 'common.retry' | t }}</button>
-  </div>
+  </app-notice>
   <div class="panel" *ngIf="notifications.length > 0">
     <div class="row-between">
       <span class="muted">{{ unread }} {{ 'notifications.unread' | t }}</span>
@@ -31,11 +32,11 @@ import { LocalDatePipe } from '../../core/local-format.pipe';
       <button class="link" *ngIf="!n.read" (click)="markRead(n.id)">{{ 'notifications.markRead' | t }}</button>
     </div>
   </div>
-  <p class="error" *ngIf="markAllFailed">
+  <app-notice kind="error" *ngIf="markAllFailed">
     {{ 'notifications.markAllFailed' | t }}
     <button class="link" (click)="markAllRead()">{{ 'common.retry' | t }}</button>
-  </p>
-  <p class="error" *ngIf="markReadFailed">{{ 'notifications.markReadFailed' | t }}</p>
+  </app-notice>
+  <app-notice kind="error" *ngIf="markReadFailed">{{ 'notifications.markReadFailed' | t }}</app-notice>
   <p class="muted" *ngIf="notifications.length === 0 && !loadFailed">{{ 'notifications.empty' | t }}</p>`
 })
 export class NotificationsComponent implements OnInit {

@@ -6,12 +6,13 @@ import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
 import { errorKey } from '../core/api-error';
+import { NoticeComponent } from '../core/notice.component';
 
 /** Every service's audit table, merged newest first, filterable by action and by who did it. */
 @Component({
   selector: 'app-admin-audit',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LocalDatePipe, LabelPipe],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LocalDatePipe, LabelPipe],
   template: `
   <h1>{{ 'adm.audit.title' | t }}</h1>
   <div class="panel">
@@ -48,7 +49,7 @@ import { errorKey } from '../core/api-error';
       <span class="muted">{{ page + 1 }} / {{ pages }}</span>
       <button class="action" (click)="run(page + 1)" [disabled]="page + 1 >= pages">›</button>
     </div>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
   </div>`,
   styles: [`
     .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }

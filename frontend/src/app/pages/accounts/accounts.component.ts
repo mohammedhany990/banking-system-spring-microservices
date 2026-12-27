@@ -9,11 +9,12 @@ import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
+import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-accounts',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'accounts.title' | t }}</h1>
 
@@ -28,8 +29,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       </label>
       <button class="inline-btn" (click)="create()" [disabled]="creating">{{ 'common.submit' | t }}</button>
     </div>
-    <div class="success" *ngIf="created">{{ 'accounts.created' | t }}</div>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-notice kind="success" *ngIf="created">{{ 'accounts.created' | t }}</app-notice>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
   </div>
 
@@ -75,6 +76,7 @@ export class AccountsComponent implements OnInit {
     const cid = this.auth.customerId;
     if (!cid) { return; }
     this.creating = true;
+    this.created = false;
     this.error = '';
     this.banking.createAccount(cid, this.newType).subscribe({
       next: () => { this.creating = false; this.created = true; this.load(); },

@@ -7,11 +7,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
+import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, RouterLink, TranslatePipe, ProblemReferenceComponent],
   template: `
   <div class="auth-page">
     <div class="auth-showcase">
@@ -36,7 +37,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <div class="auth-card">
         <h1>{{ completed ? ('auth.reset.success' | t) : ('auth.reset.title' | t) }}</h1>
         <p class="muted" *ngIf="!completed">{{ requested ? ('auth.reset.codeSubtitle' | t) : ('auth.reset.subtitle' | t) }}</p>
-        <div class="info" *ngIf="requested && !completed">{{ 'auth.reset.requestMessage' | t }}</div>
+        <app-notice kind="info" *ngIf="requested && !completed">{{ 'auth.reset.requestMessage' | t }}</app-notice>
         <form *ngIf="!completed" (ngSubmit)="requested ? reset() : requestCode()">
           <label>{{ 'auth.email' | t }}
             <input *ngIf="!requested" [(ngModel)]="email" name="email" type="email" required autocomplete="email">
@@ -53,7 +54,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
               <input [(ngModel)]="confirmPassword" name="confirmPassword" type="password" required minlength="8" autocomplete="new-password">
             </label>
           </ng-container>
-          <div class="error" *ngIf="errorKey">{{ errorKey | t }}</div>
+          <app-notice kind="error" *ngIf="errorKey">{{ errorKey | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
           <button type="submit" [disabled]="loading">{{ loading ? (requested ? ('auth.reset.updating' | t) : ('auth.reset.sending' | t)) : (requested ? ('auth.reset.submit' | t) : ('auth.reset.requestCode' | t)) }}</button>
         </form>

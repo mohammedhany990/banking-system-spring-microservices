@@ -278,6 +278,65 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('Transfer completed.')).toBeVisible();
   await shot(page, '05-transfer');
 
+  // 4a. The notice that follows an action can be dismissed, and it stays dismissed. The X is a
+  // real button, so the keyboard alone reaches it and closes it.
+  const completedNotice = page.locator('app-notice', { hasText: 'Transfer completed.' });
+  await expect(completedNotice).toBeVisible();
+  const completedClose = completedNotice.getByRole('button', { name: 'Dismiss' });
+  let reachedByTab = false;
+  for (let press = 0; press < 25 && !reachedByTab; press++) {
+    await page.keyboard.press('Tab');
+    reachedByTab = await completedClose.evaluate(el => el === document.activeElement);
+  }
+  expect(reachedByTab, 'the X is reachable with Tab').toBeTruthy();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('app-notice', { hasText: 'Transfer completed.' })).toHaveCount(0);
+  // A re-render (switching language redraws every screen) does not bring it back.
+  await setLanguage(page, 'العربية');
+  await expect(page.getByText('تم التحويل بنجاح.')).toHaveCount(0);
+  await setLanguage(page, 'English');
+  await expect(page.locator('app-notice', { hasText: 'Transfer completed.' })).toHaveCount(0);
+
+  // 4b. A second notice, thrown off the screen with the mouse.
+  await page.getByLabel('Nickname').fill('Swipe Away');
+  await page.getByLabel('Account number').fill(secondAcctNumber);
+  await page.getByRole('button', { name: 'Save beneficiary' }).click();
+  const swipeNotice = page.locator('app-notice', { hasText: 'Beneficiary saved.' });
+  await expect(swipeNotice).toBeVisible();
+  const swipeBox = await swipeNotice.boundingBox();
+  if (!swipeBox) { throw new Error('the notice has no box to throw'); }
+  const startX = swipeBox.x + swipeBox.width / 2;
+  const startY = swipeBox.y + swipeBox.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX - 160, startY, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.locator('app-notice', { hasText: 'Beneficiary saved.' })).toHaveCount(0);
+  await shot(page, '05a-notice-dismissed');
+
+  // 4c. A third notice, thrown the other way with a finger. Real touch input, so the browser
+  // sends the same pointer events a phone does.
+  await page.getByLabel('Nickname').fill('Touch Away');
+  await page.getByLabel('Account number').fill(secondAcctNumber);
+  await page.getByRole('button', { name: 'Save beneficiary' }).click();
+  const touchNotice = page.locator('app-notice', { hasText: 'Beneficiary saved.' });
+  await expect(touchNotice).toBeVisible();
+  const touchBox = await touchNotice.boundingBox();
+  if (!touchBox) { throw new Error('the notice has no box to throw'); }
+  const touchX = touchBox.x + touchBox.width / 2;
+  const touchY = touchBox.y + touchBox.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: touchX, y: touchY }] });
+  for (let step = 1; step <= 10; step++) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: touchX + (160 * step) / 10, y: touchY }],
+    });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await expect(page.locator('app-notice', { hasText: 'Beneficiary saved.' })).toHaveCount(0);
+
   // 5. Account history and CSV download from the account page
   await page.goto('/accounts');
   await page.locator('.acct-link').first().click();

@@ -6,6 +6,7 @@ import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
 import { errorKey } from '../core/api-error';
+import { NoticeComponent } from '../core/notice.component';
 
 /**
  * What needs a person, first: accounts waiting for a decision and loans waiting for a review, then
@@ -14,7 +15,7 @@ import { errorKey } from '../core/api-error';
 @Component({
   selector: 'app-admin-overview',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
+  imports: [NoticeComponent, CommonModule, RouterModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
   template: `
   <h1>{{ 'adm.title' | t }}</h1>
 
@@ -50,7 +51,7 @@ import { errorKey } from '../core/api-error';
       </div>
     </div>
     <p class="muted" *ngIf="pendingLoans.length === 0">{{ 'admin.noPending' | t }}</p>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
   </div>
 
   <div class="panel">

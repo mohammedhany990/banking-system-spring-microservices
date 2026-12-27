@@ -6,6 +6,7 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { MoneyPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
+import { NoticeComponent } from '../../core/notice.component';
 
 /**
  * The customer's own ceilings on what they send, and how much of them is left. A ceiling that
@@ -14,13 +15,13 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
 @Component({
   selector: 'app-transfer-limits',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, MoneyPipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, MoneyPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'limits.title' | t }}</h1>
 
   <div class="panel">
     <p class="muted">{{ 'limits.explain' | t }}</p>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
     <!-- The form only exists once the saved ceilings have arrived. A form that is filled in
          before the answer lands would overwrite what the customer typed with the old numbers. -->
     <ng-container *ngIf="limits; else loading">
@@ -32,7 +33,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <label class="check-row">
         <input type="checkbox" [(ngModel)]="confirmTransfers"> {{ 'limits.confirmTransfers' | t }}
       </label>
-      <div class="success" *ngIf="saved">{{ 'limits.saved' | t }}</div>
+      <app-notice kind="success" *ngIf="saved">{{ 'limits.saved' | t }}</app-notice>
       <app-problem-reference></app-problem-reference>
     </ng-container>
     <ng-template #loading><p class="muted" *ngIf="!error">{{ 'common.loading' | t }}</p></ng-template>

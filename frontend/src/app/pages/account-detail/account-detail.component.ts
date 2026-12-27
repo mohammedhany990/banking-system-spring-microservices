@@ -7,11 +7,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
+import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-account-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
+  imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
   template: `
   <a routerLink="/accounts" class="muted">← {{ 'common.back' | t }}</a>
   <div *ngIf="account">
@@ -47,7 +48,7 @@ import { errorKey } from '../../core/api-error';
         <a class="inline-btn" [routerLink]="['/accounts', id, 'statement']"
            [queryParams]="{ from: from || null, to: to || null }">{{ 'statements.openPdf' | t }}</a>
       </div>
-      <div class="error" *ngIf="historyError">{{ historyError | t }}</div>
+      <app-notice kind="error" *ngIf="historyError">{{ historyError | t }}</app-notice>
       <table class="table" *ngIf="page && page.content.length > 0">
         <thead><tr>
           <th>{{ 'common.date' | t }}</th><th>{{ 'common.description' | t }}</th>

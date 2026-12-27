@@ -8,6 +8,7 @@ import { LabelPipe } from '../../core/label.pipe';
 import { MoneyPipe, AccountNumberPipe, LocalDatePipe } from '../../core/local-format.pipe';
 import { errorKey, failureReasonKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
+import { NoticeComponent } from '../../core/notice.component';
 
 /** How many rows the transfer history asks for at a time. */
 const TRANSFER_PAGE_SIZE = 10;
@@ -17,7 +18,7 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
 @Component({
   selector: 'app-transfer',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe, LocalDatePipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe, LocalDatePipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'transfer.title' | t }}</h1>
 
@@ -66,8 +67,8 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
       {{ 'transfer.codeResend' | t }}
     </button>
     <button (click)="submit()" [disabled]="busy || !valid">{{ 'common.submit' | t }}</button>
-    <div class="success" *ngIf="doneMsg">{{ doneMsg | t }}</div>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-notice kind="success" *ngIf="doneMsg">{{ doneMsg | t }}</app-notice>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
   </div>
 
@@ -78,8 +79,8 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
       <label>{{ 'transfer.accountNumber' | t }}<input [(ngModel)]="benAccountNumber"></label>
       <button class="inline-btn" (click)="addBeneficiary()" [disabled]="!benNickname || !benAccountNumber">{{ 'transfer.addBeneficiary' | t }}</button>
     </div>
-    <div class="success" *ngIf="benSaved">{{ 'transfer.beneficiarySaved' | t }}</div>
-    <div class="error" *ngIf="benError">{{ benError | t }}</div>
+    <app-notice kind="success" *ngIf="benSaved">{{ 'transfer.beneficiarySaved' | t }}</app-notice>
+    <app-notice kind="error" *ngIf="benError">{{ benError | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
     <div class="row-between" *ngFor="let b of beneficiaries">
       <span>{{ b.nickname }} <span class="muted">· {{ b.accountNumber | acctNo }}</span></span>
@@ -90,8 +91,8 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
 
   <div class="panel">
     <h2>{{ 'scheduled.title' | t }}</h2>
-    <div class="success" *ngIf="scheduledMsg">{{ scheduledMsg | t }}</div>
-    <div class="error" *ngIf="scheduledError">{{ scheduledError | t }}</div>
+    <app-notice kind="success" *ngIf="scheduledMsg">{{ scheduledMsg | t }}</app-notice>
+    <app-notice kind="error" *ngIf="scheduledError">{{ scheduledError | t }}</app-notice>
     <div class="row-between" *ngFor="let s of scheduled">
       <span>
         <span class="num">{{ s.amount | money }}</span>
@@ -109,7 +110,7 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
 
   <div class="panel">
     <h2>{{ 'transfers.history' | t }}</h2>
-    <div class="error" *ngIf="transfersError">{{ transfersError | t }}</div>
+    <app-notice kind="error" *ngIf="transfersError">{{ transfersError | t }}</app-notice>
     <div class="row-between tx-transfer" *ngFor="let row of transfers">
       <span>
         <span class="badge" [class.off]="row.direction !== 'OUT'">{{ row.direction | label:'direction' }}</span>

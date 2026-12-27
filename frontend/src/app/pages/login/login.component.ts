@@ -5,11 +5,12 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
+import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe],
+  imports: [NoticeComponent, CommonModule, FormsModule, RouterLink, TranslatePipe],
   template: `
   <div class="auth-page">
     <div class="auth-showcase">
@@ -44,8 +45,8 @@ import { TranslateService } from '../../core/translate.service';
           <label *ngIf="needsTotp">{{ 'auth.login.totp' | t }}
             <input [(ngModel)]="totpCode" name="totpCode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
           </label>
-          <div class="info" *ngIf="needsTotp && !errorKey">{{ 'auth.login.totpHint' | t }}</div>
-          <div class="error" *ngIf="errorKey">{{ errorKey | t }}</div>
+          <app-notice kind="info" *ngIf="needsTotp && !errorKey">{{ 'auth.login.totpHint' | t }}</app-notice>
+          <app-notice kind="error" *ngIf="errorKey">{{ errorKey | t }}</app-notice>
           <button type="submit" [disabled]="loading">{{ loading ? ('auth.login.loading' | t) : ('auth.login.submit' | t) }}</button>
         </form>
         <p class="muted center"><a routerLink="/forgot-password">{{ 'auth.forgotPassword' | t }}</a></p>

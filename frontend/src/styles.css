@@ -118,6 +118,39 @@ p { margin: 6px 0; }
 .success { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
 .info { color: var(--info-text); background: var(--info-soft); border-color: color-mix(in srgb, var(--info-text) 22%, transparent); }
 
+/* ---------- dismissible notices: an X and a throw, one behaviour everywhere ---------- */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  touch-action: pan-y;
+  transition: transform .2s ease, opacity .2s ease;
+}
+.notice.dragging { transition: none; cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.notice-text { flex: 1 1 auto; min-width: 0; }
+.notice-text > :last-child { margin-bottom: 0; }
+.notice-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: -2px -4px -2px 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  opacity: .72;
+}
+[dir='rtl'] .notice-close { margin: -2px 0 -2px -4px; }
+.notice-close:hover:not(:disabled) { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); filter: none; transform: none; }
+.notice-close:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 1px; }
+.notice-close svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+@media (prefers-reduced-motion: reduce) { .notice { transition: none; } }
+
 /* ---------- buttons ---------- */
 button {
   font-family: var(--font);

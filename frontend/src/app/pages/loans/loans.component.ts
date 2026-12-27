@@ -10,11 +10,12 @@ import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
+import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-loans',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'loans.title' | t }}</h1>
 
@@ -55,7 +56,7 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <div class="stat-card"><div class="stat-label">{{ 'loans.total' | t }}</div><div class="stat-value small">{{ quote.totalPayment | money }}</div></div>
       <div class="stat-card"><div class="stat-label">{{ 'loans.totalInterest' | t }}</div><div class="stat-value small">{{ quote.totalInterest | money }}</div></div>
     </div>
-    <div class="error" *ngIf="quoteError">{{ quoteError | t }}</div>
+    <app-notice kind="error" *ngIf="quoteError">{{ quoteError | t }}</app-notice>
   </div>
 
   <div class="panel">
@@ -75,8 +76,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
       <label>{{ 'loans.term' | t }}<input type="number" min="1" [(ngModel)]="applyTerm" (change)="pickProduct()"></label>
     </div>
     <button (click)="apply()" [disabled]="!applyValid">{{ 'common.submit' | t }}</button>
-    <div class="success" *ngIf="applied">{{ 'loans.applied' | t }}</div>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-notice kind="success" *ngIf="applied">{{ 'loans.applied' | t }}</app-notice>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
   </div>
 
@@ -108,8 +109,8 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
           </select>
         </label>
       </div>
-      <div class="success" *ngIf="repayMessage">{{ repayMessage | t }}</div>
-      <div class="error" *ngIf="scheduleError">{{ scheduleError | t }}</div>
+      <app-notice kind="success" *ngIf="repayMessage">{{ repayMessage | t }}</app-notice>
+      <app-notice kind="error" *ngIf="scheduleError">{{ scheduleError | t }}</app-notice>
       <table class="table" *ngIf="schedule.length > 0">
         <thead><tr>
           <th>#</th>

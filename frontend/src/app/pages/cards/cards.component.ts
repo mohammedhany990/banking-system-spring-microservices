@@ -9,13 +9,14 @@ import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
+import { NoticeComponent } from '../../core/notice.component';
 
 type PendingAction = 'block' | 'cancel' | 'replace';
 
 @Component({
   selector: 'app-cards',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'cards.title' | t }}</h1>
 
@@ -43,8 +44,8 @@ type PendingAction = 'block' | 'cancel' | 'replace';
       </label>
       <button class="inline-btn" (click)="issue()" [disabled]="!newAccountId">{{ 'common.submit' | t }}</button>
     </div>
-    <div class="success" *ngIf="issued">{{ 'cards.issued' | t }}</div>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-notice kind="success" *ngIf="issued">{{ 'cards.issued' | t }}</app-notice>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
   </div>
 
@@ -130,8 +131,8 @@ type PendingAction = 'block' | 'cancel' | 'replace';
       <button class="inline-btn" (click)="savePin(c)">{{ 'cards.savePin' | t }}</button>
       <button class="link" (click)="pinCardId = null">{{ 'common.cancel' | t }}</button>
     </div>
-    <div class="success" *ngIf="pinChangedCardId === c.id">{{ 'cards.pinChanged' | t }}</div>
-    <div class="error" *ngIf="actionError && actionCardId === c.id">{{ actionError | t }}</div>
+    <app-notice kind="success" *ngIf="pinChangedCardId === c.id">{{ 'cards.pinChanged' | t }}</app-notice>
+    <app-notice kind="error" *ngIf="actionError && actionCardId === c.id">{{ actionError | t }}</app-notice>
 
     <div class="row-actions card-actions">
       <button class="link" *ngIf="c.status === 'ACTIVE'" (click)="freeze(c.id)">{{ 'cards.freeze' | t }}</button>
@@ -195,12 +196,12 @@ type PendingAction = 'block' | 'cancel' | 'replace';
         </label>
         <button class="inline-btn" (click)="tryPayment(c)">{{ 'cards.demoTry' | t }}</button>
       </div>
-      <div class="success" *ngIf="demoResult && demoResult.cardId === c.id && demoResult.kind === 'approved'">
+      <app-notice kind="success" *ngIf="demoResult && demoResult.cardId === c.id && demoResult.kind === 'approved'">
         {{ 'cards.demoApproved' | t }} {{ demoResult.amountInEgp | money }}
-      </div>
-      <div class="error" *ngIf="demoResult && demoResult.cardId === c.id && demoResult.kind === 'declined'">
+      </app-notice>
+      <app-notice kind="error" *ngIf="demoResult && demoResult.cardId === c.id && demoResult.kind === 'declined'">
         {{ demoResult.key | t }}
-      </div>
+      </app-notice>
     </div>
   </div>`,
   styles: [`

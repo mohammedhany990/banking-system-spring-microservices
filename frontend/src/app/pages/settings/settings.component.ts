@@ -11,11 +11,12 @@ import { LabelPipe } from '../../core/label.pipe';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 import { SecurityService, OpenSession, SignInAttempt } from '../../core/security.service';
+import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LocalDatePipe, LabelPipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LocalDatePipe, LabelPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'settings.title' | t }}</h1>
 
@@ -37,8 +38,8 @@ import { SecurityService, OpenSession, SignInAttempt } from '../../core/security
     <label>{{ 'settings.newPassword' | t }}<input type="password" [(ngModel)]="newPassword"></label>
     <label>{{ 'sec.confirmPassword' | t }}<input type="password" [(ngModel)]="confirmPassword"></label>
     <button (click)="changePassword()" [disabled]="!currentPassword || !newPassword || !confirmPassword">{{ 'common.submit' | t }}</button>
-    <div class="success" *ngIf="pwChanged">{{ 'settings.passwordChanged' | t }}</div>
-    <div class="error" *ngIf="pwError">{{ pwError | t }}</div>
+    <app-notice kind="success" *ngIf="pwChanged">{{ 'settings.passwordChanged' | t }}</app-notice>
+    <app-notice kind="error" *ngIf="pwError">{{ pwError | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
   </div>
 
@@ -61,8 +62,8 @@ import { SecurityService, OpenSession, SignInAttempt } from '../../core/security
       <label>{{ 'settings.twofaCode' | t }}<input [(ngModel)]="totpCode" maxlength="6"></label>
       <button (click)="disableTotp()" [disabled]="totpCode.length !== 6">{{ 'settings.disable' | t }}</button>
     </div>
-    <div class="success" *ngIf="totpMsg">{{ totpMsg | t }}</div>
-    <div class="error" *ngIf="totpError">{{ totpError | t }}</div>
+    <app-notice kind="success" *ngIf="totpMsg">{{ totpMsg | t }}</app-notice>
+    <app-notice kind="error" *ngIf="totpError">{{ totpError | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
   </div>
 
@@ -113,7 +114,7 @@ import { SecurityService, OpenSession, SignInAttempt } from '../../core/security
     </table>
     <p class="muted" *ngIf="attempts.length === 0">{{ 'sec.noAttempts' | t }}</p>
     <button class="link danger" (click)="endOtherSessions()">{{ 'sec.notMe' | t }}</button>
-    <div class="success" *ngIf="sessionsMsg">{{ sessionsMsg | t }}</div>
+    <app-notice kind="success" *ngIf="sessionsMsg">{{ sessionsMsg | t }}</app-notice>
   </div>
 
   <div class="panel">

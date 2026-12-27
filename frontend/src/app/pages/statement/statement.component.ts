@@ -8,6 +8,7 @@ import { TranslateService } from '../../core/translate.service';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
+import { NoticeComponent } from '../../core/notice.component';
 
 interface StatementPage {
   number: number;
@@ -30,7 +31,7 @@ interface StatementPage {
 @Component({
   selector: 'app-statement',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
+  imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
   template: `
   <div class="print-bar no-print">
     <a routerLink="/accounts" class="muted">← {{ 'common.back' | t }}</a>
@@ -66,8 +67,8 @@ interface StatementPage {
     </div>
 
     <p class="statement-notice" *ngIf="statement && statement.truncated">{{ truncatedNotice() }}</p>
-    <p class="error" *ngIf="loadError">{{ loadError | t }}</p>
-    <p class="error no-print" *ngIf="pdfError">{{ pdfError | t }}</p>
+    <app-notice kind="error" *ngIf="loadError">{{ loadError | t }}</app-notice>
+    <app-notice class="no-print" kind="error" *ngIf="pdfError">{{ pdfError | t }}</app-notice>
 
     <table class="table statement-table">
       <thead><tr>

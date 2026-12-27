@@ -5,12 +5,13 @@ import { AdminService, AdminUser } from '../core/admin.service';
 import { TranslatePipe } from '../core/translate.pipe';
 import { LabelPipe } from '../core/label.pipe';
 import { errorKey } from '../core/api-error';
+import { NoticeComponent } from '../core/notice.component';
 
 /** Users and roles. Suspending someone signs them out; every change records who and why. */
 @Component({
   selector: 'app-admin-users',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LabelPipe],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe],
   template: `
   <h1>{{ 'adm.nav.users' | t }}</h1>
   <div class="panel">
@@ -44,8 +45,8 @@ import { errorKey } from '../core/api-error';
     </table>
     <p class="muted" *ngIf="users.length === 0">{{ 'adm.noResults' | t }}</p>
     <label>{{ 'adm.reason' | t }}<input [(ngModel)]="reason" name="reason" [placeholder]="'adm.reasonHint' | t"></label>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
-    <div class="success" *ngIf="done">{{ done | t }}</div>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
+    <app-notice kind="success" *ngIf="done">{{ done | t }}</app-notice>
   </div>`
 })
 export class AdminUsersComponent implements OnInit {

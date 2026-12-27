@@ -6,12 +6,13 @@ import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
 import { errorKey } from '../core/api-error';
+import { NoticeComponent } from '../core/notice.component';
 
 /** Loan applications. A reason is offered but not demanded: the customer is told the outcome. */
 @Component({
   selector: 'app-admin-loans',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
   template: `
   <h1>{{ 'adm.loans.title' | t }}</h1>
   <div class="panel">
@@ -37,7 +38,7 @@ import { errorKey } from '../core/api-error';
       </div>
     </div>
     <p class="muted" *ngIf="loans.length === 0">{{ 'adm.loans.none' | t }}</p>
-    <div class="error" *ngIf="error">{{ error | t }}</div>
+    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
   </div>`
 })
 export class AdminLoansComponent implements OnInit {

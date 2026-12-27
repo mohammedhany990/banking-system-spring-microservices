@@ -7,11 +7,12 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
+import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, RouterLink, TranslatePipe, ProblemReferenceComponent],
   template: `
   <div class="auth-page">
     <div class="auth-showcase">
@@ -46,9 +47,9 @@ import { ProblemReferenceComponent } from '../../core/problem-reference.componen
           <label>{{ 'auth.password' | t }}
             <input [(ngModel)]="password" name="password" type="password" required minlength="8" autocomplete="new-password">
           </label>
-          <div class="error" *ngIf="errorKey">{{ errorKey | t }}</div>
+          <app-notice kind="error" *ngIf="errorKey">{{ errorKey | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
-          <div class="success" *ngIf="done">{{ 'auth.register.created' | t }} <a routerLink="/login">{{ 'auth.register.signIn' | t }}</a>.</div>
+          <app-notice kind="success" *ngIf="done">{{ 'auth.register.created' | t }} <a routerLink="/login">{{ 'auth.register.signIn' | t }}</a>.</app-notice>
           <button type="submit" [disabled]="loading">{{ loading ? ('auth.register.loading' | t) : ('auth.register.submit' | t) }}</button>
         </form>
         <p class="muted center"><a routerLink="/forgot-password">{{ 'auth.forgotPassword' | t }}</a></p>
