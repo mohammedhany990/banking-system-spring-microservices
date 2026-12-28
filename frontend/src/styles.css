@@ -132,9 +132,9 @@ app-notice.dismissed { display: none; }
 .notice-text > :last-child { margin-bottom: 0; }
 .notice-close {
   flex: none;
-  width: 26px;
-  height: 26px;
-  margin: -2px -4px -2px 0;
+  width: 28px;
+  height: 28px;
+  margin: -3px -5px -3px 0;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -142,14 +142,14 @@ app-notice.dismissed { display: none; }
   background: transparent;
   color: inherit;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   box-shadow: none;
-  opacity: .72;
+  opacity: .82;
 }
-[dir='rtl'] .notice-close { margin: -2px 0 -2px -4px; }
+[dir='rtl'] .notice-close { margin: -3px 0 -3px -5px; }
 .notice-close:hover:not(:disabled) { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); filter: none; transform: none; }
 .notice-close:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 1px; }
-.notice-close svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.notice-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 @media (prefers-reduced-motion: reduce) { .notice { transition: none; } }
 
 /* ---------- buttons ---------- */
