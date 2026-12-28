@@ -14,6 +14,12 @@ jwt:
   access-token-ms: ${JWT_ACCESS_TOKEN_MS:900000}
 
 banking:
+  totp:
+    # Encrypts the authenticator setup key at rest. At least 32 characters; the user service
+    # refuses to start without it, and docker compose generates one into the secrets volume on
+    # its first start. Changing it makes the keys already stored unreadable, so a deployment that
+    # already has enrolments keeps this value with the other generated secrets.
+    secret-key: ${TOTP_SECRET_KEY:}
   login:
     password-attempts: ${LOGIN_PASSWORD_ATTEMPTS:5}
     password-window: ${LOGIN_PASSWORD_WINDOW:PT15M}

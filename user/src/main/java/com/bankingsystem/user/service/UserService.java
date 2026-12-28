@@ -1,5 +1,10 @@
 package com.bankingsystem.user.service;
 
+import java.time.Duration;
+
+import feign.FeignException;
+import feign.RetryableException;
+
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -22,12 +27,23 @@ import com.bankingsystem.user.dto.RegisterRequest;
 import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.DeviceSession;
+import com.bankingsystem.user.entity.Role;
+import com.bankingsystem.user.entity.User;
+import com.bankingsystem.user.exception.BankWorkRequiredException;
+import com.bankingsystem.user.exception.EmailTakenException;
+import com.bankingsystem.user.exception.UsernameTakenException;
+import com.bankingsystem.user.exception.InvalidTotpCodeException;
+import com.bankingsystem.user.exception.TotpCodeReusedException;
+import com.bankingsystem.user.exception.TotpPasswordInvalidException;
+import com.bankingsystem.user.exception.TotpPasswordRequiredException;
+import com.bankingsystem.user.exception.TotpRequiredException;
 import com.bankingsystem.contract.ApiFailure;
 import com.bankingsystem.security.AuthenticatedCaller;
 import com.bankingsystem.security.CallerContext;
 import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
+import com.bankingsystem.user.exception.CustomerProfileUnavailableException;
 import com.bankingsystem.user.exception.BankWorkRequiredException;
 import com.bankingsystem.user.exception.TotpCodeReusedException;
 import com.bankingsystem.user.exception.CurrentPasswordIncorrectException;
@@ -47,6 +63,16 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class UserService {
 
+    /**
+     * How many times a call that never reached the customer service is tried. A caller keeps its
+     * own copy of the registry and refreshes it on a timer, so a service can be registered and
+     * still be invisible for a few seconds; the attempts grow to cover that gap.
+     */
+    private static final int PROFILE_ATTEMPTS = 4;
+
+    /** The first wait between attempts; each attempt waits one more of these. */
+    private static final Duration PROFILE_BACKOFF = Duration.ofSeconds(1);
+
     private final UserRepository userRepository;
     private final JwtService jwtService;
     private final BCryptPasswordEncoder passwordEncoder;
@@ -56,6 +82,7 @@ public class UserService {
     private final SignInHistory signInHistory;
     private final SecurityNotice securityNotice;
     private final TotpService totpService;
+    private final TotpSecretCipher totpSecretCipher;
     private final CustomerClient customerClient;
     private final AuditService auditService;
     private final SignInThrottle signInThrottle;
@@ -88,7 +115,7 @@ public class UserService {
                 .build();
 
         try {
-            ApiResponse<CustomerDto> customerResponse = customerClient.createCustomer(customerRequest);
+            ApiResponse<CustomerDto> customerResponse = createCustomerProfile(customerRequest);
             if (customerResponse == null || !customerResponse.isSuccess() || customerResponse.getData() == null) {
                 throw new IllegalStateException("Customer service rejected the profile");
             }
@@ -96,10 +123,39 @@ public class UserService {
             savedUser = userRepository.save(savedUser);
         } catch (Exception e) {
             log.error("Customer profile provisioning failed for user {}", savedUser.getUsername(), e);
-            throw new IllegalStateException("Could not create the customer profile. Please try again later.");
+            throw new CustomerProfileUnavailableException();
         }
 
         return toResponse(savedUser);
+    }
+
+    /**
+     * Asks the customer service for the profile a new account needs.
+     *
+     * A service that has just started has not registered with the load balancer yet, and the call
+     * is then refused before it leaves this service. That refusal is retried briefly, because a
+     * person registering in that first minute should not be told to try again for a reason that
+     * fixes itself. Only a refusal that never reached the customer service is retried: a request
+     * that did arrive is never sent twice, so a retry cannot create a second profile.
+     */
+    private ApiResponse<CustomerDto> createCustomerProfile(CustomerDto customerRequest) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return customerClient.createCustomer(customerRequest);
+            } catch (FeignException.ServiceUnavailable | RetryableException notRegisteredYet) {
+                if (attempt >= PROFILE_ATTEMPTS) {
+                    throw notRegisteredYet;
+                }
+                log.warn("Customer service is not reachable yet (attempt {} of {}); trying again",
+                        attempt, PROFILE_ATTEMPTS);
+                try {
+                    Thread.sleep(PROFILE_BACKOFF.multipliedBy(attempt).toMillis());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw notRegisteredYet;
+                }
+            }
+        }
     }
 
     public LoginResponse login(LoginRequest request, ClientDevice device) {
@@ -160,6 +216,22 @@ public class UserService {
         return issueTokens(user, session);
     }
 
+    private void verifyAuthenticatorCode(User user, String code) {
+        long step = totpService.matchedStep(totpSecretCipher.decrypt(user.getTotpSecret()), code);
+        if (step < 0) {
+            signInThrottle.recordTotpFailure(user.getId());
+            auditService.record(user, "LOGIN_FAILED", "Wrong authenticator code");
+            throw new InvalidTotpCodeException();
+        }
+        if (totpReplayGuard.alreadyUsed(user.getId(), step)) {
+            signInThrottle.recordTotpFailure(user.getId());
+            auditService.record(user, "LOGIN_FAILED", "Authenticator code already used");
+            throw new TotpCodeReusedException();
+        }
+        totpReplayGuard.remember(user.getId(), step);
+        signInThrottle.clearTotpFailures(user.getId());
+    }
+
     public LoginResponse refresh(String rawRefreshToken) {
         RefreshTokenService.IssuedToken rotated = refreshTokenService.rotate(rawRefreshToken);
         User user = rotated.entity().getUser();
@@ -187,12 +259,16 @@ public class UserService {
                 .orElseThrow(() -> new IllegalArgumentException("User not found")));
     }
 
+    /**
+     * Starts an enrolment. The current password is required because a live token is enough to
+     * reach this call, and without it whoever holds a stolen token could bind two-step sign-in to
+     * their own authenticator and shut the owner out.
+     */
     @Transactional
-    public TotpSetupResponse setupTotp(User user) {
-        User managed = userRepository.findById(user.getId())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    public TotpSetupResponse setupTotp(User user, String password) {
+        User managed = confirmWithPassword(user, password);
         String secret = totpService.generateSecret();
-        managed.setTotpSecret(secret);
+        managed.setTotpSecret(totpSecretCipher.encrypt(secret));
         managed.setTotpEnabled(false);
         userRepository.save(managed);
         return TotpSetupResponse.builder()
@@ -202,13 +278,12 @@ public class UserService {
     }
 
     @Transactional
-    public void enableTotp(User user, String code) {
-        User managed = userRepository.findById(user.getId())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    public void enableTotp(User user, String code, String password) {
+        User managed = confirmWithPassword(user, password);
         if (managed.getTotpSecret() == null) {
             throw new IllegalArgumentException("Set up the authenticator first");
         }
-        if (!totpService.verifyCode(managed.getTotpSecret(), code)) {
+        if (!totpService.verifyCode(totpSecretCipher.decrypt(managed.getTotpSecret()), code)) {
             throw new IllegalArgumentException("Invalid authenticator code");
         }
         managed.setTotpEnabled(true);
@@ -218,13 +293,12 @@ public class UserService {
     }
 
     @Transactional
-    public void disableTotp(User user, String code) {
-        User managed = userRepository.findById(user.getId())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    public void disableTotp(User user, String code, String password) {
+        User managed = confirmWithPassword(user, password);
         if (!managed.isTotpEnabled()) {
             return;
         }
-        if (!totpService.verifyCode(managed.getTotpSecret(), code)) {
+        if (!totpService.verifyCode(totpSecretCipher.decrypt(managed.getTotpSecret()), code)) {
             throw new IllegalArgumentException("Invalid authenticator code");
         }
         managed.setTotpEnabled(false);
@@ -232,6 +306,23 @@ public class UserService {
         userRepository.save(managed);
         auditService.record(managed, "TOTP_DISABLED", "Two-factor authentication disabled");
         securityNotice.twoFactorChanged(managed, false);
+    }
+
+    /**
+     * The account behind the caller's token, once the password that belongs to it has been
+     * confirmed. A missing password and a wrong one are refused with codes of their own so the
+     * screen can tell the two apart.
+     */
+    private User confirmWithPassword(User user, String password) {
+        User managed = userRepository.findById(user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (password == null || password.isBlank()) {
+            throw new TotpPasswordRequiredException();
+        }
+        if (!passwordEncoder.matches(password, managed.getPassword())) {
+            throw new TotpPasswordInvalidException();
+        }
+        return managed;
     }
 
     /**
@@ -258,34 +349,18 @@ public class UserService {
         securityNotice.passwordChanged(managed);
     }
 
-private void refuseWhenThrottled(String identifier, String clientIp, Long userId) {
-        try {
-            if (userId == null) {
-                signInThrottle.checkPasswordAllowed(identifier, clientIp);
-            } else {
-                signInThrottle.checkTotpAllowed(userId);
+    private void refuseWhenThrottled(String identifier, String clientIp, Long userId) {
+            try {
+                if (userId == null) {
+                    signInThrottle.checkPasswordAllowed(identifier, clientIp);
+                } else {
+                    signInThrottle.checkTotpAllowed(userId);
+                }
+            } catch (ApiFailure refusal) {
+                auditService.record(userId, identifier, "LOGIN_FAILED", "Sign-in refused: " + refusal.getMessage());
+                throw refusal;
             }
-        } catch (ApiFailure refusal) {
-            auditService.record(userId, identifier, "LOGIN_FAILED", "Sign-in refused: " + refusal.getMessage());
-            throw refusal;
         }
-    }
-
-private void verifyAuthenticatorCode(User user, String code) {
-        long step = totpService.matchedStep(user.getTotpSecret(), code);
-        if (step < 0) {
-            signInThrottle.recordTotpFailure(user.getId());
-            auditService.record(user, "LOGIN_FAILED", "Wrong authenticator code");
-            throw new InvalidTotpCodeException();
-        }
-        if (totpReplayGuard.alreadyUsed(user.getId(), step)) {
-            signInThrottle.recordTotpFailure(user.getId());
-            auditService.record(user, "LOGIN_FAILED", "Authenticator code already used");
-            throw new TotpCodeReusedException();
-        }
-        totpReplayGuard.remember(user.getId(), step);
-        signInThrottle.clearTotpFailures(user.getId());
-    }
 
     @Transactional
     public void updateSignInAddress(Long customerId, String email) {

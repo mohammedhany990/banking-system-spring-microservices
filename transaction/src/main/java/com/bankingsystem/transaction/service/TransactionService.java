@@ -251,7 +251,7 @@ public class TransactionService {
 
         AccountDto receiver;
         try {
-            ApiResponse<AccountDto> resolved = accountClient.resolve(request.getToAccountNumber().trim());
+            ApiResponse<AccountDto> resolved = accountClient.resolveDirectory(request.getToAccountNumber().trim());
             receiver = resolved == null ? null : resolved.getData();
         } catch (FeignException.NotFound e) {
             throw new InvalidTransactionException("No account matches that number");
@@ -283,9 +283,10 @@ public class TransactionService {
         }
 
         CustomerDto senderCustomer = getCustomerOrThrow(sender.getCustomerId());
-        // An account looked up by its number comes back without its owner: the lookup a customer can
-        // make does not say whose account it is. The bank asks, with its own credential, because it
-        // has to tell that customer their money arrived.
+        // An account looked up by its number comes back without its owner, because the lookup a
+        // customer can make does not say whose account it is. The bank asks, with its own
+        // credential, because it has to tell that customer their money arrived; and the record
+        // itself is read as the bank too, since the sender's token cannot see someone else's.
         Long receiverCustomerId = receiver.getCustomerId() != null
                 ? receiver.getCustomerId()
                 : ownerOf(receiver.getId());
@@ -397,7 +398,7 @@ public class TransactionService {
      */
     public AccountDto resolveAccountForInternal(String accountNumber) {
         try {
-            ApiResponse<AccountDto> resolved = accountClient.resolve(accountNumber);
+            ApiResponse<AccountDto> resolved = accountClient.resolveDirectory(accountNumber);
             AccountDto account = resolved == null ? null : resolved.getData();
             if (account == null) {
                 throw new InvalidTransactionException("No account matches that number");
