@@ -699,6 +699,8 @@ const EN: Record<string, string> = {
   'bills.billersFailed': 'The list of providers could not be loaded.',
   'bills.accountsFailed': 'Your accounts could not be loaded.',
   'bills.historyFailed': 'The bill payments could not be loaded.',
+  'accounts.youHold': 'You already hold',
+  'accounts.allTypesHeld': 'You already hold every type of account the bank opens here.',
 };
 
 const AR: Record<string, string> = {
@@ -1397,6 +1399,8 @@ const AR: Record<string, string> = {
   'bills.billersFailed': 'تعذر تحميل قائمة مقدمي الخدمة.',
   'bills.accountsFailed': 'تعذر تحميل حساباتك.',
   'bills.historyFailed': 'تعذر تحميل سجل سداد الفواتير.',
+  'accounts.youHold': 'لديك بالفعل',
+  'accounts.allTypesHeld': 'لديك بالفعل كل أنواع الحسابات المتاحة هنا.',
 };
 
 @Injectable({ providedIn: 'root' })

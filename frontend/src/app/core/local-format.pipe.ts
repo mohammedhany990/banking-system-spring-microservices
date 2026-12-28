@@ -60,6 +60,20 @@ export class AccountNumberPipe implements PipeTransform {
       return '';
     }
     const digits = value.replace(/\s+/g, '');
-    return grouped ? (digits.match(/.{1,4}/g) ?? []).join(' ') : digits;
+    return grouped ? AccountNumberPipe.inFours(digits) : digits;
+  }
+
+  /**
+   * Fours from the left, which is how an IBAN is written everywhere, but never a last group of one
+   * character: an orphan digit reads as a typo and, in a right-to-left line, is the character most
+   * likely to be taken for the wrong end of the number. A single leftover joins the group before it.
+   */
+  private static inFours(digits: string): string {
+    const groups = digits.match(/.{1,4}/g) ?? [];
+    if (groups.length > 1 && groups[groups.length - 1].length === 1) {
+      const tail = groups.pop() ?? '';
+      groups[groups.length - 1] += tail;
+    }
+    return groups.join(' ');
   }
 }
