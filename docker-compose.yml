@@ -395,7 +395,12 @@ services:
     # Inherits the shared block rather than listing variables by hand: a variable added there
     # reaches this service without anyone remembering to edit this file.
     environment: *service-env
+    # The secrets the stack generates live in a volume, not in the environment, so this service
+    # mounts it exactly as the others do and waits for it to be written before it starts.
+    volumes: *service-secrets
     depends_on:
+      secrets-init:
+        condition: service_completed_successfully
       eureka-server:
         condition: service_started
       config-server:
@@ -406,8 +411,9 @@ services:
         condition: service_started
       account:
         condition: service_started
-    ports:
-      - "8088:8088"
+    # The gateway reaches it by service name; nothing outside the bank's network needs its port.
+    expose:
+      - "8088"
     networks:
       - banking
     restart: unless-stopped

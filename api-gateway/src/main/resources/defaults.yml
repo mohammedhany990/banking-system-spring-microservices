@@ -63,6 +63,12 @@ spring:
             - Path=/notification-service/**
           filters:
             - StripPrefix=1
+        - id: admin-service
+          uri: ${ADMIN_SERVICE_URI:http://admin:8088}
+          predicates:
+            - Path=/admin-service/**
+          filters:
+            - StripPrefix=1
 
 eureka:
   client:

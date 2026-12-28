@@ -450,12 +450,12 @@ test('complete banking journey', async ({ page }) => {
     const other = await request.newContext();
     const stamp = Date.now().toString(36);
     const reg = await other.post('/user-service/api/v1/auth/register', {
-      data: { fullName: 'Other Customer', username: `other${stamp}`, email: `other${stamp}@example.com`, password: 'Other!2345' }
+      data: { fullName: 'Other Customer', email: `other${stamp}@example.com`, password: 'Other!2345' }
     });
     expect(reg.ok()).toBeTruthy();
     const otherCustomerId = (await reg.json()).data.customerId;
     const login = await other.post('/user-service/api/v1/auth/login', {
-      data: { username: `other${stamp}`, password: 'Other!2345' }
+      data: { email: `other${stamp}@example.com`, password: 'Other!2345' }
     });
     const otherToken = (await login.json()).data.accessToken;
     const created = await other.post(`/account-service/api/v1/accounts`, {
@@ -780,7 +780,7 @@ test('complete banking journey', async ({ page }) => {
   // own record with a new email is refused, and the record stays as the bank holds it.
   const detailsCustomerId = String(await page.evaluate(() => localStorage.getItem('customerId')));
   const bypass = await requestsApi.put('/customer-service/api/v1/customers/' + detailsCustomerId, {
-    data: { firstName: 'Journey', lastName: 'Tester', username: USER.username,
+    data: { firstName: 'Journey', lastName: 'Tester',
       email: 'bypass@example.com', phone: '01000000000', address: 'Somewhere else', active: true },
   });
   expect(bypass.status()).toBe(403);
@@ -969,9 +969,9 @@ test('complete banking journey', async ({ page }) => {
   const landlord = { username: `landlord${RUN}`, email: `landlord${RUN}@example.com`, password: 'Landlord!234' };
   const openApi = await request.newContext({ baseURL: journeyBase });
   await openApi.post('/user-service/api/v1/auth/register',
-    { data: { fullName: 'Landlord Person', username: landlord.username, email: landlord.email, password: landlord.password } });
+    { data: { fullName: 'Landlord Person', email: landlord.email, password: landlord.password } });
   const landlordLogin = await (await openApi.post('/user-service/api/v1/auth/login',
-    { data: { username: landlord.username, password: landlord.password } })).json();
+    { data: { email: landlord.email, password: landlord.password } })).json();
   const landlordApi = await request.newContext({
     baseURL: journeyBase,
     extraHTTPHeaders: { Authorization: 'Bearer ' + landlordLogin.data.accessToken },
@@ -1051,17 +1051,45 @@ test('complete banking journey', async ({ page }) => {
   await standingApi.dispose();
   await adminRunApi.dispose();
 
-  // 10. Bill payment: pay a bill and see it in history
+  // 10. Bill payment: the catalogue is codes the screen translates, and the bill is shown
+  //     before it is charged, so a single click cannot take money out of the account.
   await page.goto('/bills');
   await expect(page.getByRole('heading', { name: 'Bill payment' })).toBeVisible();
-  const billerSelect = page.getByLabel('Biller');
+  // The biller list is found by position: its label is translated with the rest of the page,
+  // so a label-based locator stops matching the moment the language changes.
+  const billerSelect = page.locator('.panel select').first();
   await expect(billerSelect.locator('option').first()).toBeAttached();
   await billerSelect.selectOption({ index: 0 });
+  await expect(billerSelect.locator('option').first()).toHaveText('Electricity Company');
+  await setLanguage(page, 'العربية');
+  await expect(page.locator('.panel select').first().locator('option').first()).toHaveText('شركة الكهرباء');
+  await setLanguage(page, 'English');
+
   await page.getByLabel('Bill reference').fill('INV-1001');
   await page.getByLabel('Amount').fill('75');
   await page.getByRole('button', { name: 'Pay bill' }).click();
+
+  // The click asks first: biller, reference and amount, with nothing charged yet.
+  await expect(page.getByText('Pay this bill?')).toBeVisible();
+  const confirmRow = page.locator('.confirm-row');
+  await expect(confirmRow).toContainText('Electricity Company');
+  await expect(confirmRow).toContainText('INV-1001');
+  await expect(confirmRow).toContainText('75.00');
+  await confirmRow.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.confirm-row')).toHaveCount(0);
+  await expect(page.locator('.table tbody tr')).toHaveCount(0);
+
+  // A mistyped amount is refused on the screen, before anything is sent.
+  await page.getByLabel('Amount').fill('999999');
+  await expect(page.locator('.panel .error', { hasText: 'That is above' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pay bill' })).toBeDisabled();
+
+  await page.getByLabel('Amount').fill('75');
+  await page.getByRole('button', { name: 'Pay bill' }).click();
+  await page.locator('.confirm-row').getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('Bill paid.')).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toContainText('INV-1001');
+  await expect(page.locator('.table tbody tr').first()).toContainText('Electricity Company');
   await expect(page.locator('.table tbody tr').first()).toContainText('Paid');
   await shot(page, '11-bills');
 
@@ -1088,7 +1116,8 @@ test('complete banking journey', async ({ page }) => {
 
   // 13. Logout and log back in through the TOTP challenge
   await signOut(page);
-  await page.getByLabel('Email').fill(USER.email);
+  // The reviewed change moved this customer's sign-in address, and the address is the login now.
+  await page.getByLabel('Email').fill(reviewedEmail);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByLabel('Authenticator code')).toBeVisible();
@@ -1118,8 +1147,8 @@ test('complete banking journey', async ({ page }) => {
 
   // 15. Back as the user: the payout arrived, an installment can be repaid, and both move the balance
   await signOut(page);
-  await signIn(page, USER.email, USER.password, secret);
-  await signIn(page, USER.username, USER.password, secret);
+  // The reviewed change moved this customer's sign-in address, and the address is the login now.
+  await signIn(page, reviewedEmail, USER.password, secret);
   const lifeApi = await apiAs(page);
   const myLoans = await (await lifeApi.get('/loan-service/api/v1/loans/customer/' + loanCustomer)).json();
   const loan = myLoans.find((l: { amount: number }) => Number(l.amount) === 5000);

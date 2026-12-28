@@ -9,13 +9,15 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "bill_payments")
+@Table(name = "bill_payments", uniqueConstraints = @UniqueConstraint(
+        name = "uk_bill_payments_customer_idempotency", columnNames = { "customer_id", "idempotency_key" }))
 @Data
 @Builder
 @AllArgsConstructor
@@ -47,9 +49,10 @@ public class BillPayment {
     @Column(nullable = false)
     private String status;
 
-    @Column(nullable = false)
+    /** When the money left. Empty until the payment completes. */
     private LocalDateTime paidAt;
 
-    @Column(unique = true)
+    /** The caller's request key, unique inside one customer's payments. */
+    @Column(name = "idempotency_key")
     private String idempotencyKey;
 }
