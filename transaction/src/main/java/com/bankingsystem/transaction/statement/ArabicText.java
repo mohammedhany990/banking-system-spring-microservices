@@ -1,0 +1,89 @@
+package com.bankingsystem.transaction.statement;
+
+import com.ibm.icu.text.ArabicShaping;
+import com.ibm.icu.text.ArabicShapingException;
+import com.ibm.icu.text.Bidi;
+
+/**
+ * Arabic the way a PDF has to carry it.
+ *
+ * A PDF draws the glyphs it is given, in the order it is given them: it has no idea that Arabic
+ * letters join into context shapes or that a line reads right to left. Handing it the logical
+ * string prints disconnected letters in the wrong order, which is the classic broken Arabic PDF.
+ *
+ * So the text is prepared before it is drawn: every Arabic run is shaped into its contextual
+ * presentation forms (with the lam-alef ligature), then the whole line is ordered by the Unicode
+ * bidi algorithm for a right-to-left paragraph. Latin words and numbers keep their own order
+ * inside the line, which is what makes "رصيد 1,250.00 EGP" come out right.
+ *
+ * The shaped forms are still real Unicode: a reader that extracts the text gets the presentation
+ * forms, and a normalisation pass (NFKC) turns them back into the letters they were typed as.
+ */
+final class ArabicText {
+
+    private ArabicText() {
+    }
+
+    /** Arabic script, including the presentation forms shaping produces. */
+    static boolean isArabicLetter(char character) {
+        return (character >= 0x0600 && character <= 0x06FF)
+                || (character >= 0x0750 && character <= 0x077F)
+                || (character >= 0x08A0 && character <= 0x08FF)
+                || (character >= 0xFB50 && character <= 0xFDFF)
+                || (character >= 0xFE70 && character <= 0xFEFF);
+    }
+
+    static boolean hasArabic(String text) {
+        if (text == null) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            if (isArabicLetter(text.charAt(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The line in the order it is painted: shaped, then reordered for its own direction. */
+    static String visual(String logical) {
+        if (logical == null || logical.isEmpty()) {
+            return "";
+        }
+        String shaped = shape(logical);
+        Bidi bidi = new Bidi(shaped, hasArabic(logical) ? Bidi.DIRECTION_RIGHT_TO_LEFT : Bidi.DIRECTION_LEFT_TO_RIGHT);
+        return bidi.writeReordered(Bidi.DO_MIRRORING);
+    }
+
+    /** Shapes the Arabic runs and leaves every other character exactly as it was. */
+    static String shape(String logical) {
+        StringBuilder out = new StringBuilder(logical.length() + 16);
+        StringBuilder run = new StringBuilder();
+        for (int i = 0; i < logical.length(); i++) {
+            char character = logical.charAt(i);
+            if (isArabicLetter(character)) {
+                run.append(character);
+            } else {
+                shapeRun(out, run);
+                out.append(character);
+            }
+        }
+        shapeRun(out, run);
+        return out.toString();
+    }
+
+    private static void shapeRun(StringBuilder out, StringBuilder run) {
+        if (run.isEmpty()) {
+            return;
+        }
+        String source = run.toString();
+        run.setLength(0);
+        try {
+            out.append(new ArabicShaping(ArabicShaping.LETTERS_SHAPE
+                    | ArabicShaping.LAMALEF_AUTO
+                    | ArabicShaping.LENGTH_GROW_SHRINK).shape(source));
+        } catch (ArabicShapingException e) {
+            out.append(source);
+        }
+    }
+}

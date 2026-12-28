@@ -36,6 +36,7 @@ import com.bankingsystem.transaction.service.TransferConfirmationService;
 import com.bankingsystem.transaction.service.TransferHistoryService;
 import com.bankingsystem.transaction.service.UpcomingPaymentService;
 import com.bankingsystem.transaction.service.TransactionService;
+import com.bankingsystem.transaction.statement.StatementLanguage;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -194,6 +195,27 @@ public class TransactionController {
                         "attachment; filename=statement-" + accountId + ".csv")
                 .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
                 .body(csv);
+    }
+
+    /**
+     * The statement as a PDF the bank produced, beside the CSV and the printable page. Same period
+     * parameters as those two, plus the language the customer is reading the account in.
+     */
+    @GetMapping("/account/{accountId}/statement.pdf")
+    public ResponseEntity<byte[]> getAccountStatementPdf(
+            @PathVariable Long accountId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+            @RequestParam(required = false) String lang,
+            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage) {
+        byte[] pdf = transactionService.getAccountStatementPdf(accountId, from, to,
+                StatementLanguage.resolve(lang, acceptLanguage));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=statement-" + accountId + ".pdf")
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf);
     }
 
     @PostMapping("/transactions-between")
