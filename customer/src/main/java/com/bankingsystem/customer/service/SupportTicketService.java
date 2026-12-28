@@ -18,6 +18,8 @@ import com.bankingsystem.customer.entity.TicketStatus;
 import com.bankingsystem.customer.exception.RequestNotFoundException;
 import com.bankingsystem.customer.exception.RequestStateException;
 import com.bankingsystem.customer.helper.CallerIdentity;
+import com.bankingsystem.customer.helper.RequestLanguage;
+import com.bankingsystem.customer.helper.ServiceRequestNotifications;
 import com.bankingsystem.customer.repository.SupportTicketRepository;
 import com.bankingsystem.customer.repository.TicketReplyRepository;
 
@@ -26,17 +28,21 @@ import lombok.RequiredArgsConstructor;
 /**
  * Complaints and questions: the customer opens one and gets a reference, follows its status, and
  * adds replies. A reply on a resolved ticket puts it back in front of the bank rather than being
- * swallowed by a closed case.
+ * swallowed by a closed case. Whenever the bank answers, resolves or closes a ticket the customer
+ * hears about it in the language the ticket was opened in, instead of having to reload the page.
  */
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class SupportTicketService {
 
+    private static final String NOTIFICATION_TYPE = "SUPPORT_TICKET";
+
     private final SupportTicketRepository supportTicketRepository;
     private final TicketReplyRepository ticketReplyRepository;
+    private final CustomerNotifier customerNotifier;
 
-    public SupportTicketDto open(CreateTicketRequest request) {
+    public SupportTicketDto open(CreateTicketRequest request, String acceptLanguage) {
         Long customerId = CallerIdentity.requireCustomer();
         Instant now = Instant.now();
         SupportTicket saved = supportTicketRepository.save(SupportTicket.builder()
@@ -47,6 +53,7 @@ public class SupportTicketService {
                 .status(TicketStatus.OPEN)
                 .createdAt(now)
                 .updatedAt(now)
+                .language(RequestLanguage.of(acceptLanguage))
                 .build());
         saved.setReference(RequestReference.format("TKT", saved.getId()));
         return toDto(supportTicketRepository.save(saved));
@@ -92,7 +99,10 @@ public class SupportTicketService {
         }
         reply(ticket, ReplyAuthor.BANK, request.getBody());
         ticket.setStatus(TicketStatus.IN_REVIEW);
-        supportTicketRepository.save(ticket);
+        SupportTicket saved = supportTicketRepository.save(ticket);
+        customerNotifier.notifyCustomer(saved.getCustomerId(), NOTIFICATION_TYPE,
+                ServiceRequestNotifications.ticketAnswered(saved.getReference(), saved.getSubject(),
+                        request.getBody().trim(), saved.getLanguage()));
         return detail(id);
     }
 
@@ -104,7 +114,11 @@ public class SupportTicketService {
         }
         ticket.setStatus(TicketStatus.RESOLVED);
         ticket.setUpdatedAt(Instant.now());
-        return toDto(supportTicketRepository.save(ticket));
+        SupportTicket saved = supportTicketRepository.save(ticket);
+        customerNotifier.notifyCustomer(saved.getCustomerId(), NOTIFICATION_TYPE,
+                ServiceRequestNotifications.ticketResolved(saved.getReference(), saved.getSubject(),
+                        saved.getLanguage()));
+        return toDto(saved);
     }
 
     public SupportTicketDto close(Long id) {
@@ -112,7 +126,11 @@ public class SupportTicketService {
         SupportTicket ticket = findOrThrow(id);
         ticket.setStatus(TicketStatus.CLOSED);
         ticket.setUpdatedAt(Instant.now());
-        return toDto(supportTicketRepository.save(ticket));
+        SupportTicket saved = supportTicketRepository.save(ticket);
+        customerNotifier.notifyCustomer(saved.getCustomerId(), NOTIFICATION_TYPE,
+                ServiceRequestNotifications.ticketClosed(saved.getReference(), saved.getSubject(),
+                        saved.getLanguage()));
+        return toDto(saved);
     }
 
     private void reply(SupportTicket ticket, ReplyAuthor author, String body) {
