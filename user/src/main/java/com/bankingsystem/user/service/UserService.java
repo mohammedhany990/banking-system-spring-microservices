@@ -27,6 +27,16 @@ import com.bankingsystem.user.dto.RegisterRequest;
 import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.DeviceSession;
+import com.bankingsystem.user.entity.Role;
+import com.bankingsystem.user.entity.User;
+import com.bankingsystem.user.exception.BankWorkRequiredException;
+import com.bankingsystem.user.exception.EmailTakenException;
+import com.bankingsystem.user.exception.UsernameTakenException;
+import com.bankingsystem.user.exception.InvalidTotpCodeException;
+import com.bankingsystem.user.exception.TotpCodeReusedException;
+import com.bankingsystem.user.exception.TotpPasswordInvalidException;
+import com.bankingsystem.user.exception.TotpPasswordRequiredException;
+import com.bankingsystem.user.exception.TotpRequiredException;
 import com.bankingsystem.contract.ApiFailure;
 import com.bankingsystem.security.AuthenticatedCaller;
 import com.bankingsystem.security.CallerContext;
@@ -72,6 +82,7 @@ public class UserService {
     private final SignInHistory signInHistory;
     private final SecurityNotice securityNotice;
     private final TotpService totpService;
+    private final TotpSecretCipher totpSecretCipher;
     private final CustomerClient customerClient;
     private final AuditService auditService;
     private final SignInThrottle signInThrottle;
@@ -205,6 +216,22 @@ public class UserService {
         return issueTokens(user, session);
     }
 
+    private void verifyAuthenticatorCode(User user, String code) {
+        long step = totpService.matchedStep(totpSecretCipher.decrypt(user.getTotpSecret()), code);
+        if (step < 0) {
+            signInThrottle.recordTotpFailure(user.getId());
+            auditService.record(user, "LOGIN_FAILED", "Wrong authenticator code");
+            throw new InvalidTotpCodeException();
+        }
+        if (totpReplayGuard.alreadyUsed(user.getId(), step)) {
+            signInThrottle.recordTotpFailure(user.getId());
+            auditService.record(user, "LOGIN_FAILED", "Authenticator code already used");
+            throw new TotpCodeReusedException();
+        }
+        totpReplayGuard.remember(user.getId(), step);
+        signInThrottle.clearTotpFailures(user.getId());
+    }
+
     public LoginResponse refresh(String rawRefreshToken) {
         RefreshTokenService.IssuedToken rotated = refreshTokenService.rotate(rawRefreshToken);
         User user = rotated.entity().getUser();
@@ -232,12 +259,16 @@ public class UserService {
                 .orElseThrow(() -> new IllegalArgumentException("User not found")));
     }
 
+    /**
+     * Starts an enrolment. The current password is required because a live token is enough to
+     * reach this call, and without it whoever holds a stolen token could bind two-step sign-in to
+     * their own authenticator and shut the owner out.
+     */
     @Transactional
-    public TotpSetupResponse setupTotp(User user) {
-        User managed = userRepository.findById(user.getId())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    public TotpSetupResponse setupTotp(User user, String password) {
+        User managed = confirmWithPassword(user, password);
         String secret = totpService.generateSecret();
-        managed.setTotpSecret(secret);
+        managed.setTotpSecret(totpSecretCipher.encrypt(secret));
         managed.setTotpEnabled(false);
         userRepository.save(managed);
         return TotpSetupResponse.builder()
@@ -247,13 +278,12 @@ public class UserService {
     }
 
     @Transactional
-    public void enableTotp(User user, String code) {
-        User managed = userRepository.findById(user.getId())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    public void enableTotp(User user, String code, String password) {
+        User managed = confirmWithPassword(user, password);
         if (managed.getTotpSecret() == null) {
             throw new IllegalArgumentException("Set up the authenticator first");
         }
-        if (!totpService.verifyCode(managed.getTotpSecret(), code)) {
+        if (!totpService.verifyCode(totpSecretCipher.decrypt(managed.getTotpSecret()), code)) {
             throw new IllegalArgumentException("Invalid authenticator code");
         }
         managed.setTotpEnabled(true);
@@ -263,13 +293,12 @@ public class UserService {
     }
 
     @Transactional
-    public void disableTotp(User user, String code) {
-        User managed = userRepository.findById(user.getId())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    public void disableTotp(User user, String code, String password) {
+        User managed = confirmWithPassword(user, password);
         if (!managed.isTotpEnabled()) {
             return;
         }
-        if (!totpService.verifyCode(managed.getTotpSecret(), code)) {
+        if (!totpService.verifyCode(totpSecretCipher.decrypt(managed.getTotpSecret()), code)) {
             throw new IllegalArgumentException("Invalid authenticator code");
         }
         managed.setTotpEnabled(false);
@@ -277,6 +306,23 @@ public class UserService {
         userRepository.save(managed);
         auditService.record(managed, "TOTP_DISABLED", "Two-factor authentication disabled");
         securityNotice.twoFactorChanged(managed, false);
+    }
+
+    /**
+     * The account behind the caller's token, once the password that belongs to it has been
+     * confirmed. A missing password and a wrong one are refused with codes of their own so the
+     * screen can tell the two apart.
+     */
+    private User confirmWithPassword(User user, String password) {
+        User managed = userRepository.findById(user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (password == null || password.isBlank()) {
+            throw new TotpPasswordRequiredException();
+        }
+        if (!passwordEncoder.matches(password, managed.getPassword())) {
+            throw new TotpPasswordInvalidException();
+        }
+        return managed;
     }
 
     /**
@@ -303,34 +349,18 @@ public class UserService {
         securityNotice.passwordChanged(managed);
     }
 
-private void refuseWhenThrottled(String identifier, String clientIp, Long userId) {
-        try {
-            if (userId == null) {
-                signInThrottle.checkPasswordAllowed(identifier, clientIp);
-            } else {
-                signInThrottle.checkTotpAllowed(userId);
+    private void refuseWhenThrottled(String identifier, String clientIp, Long userId) {
+            try {
+                if (userId == null) {
+                    signInThrottle.checkPasswordAllowed(identifier, clientIp);
+                } else {
+                    signInThrottle.checkTotpAllowed(userId);
+                }
+            } catch (ApiFailure refusal) {
+                auditService.record(userId, identifier, "LOGIN_FAILED", "Sign-in refused: " + refusal.getMessage());
+                throw refusal;
             }
-        } catch (ApiFailure refusal) {
-            auditService.record(userId, identifier, "LOGIN_FAILED", "Sign-in refused: " + refusal.getMessage());
-            throw refusal;
         }
-    }
-
-private void verifyAuthenticatorCode(User user, String code) {
-        long step = totpService.matchedStep(user.getTotpSecret(), code);
-        if (step < 0) {
-            signInThrottle.recordTotpFailure(user.getId());
-            auditService.record(user, "LOGIN_FAILED", "Wrong authenticator code");
-            throw new InvalidTotpCodeException();
-        }
-        if (totpReplayGuard.alreadyUsed(user.getId(), step)) {
-            signInThrottle.recordTotpFailure(user.getId());
-            auditService.record(user, "LOGIN_FAILED", "Authenticator code already used");
-            throw new TotpCodeReusedException();
-        }
-        totpReplayGuard.remember(user.getId(), step);
-        signInThrottle.clearTotpFailures(user.getId());
-    }
 
     @Transactional
     public void updateSignInAddress(Long customerId, String email) {

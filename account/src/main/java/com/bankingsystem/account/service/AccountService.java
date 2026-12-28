@@ -3,6 +3,7 @@ package com.bankingsystem.account.service;
 import com.bankingsystem.account.client.CustomerClient;
 import com.bankingsystem.account.client.NotificationClient;
 import com.bankingsystem.account.dto.AccountDto;
+import com.bankingsystem.account.dto.AccountResolutionDto;
 import com.bankingsystem.account.dto.CreateAccountRequest;
 import com.bankingsystem.account.dto.CreateNotificationDto;
 import com.bankingsystem.account.dto.CustomerDto;
@@ -11,10 +12,12 @@ import com.bankingsystem.account.entity.AccountType;
 import com.bankingsystem.account.entity.Account;
 import com.bankingsystem.account.exception.AccountAlreadyExistsException;
 import com.bankingsystem.account.exception.AccountNotFoundException;
+import com.bankingsystem.account.exception.AuthenticationRequiredException;
 import com.bankingsystem.account.exception.ForbiddenOperationException;
 import com.bankingsystem.account.exception.InsufficientBalanceException;
 import com.bankingsystem.account.exception.InvalidAccountOperationException;
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.account.helper.AccountMasks;
 import com.bankingsystem.account.helper.AccountMapper;
 import com.bankingsystem.account.helper.CallerIdentity;
 import com.bankingsystem.account.repository.AccountRepository;
@@ -52,7 +55,9 @@ public class AccountService {
             "Hello {0}, your bank account with number {1} has been {2} successfully.";
 
     private final AccountRepository bankAccountRepository;
+    private final AccountNumberAllocator accountNumberAllocator;
     private final AccountNumberGenerator accountNumberGenerator;
+    private final AccountLookupRateLimiter accountLookupRateLimiter;
     private final AccountMapper bankAccountMapper;
     private final CustomerClient customerClient;
     private final NotificationClient notificationClient;
@@ -98,8 +103,7 @@ public class AccountService {
         }
         bankAccount.setOpeningStatus(status);
         bankAccount.setActive(status == AccountOpeningStatus.OPEN);
-        String accountNumber = accountNumberGenerator.accountNumberFor(
-                dto.getAccountType(), bankAccountRepository.nextAccountNumberSequence());
+        String accountNumber = accountNumberAllocator.allocate(dto.getAccountType());
         bankAccount.setAccountNumber(accountNumber);
         bankAccount.setIban(accountNumberGenerator.ibanFor(accountNumber));
 
@@ -177,19 +181,18 @@ public class AccountService {
         return bankAccountRepository.findByCustomerId(customerId).stream().map(bankAccountMapper::toDto).toList();
     }
 
+    /**
+     * What a signed-in payer sees when they type an account number: enough to check they are
+     * paying the right person, and nothing they could take away. Signed out there is nobody to
+     * show it to, and one caller asking for many numbers in a row is refused.
+     */
     @Transactional(readOnly = true)
-    public AccountDto resolveAccount(String accountNumber) {
-        if (accountNumber == null || accountNumber.trim().isEmpty()) {
-            throw new InvalidAccountOperationException("Account number cannot be null or empty");
-        }
-        String trimmed = accountNumber.trim();
-        Account account = bankAccountRepository.findByAccountNumberOrLegacyAccountNumber(trimmed, trimmed).stream()
-                .findFirst()
-                .orElseThrow(() -> new AccountNotFoundException("No account matches that number"));
-        return AccountDto.builder()
-                .id(account.getId())
-                .accountNumber(account.getAccountNumber())
-                .iban(account.getIban())
+    public AccountResolutionDto resolveAccount(String accountNumber) {
+        accountLookupRateLimiter.check(signedInCaller());
+        Account account = findByNumberOrThrow(accountNumber);
+        return AccountResolutionDto.builder()
+                .maskedName(maskedHolderName(account.getCustomerId()))
+                .lastFour(AccountMasks.lastFour(account.getAccountNumber()))
                 .active(account.isActive())
                 .build();
     }
@@ -198,6 +201,15 @@ public class AccountService {
     @Transactional(readOnly = true)
     public Long customerOf(Long id) {
         return findOrThrow(id).getCustomerId();
+    }
+
+    /**
+     * The same lookup for the bank's own services, which need the account itself to move money
+     * into it. The controller lets only a caller holding the internal secret in.
+     */
+    @Transactional(readOnly = true)
+    public AccountDto resolveAccountForInternalUse(String accountNumber) {
+        return bankAccountMapper.toDto(findByNumberOrThrow(accountNumber));
     }
 
     @Transactional(readOnly = true)
@@ -323,6 +335,42 @@ public class AccountService {
     private void validateAmount(BigDecimal amount) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new InvalidAccountOperationException("Amount must be positive");
+        }
+    }
+
+    private Account findByNumberOrThrow(String accountNumber) {
+        if (accountNumber == null || accountNumber.trim().isEmpty()) {
+            throw new InvalidAccountOperationException("Account number cannot be null or empty");
+        }
+        String trimmed = accountNumber.trim();
+        return bankAccountRepository.findByAccountNumberOrLegacyAccountNumber(trimmed, trimmed).stream()
+                .findFirst()
+                .orElseThrow(() -> new AccountNotFoundException("No account matches that number"));
+    }
+
+    /** Who is asking. The name is what the ceiling counts against; no name means nobody is signed in. */
+    private String signedInCaller() {
+        String username = CallerIdentity.username();
+        if (username == null || username.isBlank()) {
+            throw new AuthenticationRequiredException("Sign in to look up an account number");
+        }
+        return username;
+    }
+
+    /**
+     * The holder's name, masked. The customer service is the only place that knows it; when it
+     * cannot be reached the payer still gets the last four digits rather than a failed lookup.
+     */
+    private String maskedHolderName(Long customerId) {
+        if (customerId == null) {
+            return null;
+        }
+        try {
+            CustomerDto customer = getCustomerOrThrow(customerId);
+            return AccountMasks.name(customer.getFirstName(), customer.getLastName());
+        } catch (Exception e) {
+            log.warn("Could not read the holder of account customer {} for a lookup: {}", customerId, e.getMessage());
+            return null;
         }
     }
 

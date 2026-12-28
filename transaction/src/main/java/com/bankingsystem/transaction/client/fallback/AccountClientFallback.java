@@ -25,7 +25,7 @@ public class AccountClientFallback implements AccountClient {
     }
 
     @Override
-    public ApiResponse<AccountDto> resolve(String accountNumber) {
+    public ApiResponse<AccountDto> resolveDirectory(String accountNumber) {
         return unavailable();
     }
 

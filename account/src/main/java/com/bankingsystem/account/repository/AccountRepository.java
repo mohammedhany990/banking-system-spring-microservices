@@ -29,9 +29,6 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     List<Account> findByIbanIsNull();
 
-    @Query(value = "select nextval('account_number_seq')", nativeQuery = true)
-    Long nextAccountNumberSequence();
-
     List<Account> findByAccountType(AccountType accountType);
 
     List<Account> findByOpeningStatusOrderByIdAsc(AccountOpeningStatus openingStatus);

@@ -3,10 +3,12 @@
 # keeps them in the banking-secrets volume. Copy .env.example to .env only to set values yourself.
 services:
   # Generates the secrets the bank cannot publish: the JWT signing secret every service verifies
-  # with, the token one service presents when it calls another on the bank's own business, and the
-  # token a service presents when it asks the notification service to send an email. They live in a volume so a restart keeps the tokens already issued, and a value
-  # supplied through .env is used instead of a generated one. A value that this repository
-  # publishes is refused: a secret everyone can read lets anyone sign a token as an administrator.
+  # with, the token one service presents when it calls another on the bank's own business, the
+  # token a service presents when it asks the notification service to send an email, and the key
+  # the user service encrypts authenticator setup keys with. They live in a volume so a restart
+  # keeps the tokens already issued and the enrolments already stored, and a value supplied
+  # through .env is used instead of a generated one. A value that this repository publishes is
+  # refused: a secret everyone can read lets anyone sign a token as an administrator.
   secrets-init:
     image: alpine:3.20
     container_name: banking-secrets
@@ -15,6 +17,7 @@ services:
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
       INTERNAL_NOTIFICATION_TOKEN: ${INTERNAL_NOTIFICATION_TOKEN:-}
       PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
+      TOTP_SECRET_KEY: ${TOTP_SECRET_KEY:-}
     volumes:
       - banking-secrets:/run/banking-secrets
     entrypoint: ["/bin/sh", "-c"]
@@ -51,6 +54,7 @@ services:
         keep_or_make jwt_secret "$${JWT_SECRET:-}"
         keep_or_make internal_service_token "$${INTERNAL_SERVICE_TOKEN:-}"
         keep_or_make internal_notification_token "$${INTERNAL_NOTIFICATION_TOKEN:-$${PASSWORD_RESET_NOTIFICATION_TOKEN:-}}"
+        keep_or_make totp_secret_key "$${TOTP_SECRET_KEY:-}"
         ls -l "$$dir"
     networks:
       - banking
@@ -355,6 +359,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-12345678}
       JWT_ACCESS_TOKEN_MS: ${JWT_ACCESS_TOKEN_MS:-900000}
       PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
+      TOTP_SECRET_KEY: ${TOTP_SECRET_KEY:-}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-banking}
