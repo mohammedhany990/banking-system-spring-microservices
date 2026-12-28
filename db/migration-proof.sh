@@ -22,6 +22,21 @@ psql_db loan         < loan/src/main/resources/db/migration/V1__baseline.sql
 psql_db notification < notification/src/main/resources/db/migration/V1__baseline.sql
 psql_db userdb       < user/src/main/resources/db/migration/V1__baseline.sql
 
+# Hibernate built the enum columns of the pre-Flyway tables with a check constraint naming the
+# words of the day, and it is that constraint that makes a rename fail on a database that already
+# has rows. A baseline cannot carry it (a fresh install never had one), so the proof puts it back
+# here: without it the migrations below are only ever proven against an empty database, which is
+# the one case that never happens to a person who upgrades.
+echo "Adding the check constraints Hibernate wrote around the enum columns it created"
+psql_db transaction <<'SQL'
+alter table transactions add constraint transactions_status_check
+    check (status in ('SUCCESS', 'FAILED', 'PENDING', 'REVERSED'));
+SQL
+psql_db loan <<'SQL'
+alter table loans add constraint loans_status_check
+    check (status in ('PENDING', 'APPROVED', 'REJECTED', 'PAID', 'OVERDUE'));
+SQL
+
 echo "Seeding rows that only exist in the old shape"
 psql_db userdb <<'SQL'
 -- A person who enrolled before the authenticator key was encrypted: the key sits in the column

@@ -64,6 +64,7 @@ public class AccountService {
 
     @Transactional
     public AccountDto createAccount(CreateAccountRequest dto) {
+        CallerIdentity.requireCustomerSelf(dto.getCustomerId());
         return open(dto, requiresReview ? AccountOpeningStatus.PENDING_REVIEW : AccountOpeningStatus.OPEN);
     }
 

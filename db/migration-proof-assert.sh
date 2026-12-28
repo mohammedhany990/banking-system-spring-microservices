@@ -75,6 +75,9 @@ expect "a refused transaction is REJECTED"    transaction "select count(*) from 
 expect "pending is unchanged"                 transaction "select count(*) from transactions where id = 900003 and status = 'PENDING'" 1
 expect "reversed is unchanged"                transaction "select count(*) from transactions where id = 900004 and status = 'REVERSED'" 1
 expect "no old word is left behind"           transaction "select count(*) from transactions where status in ('SUCCESS','FAILED')" 0
+expect "the legacy status constraint is gone" transaction "select count(*) from pg_constraint where conname = 'transactions_status_check'" 0
+expect "a loan approved before payout is closed" loan "select count(*) from loans where id = 900001 and status = 'CANCELLED'" 1
+expect "the legacy loan constraint is gone"   loan "select count(*) from pg_constraint where conname = 'loans_status_check'" 0
 
 echo "Checking the undo scripts on a copy of the database"
 # An undo proof has to change a schema to show the undo works, and doing that to the database the

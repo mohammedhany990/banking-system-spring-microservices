@@ -662,6 +662,23 @@ test('complete banking journey', async ({ page }) => {
     expect(rich.ok()).toBeTruthy();
     expect(Number((await rich.json()).data.balance)).toBe(0);
 
+    // a customer cannot open an account against someone else's customer id
+    const mineToken = await page.evaluate(() => localStorage.getItem('accessToken'));
+    const againstOther = await other.post('/account-service/api/v1/accounts', {
+      headers: { Authorization: `Bearer ${mineToken}` },
+      data: { customerId: otherCustomerId, accountType: 'SAVINGS', balance: 0, active: true }
+    });
+    expect(againstOther.status()).toBe(403);
+
+    // staff hold no customer identity, so the customer path refuses them outright
+    const staffLogin = await other.post('/user-service/api/v1/auth/login', { data: ADMIN });
+    const staffToken = (await staffLogin.json()).data.accessToken;
+    const byStaff = await other.post('/account-service/api/v1/accounts', {
+      headers: { Authorization: `Bearer ${staffToken}` },
+      data: { customerId: otherCustomerId, accountType: 'CURRENT', balance: 0, active: true }
+    });
+    expect(byStaff.status()).toBe(403);
+
     // this customer's own token must not be able to add money to that account
     const token = await page.evaluate(() => localStorage.getItem('accessToken'));
     const me = await page.evaluate(() => localStorage.getItem('customerId'));
@@ -1514,6 +1531,27 @@ test('complete banking journey', async ({ page }) => {
   await expectNoHorizontalScroll(page);
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+
+  // 17b. A section that cannot load says so in its own card and can be asked again
+  // The transaction service is what every one of these sections reads, and when it is down the
+  // page must not paint a banner across itself: each section reports its own state and retries.
+  const transactions = '**/transaction-service/api/v1/transactions/**';
+  await page.route(transactions, route =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"success":false}' }));
+  await openDashboard(page);
+  await expect(page.getByText('The upcoming payments could not be loaded.')).toBeVisible();
+  await expect(page.getByText('The latest transactions could not be loaded.')).toBeVisible();
+  await expect(page.locator('app-notice.error')).toHaveCount(0);
+  await shot(page, '26-section-failed');
+  await page.unroute(transactions);
+  // Two sections failed, so each asks again in its own card; each click recovers only its own.
+  await page.locator('app-section-state', { hasText: 'The upcoming payments could not be loaded.' })
+    .getByRole('button', { name: 'Try again' }).click();
+  await page.locator('app-section-state', { hasText: 'The latest transactions could not be loaded.' })
+    .getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('.tx-row').first()).toBeVisible();
+  await expect(page.getByText('The upcoming payments could not be loaded.')).toHaveCount(0);
+  await shot(page, '27-section-recovered');
 
   // 18. Viewport sweep: tablet and phone must not scroll horizontally
   for (const vp of [{ width: 768, height: 1024 }, { width: 375, height: 667 }]) {
