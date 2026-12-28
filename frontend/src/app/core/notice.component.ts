@@ -1,4 +1,4 @@
-import { Component, ElementRef, Input, inject } from '@angular/core';
+import { Component, ElementRef, HostBinding, Input, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslatePipe } from './translate.pipe';
 
@@ -43,7 +43,8 @@ const EXIT_MS = 200;
 export class NoticeComponent {
   @Input() kind: NoticeKind = 'info';
 
-  dismissed = false;
+  /** Hides the host itself once the notice is gone, so nothing of it is left in the layout. */
+  @HostBinding('class.dismissed') dismissed = false;
   dragging = false;
   settling = false;
 

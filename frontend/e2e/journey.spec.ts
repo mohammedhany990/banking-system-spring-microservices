@@ -310,7 +310,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Nickname').fill('Swipe Away');
   await page.getByLabel('Account number').fill('9999999999');
   await page.getByRole('button', { name: 'Save beneficiary' }).click();
-  const swipeNotice = beneficiaryPanel.locator('app-notice');
+  const swipeNotice = beneficiaryPanel.locator('app-notice .notice');
   await expect(swipeNotice).toBeVisible();
   const swipeBox = await swipeNotice.boundingBox();
   if (!swipeBox) { throw new Error('the notice has no box to throw'); }
@@ -320,7 +320,8 @@ test('complete banking journey', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(startX - 160, startY, { steps: 12 });
   await page.mouse.up();
-  await expect(beneficiaryPanel.locator('app-notice')).toHaveCount(0);
+  await expect(beneficiaryPanel.locator('app-notice .notice')).toHaveCount(0);
+  await expect(beneficiaryPanel.locator('app-notice')).toBeHidden();
   await shot(page, '05a-notice-dismissed');
 
   // 4c. A third notice, thrown the other way with a finger. Real touch input, so the browser
@@ -328,7 +329,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Nickname').fill('Touch Away');
   await page.getByLabel('Account number').fill('8888888888');
   await page.getByRole('button', { name: 'Save beneficiary' }).click();
-  const touchNotice = beneficiaryPanel.locator('app-notice');
+  const touchNotice = beneficiaryPanel.locator('app-notice .notice');
   await expect(touchNotice).toBeVisible();
   const touchBox = await touchNotice.boundingBox();
   if (!touchBox) { throw new Error('the notice has no box to throw'); }
@@ -344,7 +345,8 @@ test('complete banking journey', async ({ page }) => {
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
-  await expect(beneficiaryPanel.locator('app-notice')).toHaveCount(0);
+  await expect(beneficiaryPanel.locator('app-notice .notice')).toHaveCount(0);
+  await expect(beneficiaryPanel.locator('app-notice')).toBeHidden();
 
   // 5. Account history and CSV download from the account page
   await page.goto('/accounts');
