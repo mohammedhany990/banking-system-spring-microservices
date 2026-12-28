@@ -163,7 +163,10 @@ public class UserService {
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(account.getUsername(), request.getPassword()));
+                    // The sign-in identifier is the email, and the email can change when a
+                    // reviewed details request moves it. Authenticate with the address the
+                    // account holds now, not the username it was created with.
+                    new UsernamePasswordAuthenticationToken(account.getEmail(), request.getPassword()));
         } catch (AuthenticationException e) {
             if (e instanceof BadCredentialsException) {
                 signInThrottle.recordPasswordFailure(identifier, clientIp);

@@ -53,4 +53,8 @@ public class SupportTicket {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /** The language the ticket was opened in, so the bank answers in it. */
+    @Column(nullable = false, length = 8)
+    private String language;
 }

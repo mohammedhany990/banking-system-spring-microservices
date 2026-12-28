@@ -53,6 +53,29 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   expect(pendingAccount.openingStatus).toBe('PENDING_REVIEW');
   expect(pendingAccount.active).toBe(false);
 
+  // Ask the queue directly first: if the admin API itself refuses or fails, the message below
+  // carries the status and the body, so a red run names the cause instead of showing an empty page.
+  const adminSignIn = await api.post('/user-service/api/v1/auth/login', {
+    data: { email: ADMIN.email, password: ADMIN.password, clientTimeZone: 'Africa/Cairo' },
+  });
+  expect(adminSignIn.ok(), 'admin sign-in: ' + (await adminSignIn.text())).toBeTruthy();
+  const adminToken = (await adminSignIn.json()).data.accessToken;
+  // And what the account service holds at that moment: if the request is not waiting for review
+  // there, an empty queue is the truth and the fault is upstream of the admin area.
+  const beforeQueue = await api.get(`/account-service/api/v1/accounts/customer/${customerId}`, {
+    headers: { Authorization: `Bearer ${customerToken}` },
+  });
+  const beforeQueueBody = await beforeQueue.text();
+  expect(beforeQueue.status(), 'account before the queue: ' + beforeQueueBody).toBe(200);
+  expect(beforeQueueBody, 'account before the queue: ' + beforeQueueBody).toContain('PENDING_REVIEW');
+
+  const queue = await api.get('/admin-service/api/v1/admin/account-requests', {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  const queueBody = await queue.text();
+  expect(queue.status(), 'admin queue answered ' + queue.status() + ': ' + queueBody).toBe(200);
+  expect(queueBody, 'admin queue body: ' + queueBody).toContain('PENDING_REVIEW');
+
   await signIn(page, ADMIN.email, ADMIN.password);
 
   // The admin area has its own frame and its own navigation.

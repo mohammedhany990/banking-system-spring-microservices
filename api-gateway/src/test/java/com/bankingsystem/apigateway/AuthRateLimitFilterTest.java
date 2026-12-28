@@ -18,6 +18,7 @@ import reactor.core.publisher.Mono;
 class AuthRateLimitFilterTest {
 
     private static final String LOGIN = "/user-service/api/v1/auth/login";
+    private static final String PROFILE = "/user-service/api/v1/auth/me";
     private static final String ACCOUNTS = "/account-service/api/v1/accounts";
 
     private final AuthRateLimitFilter filter = new AuthRateLimitFilter(100, Duration.ofMinutes(1));
@@ -42,6 +43,19 @@ class AuthRateLimitFilterTest {
         }
 
         assertThat(call(LOGIN, "198.51.100.4").status).isNull();
+    }
+
+    @Test
+    void readingTheProfileIsNeverCountedBecauseEveryPageLoadDoesIt() {
+        for (int call = 0; call < 500; call++) {
+            assertThat(call(PROFILE, "203.0.113.9").status).isNull();
+        }
+
+        // and the allowance for guesses is untouched by all of those reads
+        for (int call = 0; call < 100; call++) {
+            assertThat(call(LOGIN, "203.0.113.9").status).isNull();
+        }
+        assertThat(call(LOGIN, "203.0.113.9").status).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
     }
 
     @Test
