@@ -303,11 +303,14 @@ test('complete banking journey', async ({ page }) => {
   await setLanguage(page, 'English');
   await expect(page.locator('app-notice', { hasText: 'Transfer completed.' })).toHaveCount(0);
 
-  // 4b. A second notice, thrown off the screen with the mouse.
+  // 4b. A second notice, thrown off the screen with the mouse. A number no account has makes the
+  // bank refuse the save, which is a notice too, and one that can be asked for again and again
+  // without touching a balance.
+  const beneficiaryPanel = page.locator('.panel', { hasText: 'Beneficiaries' });
   await page.getByLabel('Nickname').fill('Swipe Away');
-  await page.getByLabel('Account number').fill(secondAcctNumber);
+  await page.getByLabel('Account number').fill('9999999999');
   await page.getByRole('button', { name: 'Save beneficiary' }).click();
-  const swipeNotice = page.locator('app-notice', { hasText: 'Beneficiary saved.' });
+  const swipeNotice = beneficiaryPanel.locator('app-notice');
   await expect(swipeNotice).toBeVisible();
   const swipeBox = await swipeNotice.boundingBox();
   if (!swipeBox) { throw new Error('the notice has no box to throw'); }
@@ -317,15 +320,15 @@ test('complete banking journey', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(startX - 160, startY, { steps: 12 });
   await page.mouse.up();
-  await expect(page.locator('app-notice', { hasText: 'Beneficiary saved.' })).toHaveCount(0);
+  await expect(beneficiaryPanel.locator('app-notice')).toHaveCount(0);
   await shot(page, '05a-notice-dismissed');
 
   // 4c. A third notice, thrown the other way with a finger. Real touch input, so the browser
   // sends the same pointer events a phone does.
   await page.getByLabel('Nickname').fill('Touch Away');
-  await page.getByLabel('Account number').fill(secondAcctNumber);
+  await page.getByLabel('Account number').fill('8888888888');
   await page.getByRole('button', { name: 'Save beneficiary' }).click();
-  const touchNotice = page.locator('app-notice', { hasText: 'Beneficiary saved.' });
+  const touchNotice = beneficiaryPanel.locator('app-notice');
   await expect(touchNotice).toBeVisible();
   const touchBox = await touchNotice.boundingBox();
   if (!touchBox) { throw new Error('the notice has no box to throw'); }
@@ -341,7 +344,7 @@ test('complete banking journey', async ({ page }) => {
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
-  await expect(page.locator('app-notice', { hasText: 'Beneficiary saved.' })).toHaveCount(0);
+  await expect(beneficiaryPanel.locator('app-notice')).toHaveCount(0);
 
   // 5. Account history and CSV download from the account page
   await page.goto('/accounts');
