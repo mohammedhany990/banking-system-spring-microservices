@@ -43,6 +43,7 @@ class UserServiceLoginTest {
     private final AuthenticationManager authentication = mock(AuthenticationManager.class);
     private final RefreshTokenService refreshTokens = mock(RefreshTokenService.class);
     private final TotpService totp = mock(TotpService.class);
+    private final TotpSecretCipher cipher = mock(TotpSecretCipher.class);
     private final AuditService audit = mock(AuditService.class);
     private final SignInThrottle throttle = mock(SignInThrottle.class);
     private final TotpReplayGuard replayGuard = mock(TotpReplayGuard.class);
@@ -51,13 +52,15 @@ class UserServiceLoginTest {
     private final SecurityNotice notices = mock(SecurityNotice.class);
 
     private final UserService service = new UserService(users, jwt, mock(BCryptPasswordEncoder.class), authentication,
-            refreshTokens, sessions, history, notices, totp, mock(CustomerClient.class), audit, throttle, replayGuard);
+            refreshTokens, sessions, history, notices, totp, cipher, mock(CustomerClient.class), audit, throttle,
+            replayGuard);
 
     private static final ClientDevice DEVICE = new ClientDevice("Chrome on Linux", "Africa/Cairo", "203.0.113.9");
 
     @BeforeEach
     void theCallerHasAnAddress() {
         when(audit.clientIp()).thenReturn(IP);
+        when(cipher.decrypt("SECRET")).thenReturn("SECRET");
     }
 
     @Test

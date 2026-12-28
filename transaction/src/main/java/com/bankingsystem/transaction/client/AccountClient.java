@@ -24,8 +24,13 @@ public interface AccountClient {
     @GetMapping("/api/v1/accounts/customer/{customerId}")
     ApiResponse<List<AccountDto>> byCustomer(@PathVariable Long customerId);
 
-    @GetMapping("/api/v1/accounts/resolve/{accountNumber}")
-    ApiResponse<AccountDto> resolve(@PathVariable String accountNumber);
+    /**
+     * The bank's own lookup, for a transfer the customer is making: it carries the internal
+     * secret and comes back with the whole account, because money is about to move into it.
+     * The person-facing lookup only ever answers with a masked name and the last four digits.
+     */
+    @GetMapping("/api/v1/accounts/internal/resolve/{accountNumber}")
+    ApiResponse<AccountDto> resolveDirectory(@PathVariable String accountNumber);
 
     @PostMapping("/api/v1/accounts/{id}/debit")
     ApiResponse<AccountDto> debit(@PathVariable Long id, @Valid @RequestBody AmountRequest request);

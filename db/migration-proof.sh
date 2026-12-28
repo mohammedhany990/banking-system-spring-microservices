@@ -23,6 +23,18 @@ psql_db notification < notification/src/main/resources/db/migration/V1__baseline
 psql_db userdb       < user/src/main/resources/db/migration/V1__baseline.sql
 
 echo "Seeding rows that only exist in the old shape"
+psql_db userdb <<'SQL'
+-- A person who enrolled before the authenticator key was encrypted: the key sits in the column
+-- exactly as the old code wrote it. The user service has to seal it on its next start.
+-- Its id sits above the rows the rest of this script seeds, and it does not move the identity
+-- sequence, so it cannot collide with the administrator seeded below or with anyone who signs up.
+insert into users (id, full_name, username, email, password, role, customer_id, active,
+                   totp_secret, totp_enabled) values
+    (990001, 'Legacy Two Factor', 'legacytotp', 'legacytotp@example.com',
+     '$2a$10$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ012345', 'CUSTOMER', 999999, true,
+     'JBSWY3DPEHPK3PXP', true);
+SQL
+
 psql_db bankaccount <<'SQL'
 insert into bank_accounts (id, customer_id, account_number, balance, account_type, active) values
     (900001, 999999, '202600000001', 1234.56, 'SAVINGS', true),

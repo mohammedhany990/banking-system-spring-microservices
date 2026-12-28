@@ -191,7 +191,7 @@ public class TransferConfirmationService {
 
     private AccountDto resolve(String accountNumber) {
         try {
-            ApiResponse<AccountDto> response = accountClient.resolve(accountNumber);
+            ApiResponse<AccountDto> response = accountClient.resolveDirectory(accountNumber);
             AccountDto account = response == null ? null : response.getData();
             if (account == null) {
                 throw new InvalidTransactionException("No account matches that number");

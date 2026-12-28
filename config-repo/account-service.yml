@@ -5,6 +5,10 @@ spring:
     password: ${DB_PASSWORD:banking}
 
 banking:
+  account-lookup:
+    # How many times one signed-in caller may ask what an account number is, per minute. A payer
+    # checking a payee needs a handful; walking the range needs thousands.
+    max-per-minute: ${ACCOUNT_LOOKUP_MAX_PER_MINUTE:20}
   account-opening:
     # Off until the admin queue exists. Turning this on makes a new account start under review.
     requires-review: ${ACCOUNT_OPENING_REVIEW:false}

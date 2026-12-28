@@ -34,6 +34,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByRole(Role role);
 
+    @Query("select u from User u where u.totpSecret is not null")
+    List<User> findWithTotpSecret();
+
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);
 
