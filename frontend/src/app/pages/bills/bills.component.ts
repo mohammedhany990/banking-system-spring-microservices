@@ -9,27 +9,38 @@ import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 import { NoticeComponent } from '../../core/notice.component';
+import { SectionState, SectionStateComponent } from '../../core/section-state.component';
 
 @Component({
   selector: 'app-bills',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, SectionStateComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'bills.title' | t }}</h1>
 
   <div class="panel">
     <div class="form-row">
       <label>{{ 'bills.biller' | t }}
-        <select [(ngModel)]="billerCode" (ngModelChange)="reset()">
+        <select [(ngModel)]="billerCode" (ngModelChange)="reset()" [disabled]="billersState !== 'ready'">
+          <option *ngIf="billersState !== 'ready'" [ngValue]="null" disabled>{{ providerHint }}</option>
           <option *ngFor="let code of billers" [ngValue]="code">{{ code | label:'biller' }}</option>
         </select>
       </label>
       <label>{{ 'common.account' | t }}
-        <select [(ngModel)]="accountId" (ngModelChange)="reset()">
+        <select [(ngModel)]="accountId" (ngModelChange)="reset()" [disabled]="activeAccounts.length === 0">
+          <option *ngIf="accountsState !== 'ready'" [ngValue]="null" disabled>{{ accountHint }}</option>
           <option *ngFor="let a of activeAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber }}</option>
         </select>
       </label>
     </div>
+    <p class="muted small-text" *ngIf="billersState === 'failed'">
+      {{ 'bills.billersFailed' | t }}
+      <button class="link" type="button" (click)="loadBillers()">{{ 'section.retry' | t }}</button>
+    </p>
+    <p class="muted small-text" *ngIf="accountsState === 'failed'">
+      {{ 'bills.accountsFailed' | t }}
+      <button class="link" type="button" (click)="loadAccounts()">{{ 'section.retry' | t }}</button>
+    </p>
     <div class="form-row">
       <label>{{ 'bills.reference' | t }}<input [(ngModel)]="billReference" (ngModelChange)="reset()"></label>
       <label>{{ 'common.amount' | t }}<input type="number" min="0.01" step="0.01" [(ngModel)]="amount" (ngModelChange)="reset()"></label>
@@ -51,7 +62,9 @@ import { NoticeComponent } from '../../core/notice.component';
   </div>
 
   <h2>{{ 'bills.history' | t }}</h2>
-  <div class="panel" *ngIf="payments.length > 0; else none">
+  <app-section-state [state]="paymentsState" message="bills.historyFailed"
+                     (retry)="load()"></app-section-state>
+  <div class="panel" *ngIf="paymentsState === 'ready'">
     <table class="table">
       <thead><tr><th>{{ 'common.date' | t }}</th><th>{{ 'bills.biller' | t }}</th><th>{{ 'bills.reference' | t }}</th><th>{{ 'common.amount' | t }}</th><th>{{ 'common.status' | t }}</th></tr></thead>
       <tbody>
@@ -64,12 +77,12 @@ import { NoticeComponent } from '../../core/notice.component';
         </tr>
       </tbody>
     </table>
-  </div>
-  <ng-template #none><p class="muted">{{ 'common.none' | t }}</p></ng-template>`,
+  </div>`,
   styles: [`
     .confirm-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px;
       border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
     .confirm-row .inline-btn { flex: 0 0 auto; width: auto; }
+    .form-row .link { width: auto; }
   `]
 })
 export class BillsComponent implements OnInit {
@@ -89,8 +102,21 @@ export class BillsComponent implements OnInit {
   paid = false;
   error = '';
 
+  accountsState: SectionState = 'loading';
+  billersState: SectionState = 'loading';
+  paymentsState: SectionState = 'loading';
+
   get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
+  }
+
+  /** What the closed field says while it has nothing to offer, so it is never an empty box. */
+  get providerHint(): string {
+    return this.billersState === 'failed' ? 'bills.billersFailed' : 'section.loading';
+  }
+
+  get accountHint(): string {
+    return this.accountsState === 'failed' ? 'bills.accountsFailed' : 'section.loading';
   }
 
   get valid(): boolean {
@@ -102,20 +128,65 @@ export class BillsComponent implements OnInit {
   }
 
   ngOnInit() {
-    const cid = this.auth.customerId;
-    if (cid) {
-      this.banking.getMyAccounts(cid).subscribe(a => { this.accounts = a; const first = a.find(x => x.active); if (first && !this.accountId) { this.accountId = first.id; } });
-    }
-    this.banking.listBillers().subscribe(b => {
-      this.billers = b.billers;
-      this.maxAmount = b.maxAmount;
-      if (!this.billerCode && this.billers.length) { this.billerCode = this.billers[0]; }
-    });
+    this.loadAccounts();
+    this.loadBillers();
     this.load();
   }
 
+  loadAccounts() {
+    const cid = this.auth.customerId;
+    if (!cid) {
+      this.accountsState = 'empty';
+      return;
+    }
+    this.accountsState = 'loading';
+    this.banking.getMyAccounts(cid).subscribe({
+      next: a => {
+        this.accounts = a;
+        this.accountsState = a.some(x => x.active) ? 'ready' : 'empty';
+        const first = a.find(x => x.active);
+        if (first && !this.accountId) {
+          this.accountId = first.id;
+        }
+      },
+      error: () => this.accountsState = 'failed'
+    });
+  }
+
+  /**
+   * The providers the bank pays. They come from the transaction service, so an empty list is a
+   * service that could not answer rather than a bank with nothing to pay, and the field says which.
+   */
+  loadBillers() {
+    this.billersState = 'loading';
+    this.banking.listBillers().subscribe({
+      next: b => {
+        this.billers = b.billers ?? [];
+        this.maxAmount = b.maxAmount;
+        this.billersState = this.billers.length > 0 ? 'ready' : 'empty';
+        if (!this.billerCode && this.billers.length) {
+          this.billerCode = this.billers[0];
+        }
+      },
+      error: () => {
+        this.billers = [];
+        this.billersState = 'failed';
+      }
+    });
+  }
+
   load() {
-    this.banking.listBillPayments().subscribe(p => this.payments = p);
+    this.paymentsState = 'loading';
+    this.banking.listBillPayments().subscribe({
+      next: p => {
+        this.payments = p;
+        this.paymentsState = p.length > 0 ? 'ready' : 'empty';
+      },
+      error: () => {
+        this.payments = [];
+        this.paymentsState = 'failed';
+      }
+    });
   }
 
   reset() {

@@ -7,8 +7,8 @@ import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
-import { errorKey } from '../../core/api-error';
 import { NoticeComponent } from '../../core/notice.component';
+import { SectionState, SectionStateComponent } from '../../core/section-state.component';
 
 interface StatementPage {
   number: number;
@@ -31,7 +31,7 @@ interface StatementPage {
 @Component({
   selector: 'app-statement',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
+  imports: [NoticeComponent, SectionStateComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
   template: `
   <div class="print-bar no-print">
     <a routerLink="/accounts" class="muted">← {{ 'common.back' | t }}</a>
@@ -42,6 +42,10 @@ interface StatementPage {
     <button class="inline-btn" (click)="print()">{{ 'statements.printSave' | t }}</button>
   </div>
 
+  <app-section-state class="no-print" [state]="loadState" message="statement.loadFailed"
+                     (retry)="reload()"></app-section-state>
+
+  <ng-container *ngIf="loadState === 'ready'">
   <div class="statement-page" *ngFor="let sheet of pages; let last = last" [class.page-break]="!last">
     <header class="statement-head">
       <div>
@@ -67,7 +71,6 @@ interface StatementPage {
     </div>
 
     <p class="statement-notice" *ngIf="statement && statement.truncated">{{ truncatedNotice() }}</p>
-    <app-notice kind="error" *ngIf="loadError">{{ loadError | t }}</app-notice>
     <app-notice class="no-print" kind="error" *ngIf="pdfError">{{ pdfError | t }}</app-notice>
 
     <table class="table statement-table">
@@ -91,13 +94,14 @@ interface StatementPage {
       </tbody>
     </table>
 
-    <p class="muted" *ngIf="statement && statement.rows.length === 0 && !loadError">{{ 'common.none' | t }}</p>
+    <p class="muted" *ngIf="statement && statement.rows.length === 0">{{ 'common.none' | t }}</p>
 
     <footer class="statement-foot">
       <span>{{ 'statements.footNote' | t }}</span>
       <span class="page-number">{{ 'statements.page' | t }} {{ sheet.number }} / {{ pages.length }}</span>
     </footer>
-  </div>`
+  </div>
+  </ng-container>`
 })
 export class StatementComponent implements OnInit {
   private static readonly ROWS_PER_PAGE = 24;
@@ -111,7 +115,7 @@ export class StatementComponent implements OnInit {
   pages: StatementPage[] = [];
   from = '';
   to = '';
-  loadError = '';
+  loadState: SectionState = 'loading';
   pdfError = '';
   downloading = false;
 
@@ -162,18 +166,27 @@ export class StatementComponent implements OnInit {
       .replace('{total}', String(statement.totalRows));
   }
 
+  reload() {
+    this.loadRows(Number(this.route.snapshot.paramMap.get('id')));
+  }
+
+  /**
+   * The rows are the statement: when they cannot be read the sheet says so in its own place and
+   * offers to ask again, instead of printing a statement with no rows in it or a banner over one.
+   */
   private loadRows(id: number) {
-    this.loadError = '';
+    this.loadState = 'loading';
     this.banking.accountStatement(id, this.asIso(this.from), this.asIso(this.to, true))
       .subscribe({
         next: statement => {
           this.statement = statement;
           this.pages = this.paginate(statement.rows);
+          this.loadState = 'ready';
         },
-        error: e => {
+        error: () => {
           this.statement = null;
-          this.pages = [{ number: 1, rows: [] }];
-          this.loadError = errorKey(e);
+          this.pages = [];
+          this.loadState = 'failed';
         }
       });
   }

@@ -688,6 +688,17 @@ const EN: Record<string, string> = {
   'error.account_suspended': 'This account is suspended. Contact the bank.',
   'error.session_not_found': 'That session is not open any more.',
   'error.service_unavailable': 'One of the bank services did not answer. Try again in a moment.',
+  // --- a section that has nothing to show ---
+  'section.loading': 'Loading…',
+  'section.retry': 'Try again',
+  'section.failed': 'This could not be loaded.',
+  'dashboard.upcomingFailed': 'The upcoming payments could not be loaded.',
+  'dashboard.recentFailed': 'The latest transactions could not be loaded.',
+  'dashboard.nothingRecent': 'No transactions yet.',
+  'statement.loadFailed': 'The statement could not be loaded.',
+  'bills.billersFailed': 'The list of providers could not be loaded.',
+  'bills.accountsFailed': 'Your accounts could not be loaded.',
+  'bills.historyFailed': 'The bill payments could not be loaded.',
 };
 
 const AR: Record<string, string> = {
@@ -1375,6 +1386,17 @@ const AR: Record<string, string> = {
   'error.account_suspended': 'هذا الحساب موقوف. تواصل مع البنك.',
   'error.session_not_found': 'هذه الجلسة لم تعد مفتوحة.',
   'error.service_unavailable': 'إحدى خدمات البنك لم تستجب. حاول بعد لحظات.',
+  // --- a section that has nothing to show ---
+  'section.loading': 'جارٍ التحميل…',
+  'section.retry': 'إعادة المحاولة',
+  'section.failed': 'تعذر تحميل هذا القسم.',
+  'dashboard.upcomingFailed': 'تعذر تحميل المدفوعات القادمة.',
+  'dashboard.recentFailed': 'تعذر تحميل أحدث المعاملات.',
+  'dashboard.nothingRecent': 'لا توجد معاملات بعد.',
+  'statement.loadFailed': 'تعذر تحميل كشف الحساب.',
+  'bills.billersFailed': 'تعذر تحميل قائمة مقدمي الخدمة.',
+  'bills.accountsFailed': 'تعذر تحميل حساباتك.',
+  'bills.historyFailed': 'تعذر تحميل سجل سداد الفواتير.',
 };
 
 @Injectable({ providedIn: 'root' })

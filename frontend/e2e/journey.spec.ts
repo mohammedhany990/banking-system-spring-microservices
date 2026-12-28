@@ -1515,6 +1515,27 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 
+  // 17b. A section that cannot load says so in its own card and can be asked again
+  // The transaction service is what every one of these sections reads, and when it is down the
+  // page must not paint a banner across itself: each section reports its own state and retries.
+  const transactions = '**/transaction-service/api/v1/transactions/**';
+  await page.route(transactions, route =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"success":false}' }));
+  await openDashboard(page);
+  await expect(page.getByText('The upcoming payments could not be loaded.')).toBeVisible();
+  await expect(page.getByText('The latest transactions could not be loaded.')).toBeVisible();
+  await expect(page.locator('app-notice.error')).toHaveCount(0);
+  await shot(page, '26-section-failed');
+  await page.unroute(transactions);
+  await page.getByRole('button', { name: 'Try again' }).first().click();
+  await expect(page.locator('.tx-row').first()).toBeVisible();
+  const stillFailed = page.getByRole('button', { name: 'Try again' });
+  if (await stillFailed.count()) {
+    await stillFailed.first().click();
+    await expect(page.getByText('The upcoming payments could not be loaded.')).toHaveCount(0);
+  }
+  await shot(page, '27-section-recovered');
+
   // 18. Viewport sweep: tablet and phone must not scroll horizontally
   for (const vp of [{ width: 768, height: 1024 }, { width: 375, height: 667 }]) {
     await page.setViewportSize(vp);

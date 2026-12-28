@@ -10,6 +10,7 @@ import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 import { errorKey, failureReasonKey } from '../../core/api-error';
 import { NoticeComponent } from '../../core/notice.component';
+import { SectionState, SectionStateComponent } from '../../core/section-state.component';
 
 /** A movement with the account it belongs to, because the list covers every account. */
 interface RecentRow extends TransactionItem {
@@ -19,7 +20,7 @@ interface RecentRow extends TransactionItem {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
+  imports: [NoticeComponent, SectionStateComponent, CommonModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
   template: `
   <div *ngIf="profile">
     <h1>{{ 'dashboard.welcome' | t }}, {{ firstName }}</h1>
@@ -55,8 +56,9 @@ interface RecentRow extends TransactionItem {
     </div>
 
     <h2>{{ 'dashboard.upcoming' | t }}</h2>
-    <app-notice kind="error" *ngIf="upcomingError">{{ upcomingError | t }}</app-notice>
-    <div class="panel" *ngIf="upcoming.length > 0; else nothingUpcoming">
+    <app-section-state [state]="upcomingState" message="dashboard.upcomingFailed"
+                       empty="dashboard.nothingUpcoming" (retry)="retryUpcoming()"></app-section-state>
+    <div class="panel" *ngIf="upcomingState === 'ready'">
       <div class="row-between tx-upcoming" *ngFor="let payment of upcoming">
         <span>
           <span class="badge" [class.off]="payment.kind !== 'SCHEDULED_TRANSFER'">{{ payment.kind | label:'paymentKind' }}</span>
@@ -69,11 +71,11 @@ interface RecentRow extends TransactionItem {
         <span class="muted small-text">{{ payment.dueOn | localDate }}</span>
       </div>
     </div>
-    <ng-template #nothingUpcoming><p class="muted" *ngIf="!upcomingError">{{ 'dashboard.nothingUpcoming' | t }}</p></ng-template>
 
     <h2>{{ 'dashboard.recentTransactions' | t }}</h2>
-    <app-notice kind="error" *ngIf="recentError">{{ recentError | t }}</app-notice>
-    <div class="panel" *ngIf="recent.length > 0; else noTx">
+    <app-section-state [state]="recentState" message="dashboard.recentFailed"
+                       empty="dashboard.nothingRecent" (retry)="retryRecent()"></app-section-state>
+    <div class="panel" *ngIf="recentState === 'ready'">
       <div class="tx-row" *ngFor="let tx of recent">
         <span class="tx-type" [class.neg]="!isCredit(tx)">{{ tx.transactionType | label:'txnType' }}</span>
         <span class="tx-msg">{{ tx.accountType | label:'accountType' }} · {{ tx.accountNumber | acctNo }}</span>
@@ -83,7 +85,6 @@ interface RecentRow extends TransactionItem {
         <span class="muted small-text">{{ tx.transactionDate | localDate:'datetime' }}</span>
       </div>
     </div>
-    <ng-template #noTx><p class="muted" *ngIf="!recentError">{{ 'common.none' | t }}</p></ng-template>
   </div>
   <app-notice kind="error" *ngIf="loadError">{{ loadError | t }}</app-notice>
   <p class="muted" *ngIf="!profile && !loadError">{{ 'common.loading' | t }}</p>`
@@ -102,14 +103,19 @@ export class DashboardComponent implements OnInit {
   private static readonly RECENT_HOW_MANY = 5;
   /** Enough from each account that the newest five overall are certainly among them. */
   private static readonly RECENT_PER_ACCOUNT = 5;
+  /** One more ask before saying a section failed: the service may still be coming up. */
+  private static readonly ONE_MORE_TRY_MS = 1500;
 
   profile: UserProfile | null = null;
   accounts: Account[] = [];
   recent: RecentRow[] = [];
   upcoming: UpcomingPayment[] = [];
-  upcomingError = '';
-  recentError = '';
+  upcomingState: SectionState = 'loading';
+  recentState: SectionState = 'loading';
   loadError = '';
+
+  private upcomingTries = 0;
+  private recentTries = 0;
 
   get firstName(): string {
     return this.profile?.fullName?.split(' ')[0] || '';
@@ -136,18 +142,54 @@ export class DashboardComponent implements OnInit {
     });
   }
 
+  retryUpcoming() {
+    this.upcomingTries = 0;
+    this.loadUpcoming();
+  }
+
+  retryRecent() {
+    this.recentTries = 0;
+    this.loadRecent(this.accounts);
+  }
+
   private loadAccounts(customerId: number) {
     this.banking.getMyAccounts(customerId).subscribe({
       next: accounts => {
         this.accounts = accounts;
         this.loadRecent(accounts);
-        if (accounts.length === 0) { return; }
-        this.banking.upcomingPayments().subscribe({
-          next: payments => this.upcoming = payments,
-          error: e => this.upcomingError = errorKey(e)
-        });
+        if (accounts.length === 0) {
+          this.upcomingState = 'empty';
+          return;
+        }
+        this.loadUpcoming();
       },
       error: () => this.loadError = 'dashboard.loadFailed'
+    });
+  }
+
+  /**
+   * The payments the customer has set up and not paid yet. A section that cannot load says so in
+   * its own card and offers to ask again; it never paints a banner across a page that works.
+   */
+  private loadUpcoming() {
+    if (this.accounts.length === 0) {
+      this.upcomingState = 'empty';
+      return;
+    }
+    this.upcomingState = 'loading';
+    this.banking.upcomingPayments().subscribe({
+      next: payments => {
+        this.upcoming = payments;
+        this.upcomingTries = 0;
+        this.upcomingState = payments.length > 0 ? 'ready' : 'empty';
+      },
+      error: () => {
+        if (this.upcomingTries++ < 1) {
+          setTimeout(() => this.loadUpcoming(), DashboardComponent.ONE_MORE_TRY_MS);
+          return;
+        }
+        this.upcomingState = 'failed';
+      }
     });
   }
 
@@ -156,19 +198,37 @@ export class DashboardComponent implements OnInit {
    * One account failing to answer does not blank the panel; every one failing says so.
    */
   private loadRecent(accounts: Account[]) {
-    if (accounts.length === 0) { return; }
+    if (accounts.length === 0) {
+      this.recentState = 'empty';
+      return;
+    }
+    this.recentState = 'loading';
     const perAccount = accounts.map(account =>
       this.banking.history(account.id, null, null, 0, DashboardComponent.RECENT_PER_ACCOUNT).pipe(
         map(page => page.content.map(tx => ({ ...tx, accountType: account.accountType }) as RecentRow)),
         catchError(() => of(null))
       ));
     forkJoin(perAccount).subscribe(lists => {
-      this.recent = lists
+      const rows = lists
         .filter((list): list is RecentRow[] => list !== null)
         .flat()
         .sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime())
         .slice(0, DashboardComponent.RECENT_HOW_MANY);
-      if (lists.every(list => list === null)) { this.recentError = 'error.generic'; }
+      this.recent = rows;
+      if (rows.length > 0) {
+        this.recentTries = 0;
+        this.recentState = 'ready';
+        return;
+      }
+      if (lists.every(list => list === null)) {
+        if (this.recentTries++ < 1) {
+          setTimeout(() => this.loadRecent(accounts), DashboardComponent.ONE_MORE_TRY_MS);
+          return;
+        }
+        this.recentState = 'failed';
+        return;
+      }
+      this.recentState = 'empty';
     });
   }
 }
