@@ -29,7 +29,7 @@ import { SecurityService, OpenSession, SignInAttempt } from '../../core/security
         <option value="ar">العربية</option>
       </select>
     </label>
-    <p class="muted small-text">{{ 'settings.languageHint' | t }}</p>
+    <p class="muted">{{ 'settings.languageHint' | t }}</p>
   </div>
 
   <div class="panel">
