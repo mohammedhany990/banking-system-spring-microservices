@@ -36,9 +36,23 @@ health_code() {
   curl -s -o /dev/null -m 3 -w "%{http_code}" "$GATEWAY/$1/actuator/health" 2>/dev/null || echo 000
 }
 
+# "Answering" means the gateway reached a live service. A 200 that says UP is the clearest yes; a
+# service that does not expose health, or answers it with a refusal, still proves it is up and
+# reachable, which is what the journey needs. A 502, 503, 504 or no answer at all means the gateway
+# could not reach it, and that is the case this gate exists to wait out.
 answering() {
-  [ "$(health_code "$1")" = "200" ] \
-    && curl -fsS -m 3 "$GATEWAY/$1/actuator/health" 2>/dev/null | grep -q '"status":"UP"'
+  code=$(health_code "$1")
+  case "$code" in
+    200)
+      curl -fsS -m 3 "$GATEWAY/$1/actuator/health" 2>/dev/null | grep -q '"status":"UP"'
+      ;;
+    502 | 503 | 504 | 000)
+      return 1
+      ;;
+    *)
+      return 0
+      ;;
+  esac
 }
 
 deadline=$(( $(date +%s) + TIMEOUT_SECONDS ))
