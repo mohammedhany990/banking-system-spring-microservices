@@ -203,7 +203,7 @@ jobs:
         run: |
           api=http://localhost:8888/user-service/api/v1/auth
           registered=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$api/register" -H "Content-Type: application/json" \
-            -d '{"fullName":"Locked Out","username":"cilock","email":"cilock@example.com","password":"Passw0rd!123"}')
+            -d '{"fullName":"Locked Out","email":"cilock@example.com","password":"Passw0rd!123"}')
           echo "register -> HTTP $registered"
           [ "$registered" = "201" ] || [ "$registered" = "409" ]
           for attempt in 1 2 3 4 5; do
@@ -236,7 +236,7 @@ jobs:
           python3 - <<'PY'
           import json
           rows = json.load(open('audit.json'))['data']['content']
-          failures = [r for r in rows if r['eventType'] == 'LOGIN_FAILED' and r['username'] == 'cilock']
+          failures = [r for r in rows if r['eventType'] == 'LOGIN_FAILED' and r['username'] == 'cilock@example.com']
           reasons = [r['details'] or '' for r in failures]
           assert len(failures) >= 5, reasons
           assert any(r == 'Wrong password' for r in reasons), reasons
