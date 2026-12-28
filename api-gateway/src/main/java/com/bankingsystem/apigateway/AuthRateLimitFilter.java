@@ -3,6 +3,7 @@ package com.bankingsystem.apigateway;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -32,6 +33,20 @@ public class AuthRateLimitFilter implements GlobalFilter, Ordered {
 
     static final String CODE = "TOO_MANY_REQUESTS";
     private static final String AUTH_PREFIX = "/api/v1/auth/";
+
+    /**
+     * The endpoints that check a secret, which is what a flood of guesses costs.
+     *
+     * This is a list of endpoints and not the whole /auth prefix on purpose. The dashboard reads
+     * /auth/me every time it opens, so counting that against the same ceiling turned a customer's
+     * own page off: after a minute of ordinary use from one address, the profile call was refused
+     * with 429 and the dashboard said it could not be loaded, while every service was healthy and
+     * nothing was wrong with the account. A ceiling on guessing must not become a ceiling on
+     * reading.
+     */
+    private static final Set<String> GUESSING_ENDPOINTS = Set.of(
+            "register", "login", "refresh", "forgot-password", "reset-password",
+            "change-password", "totp/enable", "totp/disable");
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final int requestsPerWindow;
@@ -48,7 +63,7 @@ public class AuthRateLimitFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
-        if (!request.getPath().value().contains(AUTH_PREFIX)) {
+        if (!checksASecret(request.getPath().value())) {
             return chain.filter(exchange);
         }
         String address = request.getHeaders().getFirst(ClientAddressFilter.CLIENT_IP);
@@ -59,6 +74,15 @@ public class AuthRateLimitFilter implements GlobalFilter, Ordered {
             return reject(exchange);
         }
         return chain.filter(exchange);
+    }
+
+    /** Whether this path is one where a caller presents a secret the bank has to check. */
+    private boolean checksASecret(String path) {
+        int at = path.indexOf(AUTH_PREFIX);
+        if (at < 0) {
+            return false;
+        }
+        return GUESSING_ENDPOINTS.contains(path.substring(at + AUTH_PREFIX.length()));
     }
 
     private long count(String address, long now) {
