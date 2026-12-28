@@ -10,5 +10,7 @@ public enum NotificationType
     SECURITY,
     PASSWORD_RESET,
     TRANSFER_CODE,
+    CHEQUE_BOOK,
+    SUPPORT_TICKET,
     SCHEDULED_TRANSFER_FAILED
 }

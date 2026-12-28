@@ -452,12 +452,12 @@ test('complete banking journey', async ({ page }) => {
     const other = await request.newContext();
     const stamp = Date.now().toString(36);
     const reg = await other.post('/user-service/api/v1/auth/register', {
-      data: { fullName: 'Other Customer', username: `other${stamp}`, email: `other${stamp}@example.com`, password: 'Other!2345' }
+      data: { fullName: 'Other Customer', email: `other${stamp}@example.com`, password: 'Other!2345' }
     });
     expect(reg.ok()).toBeTruthy();
     const otherCustomerId = (await reg.json()).data.customerId;
     const login = await other.post('/user-service/api/v1/auth/login', {
-      data: { username: `other${stamp}`, password: 'Other!2345' }
+      data: { email: `other${stamp}@example.com`, password: 'Other!2345' }
     });
     const otherToken = (await login.json()).data.accessToken;
     const created = await other.post(`/account-service/api/v1/accounts`, {
@@ -729,19 +729,28 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Requests and services' })).toBeVisible();
 
   const chequePanel = page.locator('.panel', { hasText: 'Cheque book' });
+  // A cheque book is issued on a current account only, so the savings account is not on the list.
+  const chequeAccountSelect = chequePanel.getByLabel('Account');
+  await expect(chequeAccountSelect.locator('option')).toHaveCount(1);
+  await expect(chequeAccountSelect.locator('option').first()).toContainText('Current');
   await chequePanel.getByRole('button', { name: 'Request a cheque book' }).click();
   await expect(chequePanel.getByText('Cheque book requested.')).toBeVisible();
   await expect(chequePanel.locator('.table tbody tr').first()).toContainText('CB-');
 
   const ticketPanel = page.locator('.panel', { hasText: 'Complaints and questions' });
-  await ticketPanel.locator('input').nth(0).fill('A payment I did not make');
-  await ticketPanel.locator('input').nth(1).fill('There is a payment on my statement I do not recognise.');
+  await ticketPanel.getByLabel('Subject').fill('A payment I did not make');
+  // The description is a text box, not a one-line field: a customer can write more than one line.
+  const ticketDescription = 'There is a payment on my statement I do not recognise.\n'
+    + 'It was taken on the 14th while I was out of the country.';
+  await ticketPanel.getByLabel('What happened').fill(ticketDescription);
+  await expect(ticketPanel.locator('label', { hasText: 'What happened' })).toContainText('/2000');
   await ticketPanel.getByRole('button', { name: 'Open a ticket' }).click();
   await expect(ticketPanel.getByText('Ticket opened.')).toBeVisible();
   await expect(ticketPanel.locator('.table tbody tr').first()).toContainText('TKT-');
   const ticketThread = ticketPanel.locator('.ticket-thread');
   await expect(ticketThread).toBeVisible();
-  await ticketThread.locator('input').fill('It happened again today.');
+  await expect(ticketThread).toContainText('It was taken on the 14th while I was out of the country.');
+  await ticketThread.getByLabel('Write a reply').fill('It happened again today.');
   await ticketThread.getByRole('button', { name: 'Send reply' }).click();
   await expect(ticketThread.locator('.reply')).toHaveCount(1);
   await expect(ticketThread.locator('.reply').first()).toContainText('It happened again today.');
@@ -773,7 +782,7 @@ test('complete banking journey', async ({ page }) => {
   // own record with a new email is refused, and the record stays as the bank holds it.
   const detailsCustomerId = String(await page.evaluate(() => localStorage.getItem('customerId')));
   const bypass = await requestsApi.put('/customer-service/api/v1/customers/' + detailsCustomerId, {
-    data: { firstName: 'Journey', lastName: 'Tester', username: USER.username,
+    data: { firstName: 'Journey', lastName: 'Tester',
       email: 'bypass@example.com', phone: '01000000000', address: 'Somewhere else', active: true },
   });
   expect(bypass.status()).toBe(403);
@@ -799,6 +808,16 @@ test('complete banking journey', async ({ page }) => {
     '/notification-service/api/v1/notifications/customer/' + detailsCustomerId)).json();
   expect(detailsNotices.data.some((n: { title: string }) => n.title === 'Personal details updated')).toBe(true);
   console.log('approved address on the sign-in record: ' + profileAfterApproval.data.email);
+
+  // A cheque book the server is asked for on a savings account is refused, whatever the screen offers.
+  const customerId = Number(await page.evaluate(() => localStorage.getItem('customerId')));
+  const accountList = await (await requestsApi.get('/account-service/api/v1/accounts/customer/' + customerId)).json();
+  const savingsAccount = accountList.data.find((a: { accountType: string }) => a.accountType === 'SAVINGS');
+  const onSavings = await requestsApi.post('/customer-service/api/v1/cheque-book-requests',
+    { data: { accountId: savingsAccount.id, leaves: 25 } });
+  expect(onSavings.status()).toBe(400);
+  expect((await onSavings.json()).code).toBe('SERVICE_REQUEST_ACCOUNT_TYPE_INVALID');
+
   const myCheques = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
   const approvedCheque = await adminApi.put(
     '/customer-service/api/v1/cheque-book-requests/' + myCheques.data[0].id + '/approve');
@@ -820,6 +839,34 @@ test('complete banking journey', async ({ page }) => {
   await expect(detailsPanel.getByText('The bank rejected this request.')).toBeVisible({ timeout: 15000 });
   await expect(detailsPanel.getByText('Rejected by the bank')).toHaveCount(0);
   await shot(page, '07f-request-reason');
+
+  // Approving is a decision on paper: until a book is issued the customer can still walk away.
+  await chequePanel.locator('.table tbody tr').first().getByRole('button', { name: 'Cancel' }).click();
+  await expect(chequePanel.locator('.table tbody tr').first()).toContainText('Cancelled');
+  await expect(chequePanel.locator('.table tbody tr').first().getByRole('button', { name: 'Cancel' }))
+    .toHaveCount(0);
+  await shot(page, '07g-requests-cancelled-after-approval');
+
+  // The bank answers a ticket without the customer reloading anything.
+  const myTickets = await (await requestsApi.get('/customer-service/api/v1/tickets')).json();
+  const ticketId = myTickets.data[0].id;
+  const bankReply = await adminApi.post('/customer-service/api/v1/tickets/' + ticketId + '/bank-replies',
+    { data: { body: 'We have reversed the payment this morning.' } });
+  expect(bankReply.status()).toBe(200);
+
+  // Filed in Arabic, answered in Arabic: the request remembers the language it was opened in.
+  await setLanguage(page, 'العربية');
+  await page.goto('/requests');
+  const chequePanelArabic = page.locator('.panel', { hasText: 'دفتر شيكات' });
+  await chequePanelArabic.getByRole('button', { name: 'اطلب دفتر شيكات' }).click();
+  await expect(chequePanelArabic.getByText('تم طلب دفتر الشيكات.')).toBeVisible();
+  await setLanguage(page, 'English');
+  const afterCancel = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
+  const arabicRequest = afterCancel.data.find((c: { status: string }) => c.status === 'SUBMITTED');
+  const arabicApproval = await adminApi.put(
+    '/customer-service/api/v1/cheque-book-requests/' + arabicRequest.id + '/approve');
+  expect(arabicApproval.status()).toBe(200);
+
   await requestsApi.dispose();
   await adminApi.dispose();
 
@@ -875,6 +922,9 @@ test('complete banking journey', async ({ page }) => {
     await page.reload();
   }
   await expect(page.locator('.panel.notif').first()).toBeVisible();
+  await expect(page.locator('.panel.notif', { hasText: 'We have reversed the payment this morning.' }))
+    .toBeVisible();
+  await expect(page.locator('.panel.notif', { hasText: 'تمت الموافقة على دفتر الشيكات' })).toBeVisible();
   await shot(page, '09-notifications');
 
   // 8a. The count sits on the Notifications link, so it is visible without opening the page
@@ -972,9 +1022,9 @@ test('complete banking journey', async ({ page }) => {
   const landlord = { username: `landlord${RUN}`, email: `landlord${RUN}@example.com`, password: 'Landlord!234' };
   const openApi = await request.newContext({ baseURL: journeyBase });
   await openApi.post('/user-service/api/v1/auth/register',
-    { data: { fullName: 'Landlord Person', username: landlord.username, email: landlord.email, password: landlord.password } });
+    { data: { fullName: 'Landlord Person', email: landlord.email, password: landlord.password } });
   const landlordLogin = await (await openApi.post('/user-service/api/v1/auth/login',
-    { data: { username: landlord.username, password: landlord.password } })).json();
+    { data: { email: landlord.email, password: landlord.password } })).json();
   const landlordApi = await request.newContext({
     baseURL: journeyBase,
     extraHTTPHeaders: { Authorization: 'Bearer ' + landlordLogin.data.accessToken },
@@ -1054,17 +1104,45 @@ test('complete banking journey', async ({ page }) => {
   await standingApi.dispose();
   await adminRunApi.dispose();
 
-  // 10. Bill payment: pay a bill and see it in history
+  // 10. Bill payment: the catalogue is codes the screen translates, and the bill is shown
+  //     before it is charged, so a single click cannot take money out of the account.
   await page.goto('/bills');
   await expect(page.getByRole('heading', { name: 'Bill payment' })).toBeVisible();
-  const billerSelect = page.getByLabel('Biller');
+  // The biller list is found by position: its label is translated with the rest of the page,
+  // so a label-based locator stops matching the moment the language changes.
+  const billerSelect = page.locator('.panel select').first();
   await expect(billerSelect.locator('option').first()).toBeAttached();
   await billerSelect.selectOption({ index: 0 });
+  await expect(billerSelect.locator('option').first()).toHaveText('Electricity Company');
+  await setLanguage(page, 'العربية');
+  await expect(page.locator('.panel select').first().locator('option').first()).toHaveText('شركة الكهرباء');
+  await setLanguage(page, 'English');
+
   await page.getByLabel('Bill reference').fill('INV-1001');
   await page.getByLabel('Amount').fill('75');
   await page.getByRole('button', { name: 'Pay bill' }).click();
+
+  // The click asks first: biller, reference and amount, with nothing charged yet.
+  await expect(page.getByText('Pay this bill?')).toBeVisible();
+  const confirmRow = page.locator('.confirm-row');
+  await expect(confirmRow).toContainText('Electricity Company');
+  await expect(confirmRow).toContainText('INV-1001');
+  await expect(confirmRow).toContainText('75.00');
+  await confirmRow.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.confirm-row')).toHaveCount(0);
+  await expect(page.locator('.table tbody tr')).toHaveCount(0);
+
+  // A mistyped amount is refused on the screen, before anything is sent.
+  await page.getByLabel('Amount').fill('999999');
+  await expect(page.locator('.panel .error', { hasText: 'That is above' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pay bill' })).toBeDisabled();
+
+  await page.getByLabel('Amount').fill('75');
+  await page.getByRole('button', { name: 'Pay bill' }).click();
+  await page.locator('.confirm-row').getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('Bill paid.')).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toContainText('INV-1001');
+  await expect(page.locator('.table tbody tr').first()).toContainText('Electricity Company');
   await expect(page.locator('.table tbody tr').first()).toContainText('Paid');
   await shot(page, '11-bills');
 
@@ -1091,7 +1169,8 @@ test('complete banking journey', async ({ page }) => {
 
   // 13. Logout and log back in through the TOTP challenge
   await signOut(page);
-  await page.getByLabel('Email').fill(USER.email);
+  // The reviewed change moved this customer's sign-in address, and the address is the login now.
+  await page.getByLabel('Email').fill(reviewedEmail);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByLabel('Authenticator code')).toBeVisible();
@@ -1121,8 +1200,8 @@ test('complete banking journey', async ({ page }) => {
 
   // 15. Back as the user: the payout arrived, an installment can be repaid, and both move the balance
   await signOut(page);
-  await signIn(page, USER.email, USER.password, secret);
-  await signIn(page, USER.username, USER.password, secret);
+  // The reviewed change moved this customer's sign-in address, and the address is the login now.
+  await signIn(page, reviewedEmail, USER.password, secret);
   const lifeApi = await apiAs(page);
   const myLoans = await (await lifeApi.get('/loan-service/api/v1/loans/customer/' + loanCustomer)).json();
   const loan = myLoans.find((l: { amount: number }) => Number(l.amount) === 5000);

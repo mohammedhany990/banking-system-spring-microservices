@@ -148,9 +148,9 @@ export interface StandingOrder {
   lastFailureAt: string | null;
 }
 
-export interface Biller {
-  code: string;
-  name: string;
+export interface Billers {
+  billers: string[];
+  maxAmount: number;
 }
 
 export interface BillPayment {
@@ -467,8 +467,8 @@ export class BankingService {
     return this.api.delete<void>(`/transaction-service/api/v1/standing-orders/${id}`);
   }
 
-  listBillers(): Observable<Biller[]> {
-    return this.api.get<Biller[]>('/transaction-service/api/v1/billers');
+  listBillers(): Observable<Billers> {
+    return this.api.get<Billers>('/transaction-service/api/v1/billers');
   }
 
   payBill(accountId: number, billerCode: string, billReference: string, amount: number, key: string): Observable<BillPayment> {
