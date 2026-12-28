@@ -450,12 +450,12 @@ test('complete banking journey', async ({ page }) => {
     const other = await request.newContext();
     const stamp = Date.now().toString(36);
     const reg = await other.post('/user-service/api/v1/auth/register', {
-      data: { fullName: 'Other Customer', username: `other${stamp}`, email: `other${stamp}@example.com`, password: 'Other!2345' }
+      data: { fullName: 'Other Customer', email: `other${stamp}@example.com`, password: 'Other!2345' }
     });
     expect(reg.ok()).toBeTruthy();
     const otherCustomerId = (await reg.json()).data.customerId;
     const login = await other.post('/user-service/api/v1/auth/login', {
-      data: { username: `other${stamp}`, password: 'Other!2345' }
+      data: { email: `other${stamp}@example.com`, password: 'Other!2345' }
     });
     const otherToken = (await login.json()).data.accessToken;
     const created = await other.post(`/account-service/api/v1/accounts`, {
@@ -771,7 +771,7 @@ test('complete banking journey', async ({ page }) => {
   // own record with a new email is refused, and the record stays as the bank holds it.
   const detailsCustomerId = String(await page.evaluate(() => localStorage.getItem('customerId')));
   const bypass = await requestsApi.put('/customer-service/api/v1/customers/' + detailsCustomerId, {
-    data: { firstName: 'Journey', lastName: 'Tester', username: USER.username,
+    data: { firstName: 'Journey', lastName: 'Tester',
       email: 'bypass@example.com', phone: '01000000000', address: 'Somewhere else', active: true },
   });
   expect(bypass.status()).toBe(403);
@@ -919,9 +919,9 @@ test('complete banking journey', async ({ page }) => {
   const landlord = { username: `landlord${RUN}`, email: `landlord${RUN}@example.com`, password: 'Landlord!234' };
   const openApi = await request.newContext({ baseURL: journeyBase });
   await openApi.post('/user-service/api/v1/auth/register',
-    { data: { fullName: 'Landlord Person', username: landlord.username, email: landlord.email, password: landlord.password } });
+    { data: { fullName: 'Landlord Person', email: landlord.email, password: landlord.password } });
   const landlordLogin = await (await openApi.post('/user-service/api/v1/auth/login',
-    { data: { username: landlord.username, password: landlord.password } })).json();
+    { data: { email: landlord.email, password: landlord.password } })).json();
   const landlordApi = await request.newContext({
     baseURL: journeyBase,
     extraHTTPHeaders: { Authorization: 'Bearer ' + landlordLogin.data.accessToken },
@@ -1066,7 +1066,8 @@ test('complete banking journey', async ({ page }) => {
 
   // 13. Logout and log back in through the TOTP challenge
   await signOut(page);
-  await page.getByLabel('Email').fill(USER.email);
+  // The reviewed change moved this customer's sign-in address, and the address is the login now.
+  await page.getByLabel('Email').fill(reviewedEmail);
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByLabel('Authenticator code')).toBeVisible();
@@ -1096,8 +1097,8 @@ test('complete banking journey', async ({ page }) => {
 
   // 15. Back as the user: the payout arrived, an installment can be repaid, and both move the balance
   await signOut(page);
-  await signIn(page, USER.email, USER.password, secret);
-  await signIn(page, USER.username, USER.password, secret);
+  // The reviewed change moved this customer's sign-in address, and the address is the login now.
+  await signIn(page, reviewedEmail, USER.password, secret);
   const lifeApi = await apiAs(page);
   const myLoans = await (await lifeApi.get('/loan-service/api/v1/loans/customer/' + loanCustomer)).json();
   const loan = myLoans.find((l: { amount: number }) => Number(l.amount) === 5000);
