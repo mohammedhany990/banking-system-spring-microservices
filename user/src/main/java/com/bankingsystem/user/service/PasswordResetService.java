@@ -100,7 +100,8 @@ public class PasswordResetService {
             redisTemplate.delete(List.of(resendKey, otpKey, attemptsKey));
             throw ex;
         }
-        return Optional.of(new PasswordResetEmailPayload(user.getId(), user.getEmail(), code, otpHash));
+        return Optional.of(new PasswordResetEmailPayload(user.getId(), user.getCustomerId(), user.getEmail(), code,
+                otpHash));
     }
 
     public void discardUnsentResetCode(Long userId, String otpHash) {
@@ -172,12 +173,14 @@ public class PasswordResetService {
     @Getter
     public static class PasswordResetEmailPayload {
         private final Long userId;
+        private final Long customerId;
         private final String email;
         private final String code;
         private final String otpHash;
 
-        public PasswordResetEmailPayload(Long userId, String email, String code, String otpHash) {
+        public PasswordResetEmailPayload(Long userId, Long customerId, String email, String code, String otpHash) {
             this.userId = userId;
+            this.customerId = customerId;
             this.email = email;
             this.code = code;
             this.otpHash = otpHash;

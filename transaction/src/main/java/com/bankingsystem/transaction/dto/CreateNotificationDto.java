@@ -1,5 +1,7 @@
 package com.bankingsystem.transaction.dto;
 
+import java.util.Map;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -30,4 +32,10 @@ public class CreateNotificationDto {
 
     /** Why the payment failed, as the code a screen translates; absent on notices that cannot fail. */
     private String reasonCode;
+
+    /** The bank's message this is, named the way the notification service names its messages. */
+    private String template;
+
+    /** The facts that message needs to be written. */
+    private Map<String, String> params;
 }

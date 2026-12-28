@@ -8,6 +8,11 @@ import com.bankingsystem.customer.entity.Customer;
 @Component
 public class CustomerMapper {
 
+    /** Anything that is not Arabic is English: the bank has two languages and no third one. */
+    public static String language(String value) {
+        return value != null && value.trim().toLowerCase(java.util.Locale.ROOT).startsWith("ar") ? "ar" : "en";
+    }
+
     public CustomerDto toDto(Customer customer) {
         return CustomerDto.builder()
                 .id(customer.getId())
@@ -20,6 +25,7 @@ public class CustomerMapper {
                 .active(customer.isActive())
                 .status(customer.getStatus())
                 .statusReason(customer.getStatusReason())
+                .preferredLanguage(customer.getPreferredLanguage())
                 .build();
     }
 
@@ -32,6 +38,7 @@ public class CustomerMapper {
                 .phone(dto.getPhone())
                 .address(dto.getAddress())
                 .active(dto.isActive())
+                .preferredLanguage(language(dto.getPreferredLanguage()))
                 .build();
     }
 }

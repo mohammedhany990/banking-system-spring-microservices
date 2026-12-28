@@ -15,4 +15,7 @@ public class TransferCodeEmailDto {
     private String code;
 
     private String amount;
+
+    /** Whose transfer this is, so the email is written in that customer's language. */
+    private Long customerId;
 }
