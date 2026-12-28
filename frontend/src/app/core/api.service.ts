@@ -44,6 +44,14 @@ export class ApiService {
     return this.http.delete<ApiResponse<T>>(`${API}${path}`).pipe(map(r => r.data));
   }
 
+  getBlob(path: string, params?: Record<string, string>): Observable<Blob> {
+    let httpParams = new HttpParams();
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => httpParams = httpParams.set(k, v));
+    }
+    return this.http.get(`${API}${path}`, { params: httpParams, responseType: 'blob' });
+  }
+
   getText(path: string, params?: Record<string, string>): Observable<string> {
     let httpParams = new HttpParams();
     if (params) {
