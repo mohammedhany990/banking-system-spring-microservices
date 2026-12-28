@@ -253,6 +253,7 @@ export interface AppNotification {
   title: string;
   message: string;
   type: string;
+  reasonCode: string | null;
   read: boolean;
   createdAt: string;
 }

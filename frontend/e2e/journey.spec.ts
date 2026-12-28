@@ -270,6 +270,8 @@ test.beforeAll(async () => {
 });
 
 test('complete banking journey', async ({ page }) => {
+  // The dated-transfer proof below waits for the real scheduler, which runs once a minute.
+  test.setTimeout(420000);
   page.on('request', request => {
     if (request.url().includes('/transfer-limits')) {
       console.log('limits ' + request.method() + ' ' + (request.postData() ?? ''));
@@ -1023,6 +1025,57 @@ test('complete banking journey', async ({ page }) => {
   await page.unroute('**/notification-service/api/v1/notifications/inbox');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.panel.notif').first()).toBeVisible({ timeout: 15000 });
+  // --- 8b. A dated transfer that cannot go out must not fail silently ---
+  // The customer's story: rent dated for a day the balance could not cover. The scheduler runs
+  // once a minute, so this waits for the real run instead of pretending the attempt happened.
+  await page.goto('/transfer-limits');
+  await page.getByLabel('Daily limit').fill('1000000');
+  await page.getByLabel('Monthly limit').fill('1000000');
+  await page.getByRole('button', { name: 'Save limits' }).click();
+  await expect(page.getByText('Transfer limits saved.')).toBeVisible();
+  // The bank's day, not the runner's: the service refuses a date before today at the bank, and
+  // the container is on UTC, so a late-evening run would otherwise date the transfer yesterday.
+  const rentDate = await page.evaluate(() =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()));
+  await page.goto('/transfer');
+  // Any account but the one the money leaves from: the account the screen picks first is not
+  // always the same one, so the destination is the first one whose number is not the sender's.
+  const fromText = await page.getByLabel('From').evaluate(select =>
+    (select as HTMLSelectElement).options[(select as HTMLSelectElement).selectedIndex].text);
+  const fromNumber = (fromText.match(/\d{17}/) ?? [''])[0];
+  const destinationTexts = await page.getByLabel('To').locator('option')
+    .evaluateAll(options => options.map(option => option.textContent ?? ''));
+  const otherAccount = destinationTexts.findIndex(text => !!text.trim() && !text.includes(fromNumber));
+  await page.getByLabel('To').selectOption({ index: otherAccount < 0 ? 0 : otherAccount });
+  await page.getByLabel('Amount').fill('250000');
+  await page.getByLabel('Description').fill('Rent beyond the balance');
+  await page.getByLabel('Send later').check();
+  await page.getByLabel('Date').fill(rentDate);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer scheduled for that date.')).toBeVisible();
+  const rentRow = () => page.locator('.row-between', { hasText: 'Rent beyond the balance' });
+  for (let i = 0; i < 24; i++) {
+    await page.goto('/transfer');
+    if (await rentRow().locator('.badge.off', { hasText: 'Failed' }).count() > 0) {
+      break;
+    }
+    await page.waitForTimeout(5000);
+  }
+  await expect(rentRow().locator('.badge.off', { hasText: 'Failed' })).toBeVisible();
+  await expect(rentRow().getByText('Did not go out: There is not enough money in the account.')).toBeVisible();
+  await shot(page, '09d-scheduled-transfer-failed');
+  // and the customer is told why, in the language they are reading
+  await page.goto('/notifications');
+  await expect(page.getByText('Scheduled transfer did not go out').first()).toBeVisible();
+  await expect(page.getByText('Reason: There is not enough money in the account.').first()).toBeVisible();
+  await setLanguage(page, 'العربية');
+  await expect(page.getByText('التحويل المجدول لم يُرسل').first()).toBeVisible();
+  await expect(page.getByText('السبب: الرصيد في الحساب لا يكفي.').first()).toBeVisible();
+  await setLanguage(page, 'English');
+  // The notice this step caused is read before the step ends: the journey asserts further on that
+  // nothing is left unread, and that assertion is about the inbox this step found, not this one.
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(page.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
 
   // 9. Standing orders: create, verify, stop
 
