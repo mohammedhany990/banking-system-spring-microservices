@@ -72,7 +72,7 @@ class UserServiceRegistrationTest {
 
         assertEquals(503, failure.getStatus().value());
         assertEquals("SERVICE_UNAVAILABLE", failure.getCode());
-        verify(customers, times(3)).createCustomer(any());
+        verify(customers, times(4)).createCustomer(any());
     }
 
     @Test

@@ -53,11 +53,15 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class UserService {
 
-    /** How many times a call that never reached the customer service is tried. */
-    private static final int PROFILE_ATTEMPTS = 3;
+    /**
+     * How many times a call that never reached the customer service is tried. A caller keeps its
+     * own copy of the registry and refreshes it on a timer, so a service can be registered and
+     * still be invisible for a few seconds; the attempts grow to cover that gap.
+     */
+    private static final int PROFILE_ATTEMPTS = 4;
 
-    /** How long to wait between those attempts. */
-    private static final Duration PROFILE_BACKOFF = Duration.ofMillis(300);
+    /** The first wait between attempts; each attempt waits one more of these. */
+    private static final Duration PROFILE_BACKOFF = Duration.ofSeconds(1);
 
     private final UserRepository userRepository;
     private final JwtService jwtService;
@@ -134,7 +138,7 @@ public class UserService {
                 log.warn("Customer service is not reachable yet (attempt {} of {}); trying again",
                         attempt, PROFILE_ATTEMPTS);
                 try {
-                    Thread.sleep(PROFILE_BACKOFF.toMillis());
+                    Thread.sleep(PROFILE_BACKOFF.multipliedBy(attempt).toMillis());
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     throw notRegisteredYet;
