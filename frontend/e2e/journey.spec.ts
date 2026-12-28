@@ -344,7 +344,8 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Switch theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await setLanguage(page, 'العربية');
-  await completedNotice.screenshot({ path: 'e2e/screenshots/notice-ar.png' });
+  // In Arabic the words change, so the close-up is found by what the notice is, not by its text.
+  await page.locator('.notice.success').first().screenshot({ path: 'e2e/screenshots/notice-ar.png' });
   await setLanguage(page, 'English');
   // Walk the tab order from the form's own field, the way a keyboard user would.
   await page.getByLabel('Description').focus();
