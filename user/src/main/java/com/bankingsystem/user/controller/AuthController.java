@@ -19,6 +19,7 @@ import com.bankingsystem.user.dto.RefreshRequest;
 import com.bankingsystem.user.dto.RegisterRequest;
 import com.bankingsystem.user.dto.ResetPasswordRequest;
 import com.bankingsystem.user.dto.TotpCodeRequest;
+import com.bankingsystem.user.dto.TotpPasswordRequest;
 import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.User;
@@ -112,18 +113,20 @@ public class AuthController {
     }
 
     @PostMapping("/totp/setup")
-    public ResponseEntity<ApiResponse<TotpSetupResponse>> setupTotp(@AuthenticationPrincipal User user) {
+    public ResponseEntity<ApiResponse<TotpSetupResponse>> setupTotp(@AuthenticationPrincipal User user,
+            @Valid @RequestBody(required = false) TotpPasswordRequest request) {
+        String password = request == null ? null : request.getPassword();
         return ResponseEntity.ok(ApiResponse.<TotpSetupResponse>builder()
                 .success(true)
                 .message("Authenticator setup created")
-                .data(userService.setupTotp(user))
+                .data(userService.setupTotp(user, password))
                 .build());
     }
 
     @PostMapping("/totp/enable")
     public ResponseEntity<ApiResponse<Void>> enableTotp(@AuthenticationPrincipal User user,
             @Valid @RequestBody TotpCodeRequest request) {
-        userService.enableTotp(user, request.getCode());
+        userService.enableTotp(user, request.getCode(), request.getPassword());
         return ResponseEntity.ok(ApiResponse.<Void>builder()
                 .success(true)
                 .message("Two-factor authentication enabled")
@@ -133,7 +136,7 @@ public class AuthController {
     @PostMapping("/totp/disable")
     public ResponseEntity<ApiResponse<Void>> disableTotp(@AuthenticationPrincipal User user,
             @Valid @RequestBody TotpCodeRequest request) {
-        userService.disableTotp(user, request.getCode());
+        userService.disableTotp(user, request.getCode(), request.getPassword());
         return ResponseEntity.ok(ApiResponse.<Void>builder()
                 .success(true)
                 .message("Two-factor authentication disabled")

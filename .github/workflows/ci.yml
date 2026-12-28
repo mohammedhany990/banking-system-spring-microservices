@@ -72,7 +72,7 @@ jobs:
         run: |
           volume=$(docker volume ls -q --filter name=banking-secrets)
           [ -n "$volume" ] || { echo "FAIL no banking-secrets volume"; exit 1; }
-          for name in jwt_secret internal_service_token internal_notification_token; do
+          for name in jwt_secret internal_service_token internal_notification_token totp_secret_key; do
             size=$(docker run --rm -v "$volume:/secrets:ro" alpine:3.20 sh -c "wc -c < /secrets/$name")
             echo "$name: $size characters"
             [ "$size" -ge 32 ] || { echo "FAIL $name is too short to be a secret"; exit 1; }
@@ -374,6 +374,97 @@ jobs:
           assert any(r.startswith('Sign-in refused') for r in reasons), reasons
           print('ok   failed sign-ins audited with the identifier and the reason:', len(failures))
           PY
+      - name: Prove two-step sign-in needs the password and stores no readable key
+        run: |
+          api=http://localhost:8888/user-service/api/v1/auth
+          curl -s -o /dev/null -X POST "$api/register" -H "Content-Type: application/json" \
+            -d '{"fullName":"Two Step","email":"citotp@example.com","password":"Passw0rd!123"}'
+          token=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
+            -d '{"email":"citotp@example.com","password":"Passw0rd!123"}' \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          [ -n "$token" ]
+
+          echo "--- a live token alone cannot start an enrolment ---"
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/setup" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{}')
+          echo "setup without the password -> HTTP $status $(cat body.json)"
+          [ "$status" = "400" ] && grep -q TOTP_PASSWORD_REQUIRED body.json
+
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/setup" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d '{"password":"NotThePassword1!"}')
+          echo "setup with a wrong password -> HTTP $status $(cat body.json)"
+          [ "$status" = "401" ] && grep -q TOTP_PASSWORD_INVALID body.json
+
+          secret=$(curl -s -X POST "$api/totp/setup" -H "Authorization: Bearer $token" \
+            -H "Content-Type: application/json" -d '{"password":"Passw0rd!123"}' \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['secret'])")
+          echo "setup with the password -> a ${#secret}-character key"
+          [ "${#secret}" -ge 16 ]
+
+          echo "--- the key is sealed in the database ---"
+          stored=$(docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d userdb -tAc \
+            "select totp_secret from users where email = 'citotp@example.com'")
+          echo "stored value: $stored"
+          [ "$stored" != "$secret" ] || { echo "FAIL the setup key is stored in plaintext"; exit 1; }
+          case "$stored" in
+            v1:*) echo "ok   the stored key carries the sealed prefix" ;;
+            *) echo "FAIL the stored key is not sealed"; exit 1 ;;
+          esac
+          echo "$stored" | grep -q "$secret" && { echo "FAIL the stored value contains the key"; exit 1; } || true
+
+          code=$(SECRET="$secret" python3 - <<'PY'
+          import base64, hashlib, hmac, os, struct, time
+          key = base64.b32decode(os.environ['SECRET'] + '=' * (-len(os.environ['SECRET']) % 8))
+          digest = hmac.new(key, struct.pack('>Q', int(time.time()) // 30), hashlib.sha1).digest()
+          offset = digest[-1] & 0x0f
+          print('%06d' % ((struct.unpack('>I', digest[offset:offset + 4])[0] & 0x7fffffff) % 1000000))
+          PY
+          )
+
+          echo "--- enrolling needs the password as well ---"
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/enable" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d "{\"code\":\"$code\"}")
+          echo "enable without the password -> HTTP $status $(cat body.json)"
+          [ "$status" = "400" ] && grep -q TOTP_PASSWORD_REQUIRED body.json
+
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/enable" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d "{\"code\":\"$code\",\"password\":\"NotThePassword1!\"}")
+          echo "enable with a wrong password -> HTTP $status $(cat body.json)"
+          [ "$status" = "401" ] && grep -q TOTP_PASSWORD_INVALID body.json
+
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/enable" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d "{\"code\":\"$code\",\"password\":\"Passw0rd!123\"}")
+          echo "enable with the password -> HTTP $status $(cat body.json)"
+          [ "$status" = "200" ]
+
+          echo "--- the sealed key still opens the account ---"
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/login" \
+            -H "Content-Type: application/json" \
+            -d "{\"email\":\"citotp@example.com\",\"password\":\"Passw0rd!123\",\"totpCode\":\"$code\"}")
+          echo "sign in with a code from the enrolled authenticator -> HTTP $status $(cat body.json)"
+          [ "$status" = "200" ] || { echo "FAIL the sealed key no longer opens the account"; exit 1; }
+
+          echo "--- turning it off needs the password too ---"
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/disable" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d "{\"code\":\"$code\"}")
+          echo "disable without the password -> HTTP $status $(cat body.json)"
+          [ "$status" = "400" ] && grep -q TOTP_PASSWORD_REQUIRED body.json
+
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/disable" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d "{\"code\":\"$code\",\"password\":\"Passw0rd!123\"}")
+          echo "disable with the password -> HTTP $status $(cat body.json)"
+          [ "$status" = "200" ]
+          left=$(docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d userdb -tAc \
+            "select coalesce(totp_secret, 'gone') from users where email = 'citotp@example.com'")
+          [ "$left" = "gone" ] || { echo "FAIL the key survived a disable: $left"; exit 1; }
+          echo "ok   two-step sign-in is bound and unbound only by someone who knows the password"
+
       - name: Upload journey screenshots
         if: always()
         uses: actions/upload-artifact@v4
