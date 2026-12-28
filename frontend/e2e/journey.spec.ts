@@ -1544,13 +1544,11 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('app-notice.error')).toHaveCount(0);
   await shot(page, '26-section-failed');
   await page.unroute(transactions);
-  // Two sections failed, so two ask again: each click recovers one and removes its own button.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const retry = page.getByRole('button', { name: 'Try again' });
-    if (await retry.count() === 0) { break; }
-    await retry.first().click();
-    await expect(retry).toHaveCount(attempt === 0 ? 1 : 0);
-  }
+  // Two sections failed, so each asks again in its own card; each click recovers only its own.
+  await page.locator('app-section-state', { hasText: 'The upcoming payments could not be loaded.' })
+    .getByRole('button', { name: 'Try again' }).click();
+  await page.locator('app-section-state', { hasText: 'The latest transactions could not be loaded.' })
+    .getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.tx-row').first()).toBeVisible();
   await expect(page.getByText('The upcoming payments could not be loaded.')).toHaveCount(0);
   await shot(page, '27-section-recovered');
