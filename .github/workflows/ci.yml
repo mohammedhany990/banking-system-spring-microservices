@@ -229,7 +229,7 @@ jobs:
           [ -n "$token" ]
           echo "ok   the lock lapsed and the right password signed in"
           admin=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
-            -d '{"email":"admin@admin.com","password":"12345678"}' \
+            -d "{\"email\":\"admin@admin.com\",\"password\":\"${ADMIN_PASSWORD:-12345678}\"}" \
             | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
           curl -fsS -H "Authorization: Bearer $admin" \
             "http://localhost:8888/user-service/api/v1/audit?page=0&size=200" -o audit.json
