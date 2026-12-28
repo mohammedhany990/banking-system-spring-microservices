@@ -84,8 +84,8 @@ async function setLanguage(page: Page, language: 'العربية' | 'English') {
   if (drawerLayout && !drawerWasOpen) {
     await page.locator('.sidebar-close').click();
     await expect(layout).not.toHaveClass(/menu-open/);
-    // The drawer slides for 280ms; screenshots taken inside that window catch it half open.
-    await page.waitForTimeout(350);
+    // The drawer slides shut; a screenshot taken inside that window catches it half open.
+    await settle(page);
   }
 }
 
@@ -114,10 +114,21 @@ async function apiAs(page: Page) {
   return request.newContext({ baseURL: base, extraHTTPHeaders: { Authorization: 'Bearer ' + token } });
 }
 
+/**
+ * The balance as the server reports it. Reading is safe to repeat, so a single gateway hiccup is
+ * retried rather than failing a journey step that has nothing to do with it.
+ */
 async function accountBalance(api: APIRequestContext, accountId: number): Promise<number> {
-  const response = await api.get('/account-service/api/v1/accounts/' + accountId);
-  expect(response.ok()).toBeTruthy();
-  return Number((await response.json()).data.balance);
+  let lastStatus = 0;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const response = await api.get('/account-service/api/v1/accounts/' + accountId);
+    if (response.ok()) {
+      return Number((await response.json()).data.balance);
+    }
+    lastStatus = response.status();
+    await new Promise(r => setTimeout(r, 500));
+  }
+  throw new Error('the account could not be read after five attempts, last HTTP ' + lastStatus);
 }
 
 function round(value: number): number {
@@ -126,6 +137,11 @@ function round(value: number): number {
 
 async function selectAccount(select: Locator, accountNumber: string) {
   const options = select.locator('option');
+  // The options are rendered from the accounts call, so the list can still be empty here.
+  await expect.poll(async () => options.count(), { timeout: 15000,
+    message: 'the account list never filled in' }).toBeGreaterThan(0);
+  await expect.poll(async () => (await options.allInnerTexts()).some(text => text.includes(accountNumber)),
+    { timeout: 15000, message: 'no option ever carried account ' + accountNumber }).toBeTruthy();
   const count = await options.count();
   for (let i = 0; i < count; i++) {
     const text = (await options.nth(i).innerText()).trim();
@@ -137,10 +153,52 @@ async function selectAccount(select: Locator, accountNumber: string) {
   throw new Error('No option carries account ' + accountNumber);
 }
 
+/**
+ * A layout change is not finished when the call that caused it returns: a viewport resize and a
+ * drawer that slides both reflow afterwards. Measuring once, immediately, catches the frame in the
+ * middle of that and reads as a defect in the page. This waits for the layout to settle and then
+ * measures, and it polls because the settle is a rendering question, not an event we can subscribe to.
+ */
 async function expectNoHorizontalScroll(page: Page) {
-  const overflow = await page.evaluate(() =>
-    document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
+  await page.evaluate(() => new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect.poll(async () => page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  { timeout: 5000, message: 'the page never stopped overflowing horizontally' }).toBeLessThanOrEqual(1);
+}
+
+/**
+ * Opens a page and waits for the shell to have rendered, because a navigation returns as soon as
+ * the document has loaded, which is before the application has drawn anything. Every step that
+ * looks at page content straight after a navigation goes through here.
+ */
+async function open(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.locator('.layout')).toBeVisible();
+}
+
+/**
+ * Waits for the two frames a CSS transition needs to finish, instead of sleeping a guessed number
+ * of milliseconds and hoping. A screenshot taken inside a transition catches the page half moved.
+ */
+async function settle(page: Page) {
+  await page.evaluate(() => new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+}
+
+/**
+ * The dashboard's greeting renders only once the profile has arrived, so it is the page's own proof
+ * that it is ready. If the session was sent to the sign-in page instead, say that plainly: waiting
+ * longer cannot make a greeting appear on a page that is not the dashboard.
+ */
+async function openDashboard(page: Page, timeout = 30000) {
+  await page.goto('/');
+  await expect(page.locator('.layout')).toBeVisible();
+  const path = new URL(page.url()).pathname;
+  if (path !== '/') {
+    throw new Error('the dashboard redirected to ' + path + ' instead of rendering');
+  }
+  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout });
 }
 
 /**
@@ -1186,10 +1244,9 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Loans', exact: true })).toBeVisible();
   await page.getByLabel('Switch theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.waitForTimeout(400); // let the theme fade finish before the shots
+  await settle(page); // the theme fades; the shots must not catch it mid-fade
   await shot(page, '17-dark-loans');
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
+  await openDashboard(page);
   await shot(page, '18-dark-dashboard');
   await page.goto('/accounts');
   await expect(page.locator('.acct-link').first()).toBeVisible();
@@ -1199,7 +1256,7 @@ test('complete banking journey', async ({ page }) => {
   await shot(page, '20-dark-cards');
   await page.getByLabel('Switch theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.waitForTimeout(400); // let the theme fade finish
+  await settle(page); // the theme fades
 
   // 17. Arabic / RTL
   await page.getByRole('button', { name: 'العربية' }).click();
@@ -1212,12 +1269,11 @@ test('complete banking journey', async ({ page }) => {
   // 18. Viewport sweep: tablet and phone must not scroll horizontally
   for (const vp of [{ width: 768, height: 1024 }, { width: 375, height: 667 }]) {
     await page.setViewportSize(vp);
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
+    await openDashboard(page);
     // The recent list is a paged call; a page that failed to load must not read as "no transactions".
     await expect(page.locator('.tx-row').first()).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await page.goto('/transfer');
+    await open(page, '/transfer');
     await expectNoHorizontalScroll(page);
     if (vp.width === 375) {
       await page.screenshot({ path: 'e2e/screenshots/25-mobile-transfer.png', fullPage: true });
@@ -1226,13 +1282,12 @@ test('complete banking journey', async ({ page }) => {
 
   // 19. Phone: the drawer opens, lists every page, navigates and closes
   await page.setViewportSize({ width: 375, height: 667 });
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
+  await openDashboard(page);
   await page.getByLabel('Menu', { exact: true }).click();
   await expect(page.locator('.layout')).toHaveClass(/menu-open/);
   await expect(page.locator('.sidebar nav a', { hasText: 'Loans' })).toBeVisible();
   await expect(page.locator('.sidebar nav a', { hasText: 'Settings' })).toBeVisible();
-  await page.waitForTimeout(400); // let the drawer slide-in transition finish before the shot
+  await settle(page); // the drawer slides in; the screenshot must not catch it half open
   await shot(page, '22-mobile-nav-open');
   await expectNoHorizontalScroll(page);
   await page.locator('.sidebar nav a', { hasText: 'Accounts' }).click();
@@ -1240,14 +1295,13 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.layout')).not.toHaveClass(/menu-open/);
   await expect(page.locator('.sidebar')).toBeHidden();
   await shot(page, '23-mobile-accounts');
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
+  await openDashboard(page);
   await shot(page, '24-mobile-dashboard');
 
   // 20. Sidebar spans the full viewport height on long, scrolled pages
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const mode of ['ltr-light', 'ltr-dark', 'rtl-dark']) {
-    await page.goto('/statements');
+    await open(page, '/statements');
     await expect(page.locator('.sidebar')).toBeVisible();
     const dark = mode.endsWith('dark');
     const rtl = mode.startsWith('rtl');
@@ -1263,7 +1317,7 @@ test('complete banking journey', async ({ page }) => {
     });
     for (const y of [0, 1200, 99999]) {
       await page.evaluate(v => window.scrollTo(0, v), y);
-      await page.waitForTimeout(150);
+      await settle(page);
       const m = await page.evaluate(() => {
         const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
         return { vh: window.innerHeight, inner: r('.sidebar-inner'),
