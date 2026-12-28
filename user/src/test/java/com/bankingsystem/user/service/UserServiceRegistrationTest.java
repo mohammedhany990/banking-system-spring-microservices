@@ -37,8 +37,8 @@ class UserServiceRegistrationTest {
     private final UserService service = new UserService(users, mock(JwtService.class),
             mock(BCryptPasswordEncoder.class), mock(AuthenticationManager.class),
             mock(RefreshTokenService.class), mock(SessionService.class), mock(SignInHistory.class),
-            mock(SecurityNotice.class), mock(TotpService.class), customers, mock(AuditService.class),
-            mock(SignInThrottle.class), mock(TotpReplayGuard.class));
+            mock(SecurityNotice.class), mock(TotpService.class), mock(TotpSecretCipher.class),
+            customers, mock(AuditService.class), mock(SignInThrottle.class), mock(TotpReplayGuard.class));
 
     private static final RegisterRequest REGISTRATION = RegisterRequest.builder()
             .fullName("Ci Smoke")
