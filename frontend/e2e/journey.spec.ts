@@ -335,6 +335,17 @@ test('complete banking journey', async ({ page }) => {
   const completedNotice = page.locator('app-notice', { hasText: 'Transfer completed.' });
   await expect(completedNotice).toBeVisible();
   const completedClose = completedNotice.getByRole('button', { name: 'Dismiss' });
+  // Close-ups of the notice itself, for the record: light, dark, and Arabic.
+  await completedNotice.screenshot({ path: 'e2e/screenshots/notice-light.png' });
+  await page.getByLabel('Switch theme').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.waitForTimeout(400);
+  await completedNotice.screenshot({ path: 'e2e/screenshots/notice-dark.png' });
+  await page.getByLabel('Switch theme').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await setLanguage(page, 'العربية');
+  await completedNotice.screenshot({ path: 'e2e/screenshots/notice-ar.png' });
+  await setLanguage(page, 'English');
   // Walk the tab order from the form's own field, the way a keyboard user would.
   await page.getByLabel('Description').focus();
   let reachedByTab = false;
