@@ -785,19 +785,28 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Requests and services' })).toBeVisible();
 
   const chequePanel = page.locator('.panel', { hasText: 'Cheque book' });
+  // A cheque book is issued on a current account only, so the savings account is not on the list.
+  const chequeAccountSelect = chequePanel.getByLabel('Account');
+  await expect(chequeAccountSelect.locator('option')).toHaveCount(1);
+  await expect(chequeAccountSelect.locator('option').first()).toContainText('Current');
   await chequePanel.getByRole('button', { name: 'Request a cheque book' }).click();
   await expect(chequePanel.getByText('Cheque book requested.')).toBeVisible();
   await expect(chequePanel.locator('.table tbody tr').first()).toContainText('CB-');
 
   const ticketPanel = page.locator('.panel', { hasText: 'Complaints and questions' });
-  await ticketPanel.locator('input').nth(0).fill('A payment I did not make');
-  await ticketPanel.locator('input').nth(1).fill('There is a payment on my statement I do not recognise.');
+  await ticketPanel.getByLabel('Subject').fill('A payment I did not make');
+  // The description is a text box, not a one-line field: a customer can write more than one line.
+  const ticketDescription = 'There is a payment on my statement I do not recognise.\n'
+    + 'It was taken on the 14th while I was out of the country.';
+  await ticketPanel.getByLabel('What happened').fill(ticketDescription);
+  await expect(ticketPanel.locator('label', { hasText: 'What happened' })).toContainText('/2000');
   await ticketPanel.getByRole('button', { name: 'Open a ticket' }).click();
   await expect(ticketPanel.getByText('Ticket opened.')).toBeVisible();
   await expect(ticketPanel.locator('.table tbody tr').first()).toContainText('TKT-');
   const ticketThread = ticketPanel.locator('.ticket-thread');
   await expect(ticketThread).toBeVisible();
-  await ticketThread.locator('input').fill('It happened again today.');
+  await expect(ticketThread).toContainText('It was taken on the 14th while I was out of the country.');
+  await ticketThread.getByLabel('Write a reply').fill('It happened again today.');
   await ticketThread.getByRole('button', { name: 'Send reply' }).click();
   await expect(ticketThread.locator('.reply')).toHaveCount(1);
   await expect(ticketThread.locator('.reply').first()).toContainText('It happened again today.');
@@ -855,6 +864,16 @@ test('complete banking journey', async ({ page }) => {
     '/notification-service/api/v1/notifications/customer/' + detailsCustomerId)).json();
   expect(detailsNotices.data.some((n: { title: string }) => n.title === 'Personal details updated')).toBe(true);
   console.log('approved address on the sign-in record: ' + profileAfterApproval.data.email);
+
+  // A cheque book the server is asked for on a savings account is refused, whatever the screen offers.
+  const customerId = Number(await page.evaluate(() => localStorage.getItem('customerId')));
+  const accountList = await (await requestsApi.get('/account-service/api/v1/accounts/customer/' + customerId)).json();
+  const savingsAccount = accountList.data.find((a: { accountType: string }) => a.accountType === 'SAVINGS');
+  const onSavings = await requestsApi.post('/customer-service/api/v1/cheque-book-requests',
+    { data: { accountId: savingsAccount.id, leaves: 25 } });
+  expect(onSavings.status()).toBe(400);
+  expect((await onSavings.json()).code).toBe('SERVICE_REQUEST_ACCOUNT_TYPE_INVALID');
+
   const myCheques = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
   const approvedCheque = await adminApi.put(
     '/customer-service/api/v1/cheque-book-requests/' + myCheques.data[0].id + '/approve');
@@ -876,6 +895,34 @@ test('complete banking journey', async ({ page }) => {
   await expect(detailsPanel.getByText('The bank rejected this request.')).toBeVisible({ timeout: 15000 });
   await expect(detailsPanel.getByText('Rejected by the bank')).toHaveCount(0);
   await shot(page, '07f-request-reason');
+
+  // Approving is a decision on paper: until a book is issued the customer can still walk away.
+  await chequePanel.locator('.table tbody tr').first().getByRole('button', { name: 'Cancel' }).click();
+  await expect(chequePanel.locator('.table tbody tr').first()).toContainText('Cancelled');
+  await expect(chequePanel.locator('.table tbody tr').first().getByRole('button', { name: 'Cancel' }))
+    .toHaveCount(0);
+  await shot(page, '07g-requests-cancelled-after-approval');
+
+  // The bank answers a ticket without the customer reloading anything.
+  const myTickets = await (await requestsApi.get('/customer-service/api/v1/tickets')).json();
+  const ticketId = myTickets.data[0].id;
+  const bankReply = await adminApi.post('/customer-service/api/v1/tickets/' + ticketId + '/bank-replies',
+    { data: { body: 'We have reversed the payment this morning.' } });
+  expect(bankReply.status()).toBe(200);
+
+  // Filed in Arabic, answered in Arabic: the request remembers the language it was opened in.
+  await setLanguage(page, 'العربية');
+  await page.goto('/requests');
+  const chequePanelArabic = page.locator('.panel', { hasText: 'دفتر شيكات' });
+  await chequePanelArabic.getByRole('button', { name: 'اطلب دفتر شيكات' }).click();
+  await expect(chequePanelArabic.getByText('تم طلب دفتر الشيكات.')).toBeVisible();
+  await setLanguage(page, 'English');
+  const afterCancel = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
+  const arabicRequest = afterCancel.data.find((c: { status: string }) => c.status === 'SUBMITTED');
+  const arabicApproval = await adminApi.put(
+    '/customer-service/api/v1/cheque-book-requests/' + arabicRequest.id + '/approve');
+  expect(arabicApproval.status()).toBe(200);
+
   await requestsApi.dispose();
   await adminApi.dispose();
 
@@ -931,6 +978,9 @@ test('complete banking journey', async ({ page }) => {
     await page.reload();
   }
   await expect(page.locator('.panel.notif').first()).toBeVisible();
+  await expect(page.locator('.panel.notif', { hasText: 'We have reversed the payment this morning.' }))
+    .toBeVisible();
+  await expect(page.locator('.panel.notif', { hasText: 'تمت الموافقة على دفتر الشيكات' })).toBeVisible();
   await shot(page, '09-notifications');
 
   // 8a. The count sits on the Notifications link, so it is visible without opening the page
