@@ -30,8 +30,15 @@ registered() {
   curl -fsS -m 3 "$REGISTRY/eureka/apps/$1" 2>/dev/null | grep -q "<instance>"
 }
 
+# The health code, so the wait says what the service actually answered: a 404 means the service
+# has no health endpoint at all, a 503 means the gateway cannot reach it, and UP means it is ready.
+health_code() {
+  curl -s -o /dev/null -m 3 -w "%{http_code}" "$GATEWAY/$1/actuator/health" 2>/dev/null || echo 000
+}
+
 answering() {
-  curl -fsS -m 3 "$GATEWAY/$1/actuator/health" 2>/dev/null | grep -q '"status":"UP"'
+  [ "$(health_code "$1")" = "200" ] \
+    && curl -fsS -m 3 "$GATEWAY/$1/actuator/health" 2>/dev/null | grep -q '"status":"UP"'
 }
 
 deadline=$(( $(date +%s) + TIMEOUT_SECONDS ))
@@ -45,7 +52,7 @@ while :; do
       break
     fi
     if ! answering "$service-service"; then
-      waiting_on="$service-service is registered but not answering through the gateway"
+      waiting_on="$service-service is registered but its health through the gateway answered HTTP $(health_code "$service-service")"
       break
     fi
   done
@@ -65,8 +72,7 @@ while :; do
     curl -s -m 5 "$REGISTRY/eureka/apps" 2>/dev/null | grep -o "<name>[A-Z0-9-]*</name>" | sed 's/<[^>]*>//g' | sort -u || true
     echo "what each service answered last:"
     for service in $SERVICES; do
-      code=$(curl -s -o /dev/null -m 3 -w "%{http_code}" "$GATEWAY/$service-service/actuator/health" 2>/dev/null || echo 000)
-      echo "  $service-service: HTTP $code"
+      echo "  $service-service: HTTP $(health_code "$service-service")"
     done
     exit 1
   fi
