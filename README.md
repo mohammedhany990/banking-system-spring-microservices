@@ -1,6 +1,6 @@
 # Hany Bank
 
-Hany Bank is a full-stack online banking demo: seven Spring Boot services behind a Spring Cloud Gateway, an Angular 18 front end that runs in English and Arabic, and PostgreSQL, Redis and RabbitMQ underneath. It is built as a reference for the parts a banking back end has to get right: an identity verified at every hop, money that cannot be double-spent, a card payment authorised by rules the server owns, and schema changes that adopt a database which already holds data.
+Hany Bank is a full-stack online banking demo: eight Spring Boot services behind a Spring Cloud Gateway, an Angular 18 front end that runs in English and Arabic, and PostgreSQL, Redis and RabbitMQ underneath. It is built as a reference for the parts a banking back end has to get right: an identity verified at every hop, money that cannot be double-spent, a card payment authorised by rules the server owns, and schema changes that adopt a database which already holds data.
 
 <p align="center">
   <img src="docs/screenshots/18-dark-dashboard.png" alt="Hany Bank dashboard in the dark theme" width="880">
@@ -12,22 +12,25 @@ Hany Bank is a full-stack online banking demo: seven Spring Boot services behind
 |---|---|---|
 | `frontend` | 4200 | Angular 18 app served by nginx, which forwards `/<service>-service/**` to the gateway |
 | `api-gateway` | 8888 | Token verification, header stripping, routing by service name |
-| `user-service` | 8087 | Users, login, tokens, 2FA, password reset, audit trail |
+| `user-service` | 8087 | Users, login, tokens, 2FA, password reset, device sessions, sign-in history, security notices, audit trail |
 | `customer-service` | 8081 | Customer profiles, cheque book requests, personal detail changes, support tickets |
 | `account-service` | 8082 | Accounts, account numbers, IBANs, balances |
-| `transaction-service` | 8083 | Deposits, withdrawals, transfers with their confirmation codes, transfer ceilings, scheduled transfers, history, statements, beneficiaries, standing orders, bills |
+| `transaction-service` | 8083 | Deposits, withdrawals, transfers with their confirmation codes, transfer ceilings, scheduled transfers, history, statements as CSV and as PDF, beneficiaries, standing orders, bills |
 | `card-service` | 8085 | Card issuing, PIN, controls, authorisation, limits, activity |
 | `loan-service` | 8084 | Loan applications, calculator, repayment schedules |
 | `notification-service` | 8086 | In-app inbox and email, consumed from RabbitMQ |
+| `admin-service` | 8088 | The admin area's backend. Owns no database: reads and writes through the services that own the data, forwarding the administrator's token so each one checks the role itself |
 | `eureka-server` | 8761 | Service registry |
 | `config-server` | 8889 | Serves `config-repo/` to every service |
 
 Two modules are shared libraries rather than processes: `contract` (the response envelope, `ApiFailure`, `PageResponse`) and `security` (token verification, the caller context, the internal-call filter, request correlation).
 
+The admin service is the one service with no database of its own. It is a client of the others and forwards the administrator's token, so the role check happens where the row lives, in account, customer and loan, rather than in a screen.
+
 ## Architecture
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="Service map: browser, gateway, seven services, and the infrastructure they run on" width="1000">
+  <img src="docs/architecture.svg" alt="Service map: browser, gateway, eight services, and the infrastructure they run on" width="1000">
 </p>
 
 ### How a request travels
@@ -87,11 +90,11 @@ and a rejected body adds one entry per field, so the client can put a message un
 }
 ```
 
-`code` is the contract. The English `message` is for logs and for clients with no mapping; a screen never shows it. The front end turns the code into a key (`error.insufficient_funds`) and looks the sentence up in its own English or Arabic table. Fifty-six codes, each with a sentence in both the English table and the Arabic one.
+`code` is the contract. The English `message` is for logs and for clients with no mapping; a screen never shows it. The front end turns the code into a key (`error.insufficient_funds`) and looks the sentence up in its own English or Arabic table. Seventy-three codes, each with a sentence in both the English table and the Arabic one.
 
 ## Run it from a clean checkout
 
-Requirements: Docker with the compose plugin, and enough memory for ten JVMs plus PostgreSQL, Redis and RabbitMQ. That is several gigabytes free; a laptop that is already running other containers will struggle.
+Requirements: Docker with the compose plugin, and enough memory for eleven JVMs plus PostgreSQL, Redis and RabbitMQ. That is several gigabytes free; a laptop that is already running other containers will struggle.
 
 ```bash
 git clone https://github.com/mohammedhany990/banking-system-spring-microservices.git
@@ -132,7 +135,7 @@ already exists, that account is moved to the login above rather than a second ad
 appearing beside it. Change `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` to seed a
 different one; the values above are the defaults, and they are what the browser test signs in with.
 
-Only three things answer on your machine: the app on 4200, the gateway on 8888, and the infrastructure on loopback addresses (`127.0.0.1`) so a database client can reach Postgres and nothing on the network can. The seven services publish no host ports at all; they are reachable by container name inside the compose network.
+Only three things answer on your machine: the app on 4200, the gateway on 8888, and the infrastructure on loopback addresses (`127.0.0.1`) so a database client can reach Postgres and nothing on the network can. The eight services publish no host ports at all; they are reachable by container name inside the compose network.
 
 Redis and RabbitMQ are part of the stack, not optional extras. Redis holds the six-digit password-reset code: ten-minute life, sixty-second resend cooldown, and five wrong attempts destroy it, all inside Lua scripts so two requests cannot race. The code itself is stored as a hash, not as the digits. RabbitMQ carries notification messages: the consumer retries three times with backoff and republishes to `notification.dlq` when it gives up, so a mail server that is down does not lose the in-app notification.
 
@@ -157,6 +160,7 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 
 - Open a savings or current account, one per type per customer.
 - A 17-digit account number (two-digit type prefix, fourteen random digits, Luhn check digit) with an Egyptian IBAN in the ISO 13616 form. The digits are drawn rather than counted up, so holding one number says nothing about the next.
+- A payer can check an account number before sending and get back a masked name, the last four digits and whether the account is active. The lookup is rate limited to twenty a minute, which costs a customer nothing and makes a sweep impractical.
 - Activate and deactivate an account.
 
 **Money**
@@ -177,7 +181,8 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 
 - Paged transaction history with date filters.
 - CSV export for a chosen period.
-- A statement page with a running balance, printed or saved as PDF by the browser.
+- A statement PDF the bank renders on the server, in the customer's language, beside the printable page: opening and closing balance, every row with its running total, and a footer that says when it was produced and which page it is.
+- The Arabic in that PDF is shaped and ordered before it reaches the PDF library, so the letters join and the lines read right to left while Latin references and numbers keep their own order.
 
 **Payments**
 
@@ -207,7 +212,7 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 
 **Service requests**
 
-- Cheque book requests with a reference and a status: submitted, approved, issued, rejected, cancelled.
+- Cheque book requests with a reference and a status: submitted, approved, issued, rejected, cancelled. A book is 25, 50 or 100 leaves, and a refusal comes with its reason.
 - Personal detail changes the customer proposes and the bank decides.
 - Support tickets with replies from both sides and a status that moves open, in review, resolved, closed.
 
@@ -218,16 +223,29 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 - TOTP two-factor authentication (RFC 6238) with QR enrolment. Starting, confirming or turning it off asks for the current password as well as the token, so a stolen session cannot rebind two-step sign-in to another authenticator. The setup key is stored encrypted (AES-256-GCM under `TOTP_SECRET_KEY`, generated by compose like the other secrets), and a row written before that change is sealed on the service's next start.
 - Password reset by email code, single-use and attempt-limited in Redis.
 - BCrypt password hashes, `CUSTOMER` and `ADMIN` roles, and an audit trail of registrations, logins, failures, 2FA changes and password changes with the client IP.
+- Device sessions: every sign-in opens one with a label, the browser's time zone as a rough location, the address and the last time it was seen. The customer sees them all, ends one, or ends every other session in one action.
+- Sign-in history: every attempt, success or failure, with the device and the address behind it.
+- A security notice in the inbox and by email when something sensitive changes: password, two-factor, a new device, a session ended.
+- Changing the password ends every other session on the account, and an administrator changing a role or status ends every session on that account.
+- Two-factor changes ask for the password first, and the authenticator setup key is encrypted at rest rather than stored as written.
+- The sign-in rate limit counts sign-in attempts only: the app's own `/auth/me` calls are not counted, so a customer who leaves the dashboard open does not lock themselves out.
+
+**Admin area**
+
+- Its own backend and its own frame in the app: overview, account-opening requests with approve or reject, customer files with a status change, loan decisions, the audit log across services, and users with their role and status.
+- A route guard hides the pages, and the service that owns the row checks the role, so a customer who reaches the URL is refused by the service rather than shown an empty page.
 
 **Notifications**
 
-- In-app inbox with an unread count, read one and read all.
+- In-app inbox with an unread count, read one and read all, and every notice dismissible with its X or thrown off the screen.
+- One bilingual email template for every message the bank sends, written in the customer's language as recorded on their profile, with the code in its own block so it reads correctly inside an Arabic sentence.
+- A scheduled transfer that fails sends a notice with the reason and the masked destination instead of failing quietly.
 - Email over SMTP, on by default into MailHog locally.
 - Every message goes through RabbitMQ, so the service that caused it does not wait for the mail server.
 
 **Front end**
 
-- Eighteen routes, English and Arabic with a real RTL layout, light and dark themes, working from 375 px to a desktop.
+- Twenty-three screens: fourteen for the customer, six for the administrator, three public. English and Arabic with a real RTL layout, light and dark themes, working from 375 px to a desktop.
 - An admin area for loan decisions and the audit log, behind both a route guard and the server-side role check. The server carries admin endpoints the screen does not use yet, such as the full account list.
 
 ## Security
@@ -250,7 +268,7 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 
 ## Known limitations
 
-- **The statement PDF comes from the browser's print engine, not a server-side generator.** A server-side library was tried: Arabic came out with letters unjoined and in the wrong order. The browser shapes both languages correctly. A one-click server PDF would need a headless browser in the stack, because shaping is what fails, not the PDF writing.
+- **The statement PDF is rendered by the transaction service, not by a report engine.** It is built with OpenPDF, and the Arabic is shaped and bidi-ordered by the service's own class over ICU4J. That covers the statement's layout; a report with charts or arbitrary scripts would want a different tool.
 - **Transfer ceilings are the customer's own and nothing else.** A customer who has set none has none, and the screen says so instead of showing a figure. A real bank would also have a policy ceiling that applies before the customer sets one, and an operator console to lower it; inventing that number here would look like a policy decision nobody made.
 - **Card numbers use a reserved demo prefix (`09`).** They are Luhn-valid but cannot belong to a real card, and the app labels them as demo cards.
 - **Card payments are simulated through a labelled demo panel.** No card network is contacted. A customer never authorises their own payment in real life; the panel exists so the international-use and limit rules can be seen refusing and approving real server responses. Currency rates for it are fixed demo values in configuration, not a market feed.
@@ -306,14 +324,14 @@ A deployment that anyone can reach leaves both switched off. The front-end nginx
 ## Tests
 
 ```bash
-./mvnw clean verify        # 104 tests in 22 classes
+./mvnw clean verify        # 306 tests in 57 classes
 cd frontend && npm ci && npx ng build
 cd frontend && npx playwright test    # against a running stack
 ```
 
-The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the loan product rules (the bank's rate, and which product covers which amount and term), the loan status policy (overdue, back to active, paid off), a paid installment reading as paid, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the filter that keeps Swagger and the metrics scrape off the edge, the filter that decides the caller's address, the audit record's address parsing, the internal-call filter, TOTP against the RFC 6238 vector, the authenticator key's encryption and the password gate on 2FA changes, JWT claim round-tripping, customer access rules, request references and the support ticket service.
+The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the loan product rules (the bank's rate, and which product covers which amount and term), the loan status policy (overdue, back to active, paid off), a paid installment reading as paid, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the filter that keeps Swagger and the metrics scrape off the edge, the filter that decides the caller's address, the audit record's address parsing, the internal-call filter, TOTP against the RFC 6238 vector, the authenticator key's encryption and the password gate on 2FA changes, JWT claim round-tripping, customer access rules, request references and the support ticket service, the statement PDF (its endpoint, its layout, and the Arabic shaping that keeps the letters joined and the lines right to left), the admin endpoints refusing a customer's token in every service that has them, sign-in throttling, and the device session and sign-in history rules.
 
-The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application at the bank's own rate, admin approval with the payout landing in the account, an installment repaid from the customer's account, standing order, bill payment confirmed on screen, cheque book and support ticket requests, notifications, 2FA enrolment and login, dark theme, Arabic RTL, and phone viewports.
+The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application at the bank's own rate, admin approval with the payout landing in the account, an installment repaid from the customer's account, standing order, bill payment confirmed on screen, cheque book and support ticket requests, notifications, 2FA enrolment and login, the statement PDF download, the session list and sign-in history, the admin area's requests, customer files and audit log, dark theme, Arabic RTL, and phone viewports.
 
 ## Project layout
 
@@ -338,7 +356,7 @@ docs/               Architecture, the engineering report, screenshots
 
 ## Screenshots
 
-Every image below was taken by the Playwright journey in CI against the docker compose stack, in Chromium at 1280×800 (375 px for the phone shots). The data belongs to a throwaway test user. Each screen is captured in English and then again after switching the app to Arabic.
+Every image below was taken by the Playwright journey in CI against the docker compose stack, in Chromium at 1280x800 (375 px for the phone shots). The data belongs to a throwaway test user. Each customer screen is captured in English and then again after switching the app to Arabic; the admin and security screens are captured once, in English.
 
 | English | العربية |
 |---|---|
@@ -347,15 +365,33 @@ Every image below was taken by the Playwright journey in CI against the docker c
 | <img src="docs/screenshots/05-transfer.png" width="430"> | <img src="docs/screenshots/05-transfer-ar.png" width="430"> |
 | <img src="docs/screenshots/06c-transfer-limits.png" width="430"> | <img src="docs/screenshots/06c-transfer-limits-ar.png" width="430"> |
 | <img src="docs/screenshots/07-cards-frozen.png" width="430"> | <img src="docs/screenshots/07-cards-frozen-ar.png" width="430"> |
-| <img src="docs/screenshots/07b-card-refused.png" width="430"> | <img src="docs/screenshots/07b-card-refused-ar.png" width="430"> |
 | <img src="docs/screenshots/06b-statement.png" width="430"> | <img src="docs/screenshots/06b-statement-ar.png" width="430"> |
 | <img src="docs/screenshots/08-loans.png" width="430"> | <img src="docs/screenshots/08-loans-ar.png" width="430"> |
 | <img src="docs/screenshots/07d-requests.png" width="430"> | <img src="docs/screenshots/07d-requests-ar.png" width="430"> |
 | <img src="docs/screenshots/09-notifications.png" width="430"> | <img src="docs/screenshots/09-notifications-ar.png" width="430"> |
 | <img src="docs/screenshots/13-2fa-setup.png" width="430"> | <img src="docs/screenshots/13-2fa-setup-ar.png" width="430"> |
-| <img src="docs/screenshots/15-admin.png" width="430"> | <img src="docs/screenshots/15-admin-ar.png" width="430"> |
 
-Rows, in order: dashboard, accounts, transfer, transfer ceilings, cards, a refused card payment, statement, loans, service requests, notifications, settings with two-factor enrolment, admin. The phone layout at 375 px:
+Rows, in order: dashboard, accounts, transfer, transfer ceilings, cards, statement, loans, service requests, notifications, settings with two-factor enrolment.
+
+The admin area, which has its own frame and its own backend:
+
+<p>
+  <img src="docs/screenshots/adm-01-overview.png" alt="Admin overview" width="430">
+  <img src="docs/screenshots/adm-02-requests-approved.png" alt="An account-opening request approved" width="430">
+</p>
+<p>
+  <img src="docs/screenshots/adm-03-customer-file.png" alt="A customer file" width="430">
+  <img src="docs/screenshots/adm-05-audit.png" alt="The audit log across services" width="430">
+</p>
+
+Sessions and sign-in history, on the customer's own settings page:
+
+<p>
+  <img src="docs/screenshots/sec-01-devices.png" alt="The devices a customer is signed in on" width="430">
+  <img src="docs/screenshots/sec-02-signin-history.png" alt="Sign-in history with device and address" width="430">
+</p>
+
+The phone layout at 375 px:
 
 <p>
   <img src="docs/screenshots/24-mobile-dashboard.png" alt="Dashboard on a 375px phone" width="210">

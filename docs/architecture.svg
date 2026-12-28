@@ -20,13 +20,13 @@
 <path d="M 403 130 L 403 168" fill="none" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#arrow)"/>
 <text x="412" y="156" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">routes /&lt;service-id&gt;/** by name from the registry</text>
 <rect x="24" y="168" width="1132" height="372" rx="16" ry="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" stroke-dasharray="6 5"/>
-<text x="42" y="194" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Domain services  ·  Java 21 and Spring Boot, each with its own database</text>
+<text x="42" y="194" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Domain services  ·  Java 21 and Spring Boot, one database each except the admin service</text>
 <rect x="42" y="212" width="348" height="106" rx="10" ry="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.3"/>
 <text x="56" y="236" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">user-service</text>
 <text x="376" y="236" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8087</text>
 <text x="56" y="258" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">registration, login, JWT issuing</text>
 <text x="56" y="273" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">refresh tokens with reuse detection</text>
-<text x="56" y="288" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">TOTP 2FA, password reset, audit trail</text>
+<text x="56" y="288" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">TOTP 2FA, password reset, device sessions</text>
 <rect x="408" y="212" width="348" height="106" rx="10" ry="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.3"/>
 <text x="422" y="236" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">customer-service</text>
 <text x="742" y="236" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8081</text>
@@ -42,7 +42,7 @@
 <text x="56" y="352" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">transaction-service</text>
 <text x="376" y="352" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8083</text>
 <text x="56" y="374" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">deposits, withdrawals, transfers</text>
-<text x="56" y="389" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">paged history, CSV, statements</text>
+<text x="56" y="389" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">paged history, CSV and PDF statements</text>
 <text x="56" y="404" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">beneficiaries, standing orders, bills</text>
 <rect x="408" y="328" width="348" height="106" rx="10" ry="10" fill="#fdf4ff" stroke="#a855f7" stroke-width="1.3"/>
 <text x="422" y="352" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">card-service</text>
@@ -62,10 +62,17 @@
 <text x="56" y="490" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">in-app inbox</text>
 <text x="56" y="505" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">email over SMTP</text>
 <text x="56" y="520" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">queue consumer, 3 tries then DLQ</text>
-<rect x="408" y="444" width="714" height="106" rx="10" ry="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="422" y="468" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Cross-cutting, in every service</text>
-<text x="422" y="490" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">The token is verified inside the service that answers; the caller is taken from the token claims,</text>
-<text x="422" y="505" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">never from a request header. Ownership checks compare that caller with the row it is asked for.</text>
+<rect x="422" y="444" width="348" height="106" rx="10" ry="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.3"/>
+<text x="436" y="468" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">admin-service</text>
+<text x="756" y="468" font-family="'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#475569" text-anchor="end" letter-spacing="0">:8088</text>
+<text x="436" y="490" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">the admin area's backend</text>
+<text x="436" y="505" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">no database of its own</text>
+<text x="436" y="520" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">forwards the administrator's token</text>
+<rect x="790" y="444" width="332" height="106" rx="10" ry="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="804" y="468" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Cross-cutting, in every service</text>
+<text x="804" y="490" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">The token is verified in the service</text>
+<text x="804" y="505" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">that answers; the caller comes from</text>
+<text x="804" y="520" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569" text-anchor="start" letter-spacing="0">its claims, never from a header.</text>
 <text x="24" y="589" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start" letter-spacing="0">Infrastructure in the compose stack</text>
 <rect x="24.0" y="596" width="178.66666666666666" height="104" rx="10" ry="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
 <rect x="214.66666666666666" y="596" width="178.66666666666666" height="104" rx="10" ry="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
