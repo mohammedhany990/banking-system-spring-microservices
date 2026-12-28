@@ -1,6 +1,7 @@
 package com.bankingsystem.notification.helper;
 
 import com.bankingsystem.notification.exception.InvalidNotificationException;
+import com.bankingsystem.notification.exception.NotAuthenticatedException;
 import com.bankingsystem.security.AuthenticatedCaller;
 import com.bankingsystem.security.CallerContext;
 
@@ -26,7 +27,7 @@ public final class CallerIdentity {
     public static Long requireCustomerId() {
         Long caller = customerId();
         if (caller == null) {
-            throw new InvalidNotificationException("A notification inbox belongs to a customer");
+            throw new NotAuthenticatedException();
         }
         return caller;
     }
