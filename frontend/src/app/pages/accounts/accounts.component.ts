@@ -23,7 +23,7 @@ import { NoticeComponent } from '../../core/notice.component';
     <div class="form-row">
       <label>{{ 'accounts.type' | t }}
         <select [(ngModel)]="newType" [disabled]="availableTypes.length === 0">
-          <option *ngFor="let type of availableTypes" [ngValue]="type">{{ typeKey(type) | t }}</option>
+          <option *ngFor="let type of availableTypes" [value]="type">{{ typeKey(type) | t }}</option>
         </select>
       </label>
       <button class="inline-btn" (click)="create()" [disabled]="creating || availableTypes.length === 0">{{ 'common.submit' | t }}</button>
