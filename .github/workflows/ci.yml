@@ -209,40 +209,40 @@ jobs:
         run: |
           api=http://localhost:8888/user-service/api/v1/auth
           registered=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$api/register" -H "Content-Type: application/json" \
-            -d '{"fullName":"Locked Out","username":"cilock","email":"cilock@example.com","password":"Passw0rd!123"}')
+            -d '{"fullName":"Locked Out","email":"cilock@example.com","password":"Passw0rd!123"}')
           echo "register -> HTTP $registered"
           [ "$registered" = "201" ] || [ "$registered" = "409" ]
           for attempt in 1 2 3 4 5; do
             code=$(curl -s -o attempt.json -w "%{http_code}" -X POST "$api/login" -H "Content-Type: application/json" \
-              -d '{"username":"cilock","password":"WrongPassword1!"}')
+              -d '{"email":"cilock@example.com","password":"WrongPassword1!"}')
             echo "wrong password $attempt -> HTTP $code $(cat attempt.json)"
             [ "$code" = "401" ]
           done
           locked=$(curl -s -o locked.json -w "%{http_code}" -X POST "$api/login" -H "Content-Type: application/json" \
-            -d '{"username":"cilock","password":"Passw0rd!123"}')
+            -d '{"email":"cilock@example.com","password":"Passw0rd!123"}')
           echo "right password while locked -> HTTP $locked $(cat locked.json)"
           [ "$locked" = "429" ]
           grep -q ACCOUNT_LOCKED locked.json
           other=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$api/login" -H "Content-Type: application/json" \
-            -d '{"username":"cismoke","password":"Passw0rd!123"}')
+            -d '{"email":"ci@example.com","password":"Passw0rd!123"}')
           echo "another account while that one is locked -> HTTP $other"
           [ "$other" = "200" ]
           echo "--- the window in this stack is 20 seconds, so the lock lapses ---"
           sleep 22
           token=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
-            -d '{"username":"cilock","password":"Passw0rd!123"}' \
+            -d '{"email":"cilock@example.com","password":"Passw0rd!123"}' \
             | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
           [ -n "$token" ]
           echo "ok   the lock lapsed and the right password signed in"
           admin=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
-            -d '{"username":"admin","password":"ci-admin-secret-0123456789"}' \
+            -d "{\"email\":\"admin@admin.com\",\"password\":\"${ADMIN_PASSWORD:-12345678}\"}" \
             | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
           curl -fsS -H "Authorization: Bearer $admin" \
             "http://localhost:8888/user-service/api/v1/audit?page=0&size=200" -o audit.json
           python3 - <<'PY'
           import json
           rows = json.load(open('audit.json'))['data']['content']
-          failures = [r for r in rows if r['eventType'] == 'LOGIN_FAILED' and r['username'] == 'cilock']
+          failures = [r for r in rows if r['eventType'] == 'LOGIN_FAILED' and r['username'] == 'cilock@example.com']
           reasons = [r['details'] or '' for r in failures]
           assert len(failures) >= 5, reasons
           assert any(r == 'Wrong password' for r in reasons), reasons
