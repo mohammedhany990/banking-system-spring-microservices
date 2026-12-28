@@ -25,6 +25,9 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.bankingsystem.notification.dto.NotificationDto;
+import com.bankingsystem.notification.email.BankEmailTemplate;
+import com.bankingsystem.notification.email.EmailLanguage;
+import com.bankingsystem.notification.email.RecipientLanguage;
 import com.bankingsystem.notification.entity.NotificationType;
 import com.bankingsystem.notification.service.NotificationDeliveryService;
 
@@ -48,7 +51,9 @@ class NotificationMailFromTest {
             return null;
         }).when(mailSender).send(any(MimeMessage.class));
 
-        delivery = new NotificationDeliveryService(mailSender);
+        RecipientLanguage language = mock(RecipientLanguage.class);
+        when(language.of(any())).thenReturn(EmailLanguage.EN);
+        delivery = new NotificationDeliveryService(mailSender, language, new BankEmailTemplate());
         ReflectionTestUtils.setField(delivery, "emailEnabled", true);
     }
 

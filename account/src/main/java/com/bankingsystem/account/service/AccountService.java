@@ -110,11 +110,15 @@ public class AccountService {
         Account savedAccount = bankAccountRepository.saveAndFlush(bankAccount);
 
         if (status == AccountOpeningStatus.OPEN) {
-            notify(customer, "Welcome to Our Platform!", MessageFormat.format(
+            java.util.Map<String, String> welcome = new java.util.HashMap<>();
+            welcome.put("name", customer.getUsername());
+            welcome.put("accountNumber", savedAccount.getAccountNumber());
+            welcome.put("balance", savedAccount.getBalance() == null ? "" : savedAccount.getBalance().toPlainString());
+            notify(customer, "Welcome to Hany Bank", MessageFormat.format(
                     NOTIFICATION_ACCOUNT_CREATED,
                     customer.getUsername(),
                     savedAccount.getAccountNumber(),
-                    savedAccount.getBalance()));
+                    savedAccount.getBalance()), "WELCOME", welcome);
         } else {
             notify(customer, "Account request received", MessageFormat.format(
                     NOTIFICATION_ACCOUNT_UNDER_REVIEW,
@@ -391,6 +395,16 @@ public class AccountService {
     }
 
     private void notify(CustomerDto customer, String title, String message) {
+        notify(customer, title, message, null, null);
+    }
+
+    /**
+     * @param template the bank's message this is, when it is one of the messages the bank writes in
+     *                 both languages, so the email reads the way that message reads
+     * @param params   the facts that message needs: the name, the account number, the balance
+     */
+    private void notify(CustomerDto customer, String title, String message, String template,
+            java.util.Map<String, String> params) {
         try {
             notificationClient.createNotification(CreateNotificationDto.builder()
                     .customerId(customer.getId())
@@ -398,6 +412,8 @@ public class AccountService {
                     .title(title)
                     .type("ACCOUNT")
                     .message(message)
+                    .template(template)
+                    .params(params)
                     .build());
         } catch (Exception e) {
             log.error("Failed to send notification for customer id {}", customer.getId(), e);

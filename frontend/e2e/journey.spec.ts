@@ -201,14 +201,15 @@ async function transferCodeFromMail(): Promise<string> {
         const body = await res.json();
         for (const item of body.items ?? []) {
           const subject = (item.Content?.Headers?.Subject ?? []).join(' ');
-          if (!/transfer confirmation code/i.test(subject)) { continue; }
+          // The bank sends one email for this, in its own template, headed with the amount.
+          if (!/confirm your transfer/i.test(subject)) { continue; }
           // Mailhog hands back the raw MIME, so the HTML part arrives quoted-printable encoded and
           // the part boundaries are full of digits. Decode first, then read the element that
           // holds the code, and never trust a number that sits in a boundary line.
           const body = String(item.Content?.Body ?? '')
             .replace(/=\r?\n/g, '')
             .replace(/=3D/gi, '=');
-          const primary = body.match(/id="otp-code"[^>]*>\s*(\d{6})/);
+          const primary = body.match(/data-email-code="1"[^>]*>\s*(\d{6})/);
           let code = primary ? primary[1] : '';
           if (!code) {
             for (const line of body.split('\n')) {
@@ -219,7 +220,7 @@ async function transferCodeFromMail(): Promise<string> {
           }
           if (code) {
             console.log('transfer code email: subject=' + subject
-              + ' source=' + (primary ? 'otp-code element' : 'line search') + ' code=' + code);
+              + ' source=' + (primary ? 'code box' : 'line search') + ' code=' + code);
             return code;
           }
           console.log('transfer code email had no six digit code: subject=' + subject
@@ -231,7 +232,7 @@ async function transferCodeFromMail(): Promise<string> {
   } finally {
     await ctx.dispose();
   }
-  throw new Error('No transfer confirmation code arrived in the inbox');
+  throw new Error('No transfer confirmation code email arrived in the inbox');
 }
 
 async function signOut(page: Page) {

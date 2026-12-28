@@ -30,6 +30,7 @@ import { NoticeComponent } from '../../core/notice.component';
         <option value="ar">العربية</option>
       </select>
     </label>
+    <p class="muted">{{ 'settings.languageHint' | t }}</p>
   </div>
 
   <div class="panel">

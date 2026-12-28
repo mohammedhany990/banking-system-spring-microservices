@@ -73,7 +73,7 @@ export class RegisterComponent {
   submit() {
     this.loading = true;
     this.errorKey = '';
-    this.auth.register(this.fullName, this.email, this.password).subscribe({
+    this.auth.register(this.fullName, this.email, this.password, this.translate.lang).subscribe({
       next: () => {
         this.done = true;
         this.loading = false;
