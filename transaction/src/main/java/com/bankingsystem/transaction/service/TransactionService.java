@@ -130,6 +130,7 @@ public class TransactionService {
 
     public TransactionResponse disburseLoan(LoanMoneyRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
+        CallerIdentity.requireBankWork();
 
         AccountDto account = getAccountOrThrow(request.getAccountId());
         CallerIdentity.requireOwnership(account.getCustomerId());
@@ -735,6 +736,8 @@ public class TransactionService {
             return response.getData();
         } catch (FeignException.NotFound e) {
             throw new InvalidTransactionException("Account not found for id: " + id);
+        } catch (FeignException.Forbidden e) {
+            throw new ForbiddenOperationException("You do not have access to this account");
         } catch (FeignException e) {
             throw new IllegalStateException("Account service is unavailable");
         }
@@ -781,6 +784,8 @@ public class TransactionService {
                         "The account service answered without the account " + accountId);
             }
             return response.getData();
+        } catch (FeignException.Forbidden e) {
+            throw new ForbiddenOperationException("You do not have access to this account");
         } catch (FeignException e) {
             throw new IllegalStateException("The account service answered " + e.status()
                     + " for account " + accountId + ": " + e.contentUTF8(), e);
