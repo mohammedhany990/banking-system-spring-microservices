@@ -45,6 +45,18 @@ public final class CallerIdentity {
         }
     }
 
+    /**
+     * The customer app opens an account for the person using it, and for nobody else. A staff
+     * token carries no customer id, so it cannot pass here: staff act on an account through the
+     * admin path, which has its own authorization and its own audit row.
+     */
+    public static void requireCustomerSelf(Long customerId) {
+        Long caller = customerId();
+        if (caller == null || !caller.equals(customerId)) {
+            throw new ForbiddenOperationException("An account is opened for the customer who asked for it");
+        }
+    }
+
     public static void requireAdmin() {
         if (!isAdmin()) {
             throw new ForbiddenOperationException("Only administrators can do this");

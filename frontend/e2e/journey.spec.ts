@@ -662,6 +662,23 @@ test('complete banking journey', async ({ page }) => {
     expect(rich.ok()).toBeTruthy();
     expect(Number((await rich.json()).data.balance)).toBe(0);
 
+    // a customer cannot open an account against someone else's customer id
+    const mineToken = await page.evaluate(() => localStorage.getItem('accessToken'));
+    const againstOther = await other.post('/account-service/api/v1/accounts', {
+      headers: { Authorization: `Bearer ${mineToken}` },
+      data: { customerId: otherCustomerId, accountType: 'SAVINGS', balance: 0, active: true }
+    });
+    expect(againstOther.status()).toBe(403);
+
+    // staff hold no customer identity, so the customer path refuses them outright
+    const staffLogin = await other.post('/user-service/api/v1/auth/login', { data: ADMIN });
+    const staffToken = (await staffLogin.json()).data.accessToken;
+    const byStaff = await other.post('/account-service/api/v1/accounts', {
+      headers: { Authorization: `Bearer ${staffToken}` },
+      data: { customerId: otherCustomerId, accountType: 'CURRENT', balance: 0, active: true }
+    });
+    expect(byStaff.status()).toBe(403);
+
     // this customer's own token must not be able to add money to that account
     const token = await page.evaluate(() => localStorage.getItem('accessToken'));
     const me = await page.evaluate(() => localStorage.getItem('customerId'));
