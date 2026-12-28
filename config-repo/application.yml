@@ -5,6 +5,12 @@ eureka:
     fetch-registry: true
     register-with-eureka: true
     enabled: true
+    # A caller keeps its own copy of the registry and refreshes it on a timer, so a service can be
+    # registered and still be invisible to the service that needs it for half a minute. That is the
+    # gap that refused a registration in CI after the readiness gate had already seen the customer
+    # service in the registry: five seconds is short enough to close it without polling the registry
+    # for no reason.
+    registry-fetch-interval-seconds: 5
 
 spring:
   flyway:
