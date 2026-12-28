@@ -52,8 +52,10 @@ public class CustomerService {
                             .builder()
                             .customerId(customer.getId())
                             .customerEmail(customer.getEmail())
-                            .title("Welcome to Our Platform!\n\n")
+                            .title("Welcome to Hany Bank")
                             .type("GENERAL")
+                            .template("WELCOME")
+                            .params(welcomeParams(customer))
                             .message("Hello " + customer.getFirstName()
                                     + ", your account has been successfully created. Enjoy our services!")
                             .build()
@@ -65,6 +67,15 @@ public class CustomerService {
         }
 
         return customerMapper.toDto(customer);
+    }
+
+    /** The facts the welcome message needs: the customer's name, when there is one. */
+    private java.util.Map<String, String> welcomeParams(Customer customer) {
+        java.util.Map<String, String> params = new java.util.HashMap<>();
+        if (customer.getFirstName() != null) {
+            params.put("name", customer.getFirstName());
+        }
+        return params;
     }
 
     public List<CustomerDto> getAllCustomers() {
@@ -142,6 +153,11 @@ public class CustomerService {
         customer.setEmail(customerDto.getEmail());
         customer.setPhone(customerDto.getPhone());
         customer.setAddress(customerDto.getAddress());
+        // A customer editing their details is not stating a language they did not touch.
+        if (customerDto.getPreferredLanguage() != null && !customerDto.getPreferredLanguage().isBlank()) {
+            customer.setPreferredLanguage(com.bankingsystem.customer.helper.CustomerMapper
+                    .language(customerDto.getPreferredLanguage()));
+        }
         // Whether the customer may use the bank is the bank's decision, not a field a customer
         // sends back about themselves.
         if (CallerIdentity.isService() || CallerIdentity.isAdmin()) {
@@ -151,6 +167,20 @@ public class CustomerService {
         Customer savedCustomer = customerRepository.save(customer);
 
         return customerMapper.toDto(savedCustomer);
+    }
+
+    /**
+     * The language the bank writes to this customer in. The customer changes their own, and the
+     * user service sets it at registration; the bank may change anyone's.
+     */
+    @Transactional
+    public CustomerDto updateLanguage(Long id, String language) {
+        CallerIdentity.requireSelfOrBankWork(id);
+
+        Customer customer = customerRepository.findById(id)
+                .orElseThrow(() -> new CustomerNotFoundException("Customer not found with id: " + id));
+        customer.setPreferredLanguage(com.bankingsystem.customer.helper.CustomerMapper.language(language));
+        return customerMapper.toDto(customerRepository.save(customer));
     }
 
     public CustomerDto getCustomerByUsername(String username) {

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { BehaviorSubject, Observable, map, tap } from "rxjs";
+import { BehaviorSubject, EMPTY, Observable, map, tap } from "rxjs";
 import { ApiService, API } from './api.service';
 import { HttpClient } from '@angular/common/http';
 
@@ -68,8 +68,20 @@ export class AuthService {
     return id ? Number(id) : null;
   }
 
-  register(fullName: string, email: string, password: string) {
-    return this.api.post<UserProfile>('/user-service/api/v1/auth/register', { fullName, email, password });
+  register(fullName: string, email: string, password: string, language?: string) {
+    return this.api.post<UserProfile>('/user-service/api/v1/auth/register', { fullName, email, password, language });
+  }
+
+  /**
+   * The language the bank writes to this customer in. It is what the next email is written in, so
+   * switching the app to Arabic is also a statement about the post.
+   */
+  saveLanguagePreference(language: string): Observable<unknown> {
+    const id = this.customerId;
+    if (!id) {
+      return EMPTY;
+    }
+    return this.api.put<unknown>(`/customer-service/api/v1/customers/${id}/language`, { language });
   }
 
   requestPasswordReset(email: string) {

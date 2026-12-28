@@ -1,5 +1,7 @@
 package com.bankingsystem.account.dto;
 
+import java.util.Map;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -27,4 +29,10 @@ public class CreateNotificationDto {
 
     @NotNull(message = "Notification type must not be null")
     private String type;
+
+    /** The bank's message this is, named the way the notification service names its messages. */
+    private String template;
+
+    /** The facts that message needs to be written. */
+    private Map<String, String> params;
 }

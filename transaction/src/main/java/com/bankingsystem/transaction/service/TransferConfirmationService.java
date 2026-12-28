@@ -173,7 +173,7 @@ public class TransferConfirmationService {
     private void sendCode(CustomerDto customer, String code, BigDecimal amount) {
         try {
             notificationClient.sendTransferCode(notificationToken, new TransferCodeEmailDto(
-                    customer.getEmail(), code, amount + " EGP"));
+                    customer.getEmail(), code, amount + " EGP", customer.getId()));
         } catch (RuntimeException failure) {
             log.error("The transfer code email could not be queued for customer {}", customer.getId(), failure);
             throw new TransferCodeNotSentException();

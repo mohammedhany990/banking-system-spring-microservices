@@ -22,4 +22,6 @@ public class CustomerDto {
     private boolean active;
     private CustomerStatus status;
     private String statusReason;
+    /** "ar" or "en": the language this customer reads the bank in. */
+    private String preferredLanguage;
 }

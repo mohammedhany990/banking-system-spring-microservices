@@ -46,6 +46,11 @@ public class NotificationService {
         Notification savedNotification = notificationRepository.save(notification);
 
         NotificationDto notificationDto = notificationMapper.toDto(savedNotification);
+        // The stored notification is the customer's inbox entry; what the email needs to know
+        // travels with it to the queue and is not kept on the row.
+        notificationDto.setTemplate(dto.getTemplate());
+        notificationDto.setParams(dto.getParams() == null ? java.util.Map.of() : dto.getParams());
+        notificationDto.setLanguage(dto.getLanguage());
 
         notificationPublisher.sendNotification(notificationDto);
 

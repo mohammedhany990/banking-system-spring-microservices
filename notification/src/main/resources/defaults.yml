@@ -15,6 +15,15 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+  cloud:
+    openfeign:
+      client:
+        config:
+          # A customer's language is a nicety; an email is not. A slow customer service must not
+          # hold a security notice back for a minute, so the lookup gives up quickly.
+          default:
+            connect-timeout: 2000
+            read-timeout: 4000
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
