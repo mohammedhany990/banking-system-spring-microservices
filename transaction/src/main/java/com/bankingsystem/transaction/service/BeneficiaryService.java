@@ -32,7 +32,7 @@ public class BeneficiaryService {
         }
         ApiResponse<AccountDto> resolved;
         try {
-            resolved = accountClient.resolve(accountNumber.trim());
+            resolved = accountClient.resolveDirectory(accountNumber.trim());
         } catch (FeignException.NotFound e) {
             throw new InvalidTransactionException("No account matches that number");
         }

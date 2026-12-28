@@ -28,6 +28,7 @@ import { NoticeComponent } from '../../core/notice.component';
         <strong>{{ title(n) }}</strong>
         <div class="muted small-text">{{ n.createdAt | localDate:'datetime' }}</div>
         <p>{{ body(n) }}</p>
+        <p class="neg small-text" *ngIf="reason(n)">{{ 'notifications.reason' | t }}: {{ reason(n) }}</p>
       </div>
       <button class="link" *ngIf="!n.read" (click)="markRead(n.id)">{{ 'notifications.markRead' | t }}</button>
     </div>
@@ -101,6 +102,20 @@ export class NotificationsComponent implements OnInit {
 
   body(n: AppNotification): string {
     return this.localized(n, 'body');
+  }
+
+  /**
+   * Why the payment behind the notice failed, in the reader's language. The server sends the
+   * same stable code every other answer uses, and the screen owns the sentence.
+   */
+  reason(n: AppNotification): string {
+    const code = n.reasonCode;
+    if (!code) {
+      return '';
+    }
+    const key = `error.${code.toLowerCase()}`;
+    const text = this.translate.t(key);
+    return text === key ? '' : text;
   }
 
   private localized(n: AppNotification, field: 'title' | 'body'): string {

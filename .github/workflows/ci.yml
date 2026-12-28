@@ -72,7 +72,7 @@ jobs:
         run: |
           volume=$(docker volume ls -q --filter name=banking-secrets)
           [ -n "$volume" ] || { echo "FAIL no banking-secrets volume"; exit 1; }
-          for name in jwt_secret internal_service_token internal_notification_token; do
+          for name in jwt_secret internal_service_token internal_notification_token totp_secret_key; do
             size=$(docker run --rm -v "$volume:/secrets:ro" alpine:3.20 sh -c "wc -c < /secrets/$name")
             echo "$name: $size characters"
             [ "$size" -ge 32 ] || { echo "FAIL $name is too short to be a secret"; exit 1; }
@@ -135,6 +135,131 @@ jobs:
             echo "frontend attempt $i: HTTP $fcode"; sleep 5
           done
           [ "$fe" = "1" ]
+      - name: Prove account lookup cannot be walked, and transfers to another customer still work
+        run: |
+          set -euo pipefail
+          GW=http://localhost:8888
+
+          # Sign-in takes the email; the username is no longer the identifier.
+          token_of() {
+            local body token
+            for attempt in $(seq 1 10); do
+              body=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+                -d "{\"email\":\"$1\",\"password\":\"Passw0rd!123\"}")
+              token=$(printf '%s' "$body" | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('accessToken') or '')" 2>/dev/null || true)
+              if [ -n "$token" ]; then echo "$token"; return 0; fi
+              echo "sign-in for $1 not accepted yet (attempt $attempt): $body" >&2
+              sleep 3
+            done
+            return 1
+          }
+
+          customer_of() {
+            python3 -c "import base64,json,sys; token=sys.argv[1].split('.')[1]; token+='='*(-len(token)%4); print(json.loads(base64.urlsafe_b64decode(token))['cid'])" "$1"
+          }
+
+          register() {
+            curl -s -o /dev/null -X POST "$GW/user-service/api/v1/auth/register" -H "Content-Type: application/json" \
+              -d "{\"fullName\":\"$1\",\"username\":\"$2\",\"email\":\"$2@example.com\",\"password\":\"Passw0rd!123\"}" || true
+          }
+
+          open_account() {
+            local number=""
+            for attempt in $(seq 1 24); do
+              number=$(curl -s -X POST "$GW/account-service/api/v1/accounts" -H "Authorization: Bearer $1" \
+                -H "Content-Type: application/json" \
+                -d "{\"customerId\":$2,\"balance\":1000,\"accountType\":\"$3\"}" \
+                | python3 -c "import sys,json;body=json.load(sys.stdin);print((body.get('data') or {}).get('accountNumber') or '')" 2>/dev/null || true)
+              if [ -n "$number" ]; then echo "$number"; return 0; fi
+              echo "account service not answering yet (attempt $attempt)" >&2
+              sleep 5
+            done
+            echo "FAIL could not open an account for customer $2" >&2
+            return 1
+          }
+
+          # The account service is proven from inside the compose network, so the proof does not depend on
+          # which service ports the host publishes: a container on the same network reaches it by name.
+          NETWORK=$(docker inspect -f '{{range $key, $value := .NetworkSettings.Networks}}{{$key}}{{"\n"}}{{end}}' banking-account | head -1)
+          [ -n "$NETWORK" ] || { echo "FAIL could not find the compose network"; exit 1; }
+          in_network() {
+            docker run --rm --network "$NETWORK" curlimages/curl:8.10.1 "$@"
+          }
+
+          register "CI Payee" cipayee
+          payer_token=$(token_of ci@example.com)
+          payer_customer=$(customer_of "$payer_token")
+          payee_token=$(token_of cipayee@example.com)
+          payee_customer=$(customer_of "$payee_token")
+          payer_account=$(open_account "$payer_token" "$payer_customer" SAVINGS)
+          payee_account=$(open_account "$payee_token" "$payee_customer" SAVINGS)
+          echo "payer account $payer_account, payee account $payee_account"
+          payer_account_id=$(curl -s -H "Authorization: Bearer $payer_token" \
+            "$GW/account-service/api/v1/accounts/customer/$payer_customer" \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['id'])")
+
+          # A customer's account opens empty now: the opening balance is the bank's decision, so the
+          # money the proof moves arrives through the bank's own deposit flow.
+          echo "--- the payer is funded through the deposit flow ---"
+          deposited=$(curl -s -X POST "$GW/transaction-service/api/v1/transactions/deposit" \
+            -H "Authorization: Bearer $payer_token" -H "Content-Type: application/json" \
+            -H "Idempotency-Key: ci-lookup-proof-deposit-$payer_customer" \
+            -d "{\"accountId\":$payer_account_id,\"amount\":100,\"description\":\"Funding for the lookup proof\"}")
+          echo "$deposited"
+          python3 -c "import json,sys; body=json.loads(sys.argv[1]); assert body.get('success') is True, body; print('ok   payer funded:', body['data'].get('balanceAfterTransaction'))" "$deposited"
+
+          payee_balance_before=$(curl -s -H "Authorization: Bearer $payee_token" \
+            "$GW/account-service/api/v1/accounts/customer/$payee_customer" \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['balance'])")
+          echo "payee balance before: $payee_balance_before"
+
+          echo "--- an anonymous lookup straight at the account service, from inside the network ---"
+          anon=$(in_network -s -w "\n%{http_code}" "http://account:8082/api/v1/accounts/resolve/$payee_account")
+          echo "$anon"
+          anon_code=$(printf '%s' "$anon" | tail -1)
+          [ "$anon_code" = "401" ] || { echo "FAIL anonymous lookup answered $anon_code"; exit 1; }
+          echo "ok   anonymous lookup refused with $anon_code"
+
+          echo "--- a signed-in lookup gets a masked answer ---"
+          curl -s -H "Authorization: Bearer $payer_token" \
+            "$GW/account-service/api/v1/accounts/resolve/$payee_account" -o masked.json
+          cat masked.json; echo
+          python3 -c "import json,sys; raw=open('masked.json').read(); data=json.loads(raw)['data']; assert sorted(data)==['active','lastFour','maskedName'], data; assert data['lastFour']==sys.argv[1][-4:], data; assert data['maskedName'] and '*' in data['maskedName'], data; assert sys.argv[1] not in raw, 'the full account number came back'; assert 'iban' not in raw.lower(), 'an IBAN came back'; print('ok   masked lookup:', data)" "$payee_account"
+
+          echo "--- the bank's own lookup is closed to callers without the secret ---"
+          internal=$(in_network -s -w "\n%{http_code}" "http://account:8082/api/v1/accounts/internal/resolve/$payee_account")
+          echo "$internal"
+          internal_code=$(printf '%s' "$internal" | tail -1)
+          [ "$internal_code" = "403" ] || { echo "FAIL internal lookup answered $internal_code without the secret"; exit 1; }
+          echo "ok   internal lookup refused with $internal_code"
+
+          echo "--- a beneficiary of another customer can still be saved ---"
+          curl -s -X POST "$GW/transaction-service/api/v1/beneficiaries" -H "Authorization: Bearer $payer_token" \
+            -H "Content-Type: application/json" \
+            -d "{\"accountNumber\":\"$payee_account\",\"nickname\":\"CI payee\"}" -o beneficiary.json
+          cat beneficiary.json; echo
+          python3 -c "import json; body=json.load(open('beneficiary.json')); assert body.get('success') is True, body; assert body['data']['accountNumber'], body; print('ok   beneficiary saved against', body['data']['accountNumber'])"
+
+          echo "--- a transfer to that other customer completes and the money lands ---"
+          curl -s -X POST "$GW/transaction-service/api/v1/transactions/transfer-to-account" -H "Authorization: Bearer $payer_token" \
+            -H "Content-Type: application/json" \
+            -d "{\"fromAccountId\":$payer_account_id,\"toAccountNumber\":\"$payee_account\",\"amount\":25,\"description\":\"Cross-customer proof\"}" -o transfer.json
+          cat transfer.json; echo
+          python3 -c "import json; data=json.load(open('transfer.json'))['data']; assert data.get('transactionStatus')=='COMPLETED', data; print('ok   transfer completed:', data.get('referenceNumber'), data.get('transactionStatus'))"
+          payee_balance_after=$(curl -s -H "Authorization: Bearer $payee_token" \
+            "$GW/account-service/api/v1/accounts/customer/$payee_customer" \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['balance'])")
+          python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-25.0) < 0.001, (before, after); print('ok   the payee went from', before, 'to', after, 'with the 25')" "$payee_balance_before" "$payee_balance_after"
+
+          echo "--- the lookup ceiling stops a walk ---"
+          limited=0
+          for attempt in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $payer_token" \
+              "$GW/account-service/api/v1/accounts/resolve/$payee_account")
+            if [ "$code" = "429" ]; then limited=1; break; fi
+          done
+          [ "$limited" = "1" ] || { echo "FAIL 30 lookups in a row were all answered"; exit 1; }
+          echo "ok   the ceiling answered 429 on lookup $attempt"
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -249,6 +374,97 @@ jobs:
           assert any(r.startswith('Sign-in refused') for r in reasons), reasons
           print('ok   failed sign-ins audited with the identifier and the reason:', len(failures))
           PY
+      - name: Prove two-step sign-in needs the password and stores no readable key
+        run: |
+          api=http://localhost:8888/user-service/api/v1/auth
+          curl -s -o /dev/null -X POST "$api/register" -H "Content-Type: application/json" \
+            -d '{"fullName":"Two Step","email":"citotp@example.com","password":"Passw0rd!123"}'
+          token=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
+            -d '{"email":"citotp@example.com","password":"Passw0rd!123"}' \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          [ -n "$token" ]
+
+          echo "--- a live token alone cannot start an enrolment ---"
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/setup" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{}')
+          echo "setup without the password -> HTTP $status $(cat body.json)"
+          [ "$status" = "400" ] && grep -q TOTP_PASSWORD_REQUIRED body.json
+
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/setup" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d '{"password":"NotThePassword1!"}')
+          echo "setup with a wrong password -> HTTP $status $(cat body.json)"
+          [ "$status" = "401" ] && grep -q TOTP_PASSWORD_INVALID body.json
+
+          secret=$(curl -s -X POST "$api/totp/setup" -H "Authorization: Bearer $token" \
+            -H "Content-Type: application/json" -d '{"password":"Passw0rd!123"}' \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['secret'])")
+          echo "setup with the password -> a ${#secret}-character key"
+          [ "${#secret}" -ge 16 ]
+
+          echo "--- the key is sealed in the database ---"
+          stored=$(docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d userdb -tAc \
+            "select totp_secret from users where email = 'citotp@example.com'")
+          echo "stored value: $stored"
+          [ "$stored" != "$secret" ] || { echo "FAIL the setup key is stored in plaintext"; exit 1; }
+          case "$stored" in
+            v1:*) echo "ok   the stored key carries the sealed prefix" ;;
+            *) echo "FAIL the stored key is not sealed"; exit 1 ;;
+          esac
+          echo "$stored" | grep -q "$secret" && { echo "FAIL the stored value contains the key"; exit 1; } || true
+
+          code=$(SECRET="$secret" python3 - <<'PY'
+          import base64, hashlib, hmac, os, struct, time
+          key = base64.b32decode(os.environ['SECRET'] + '=' * (-len(os.environ['SECRET']) % 8))
+          digest = hmac.new(key, struct.pack('>Q', int(time.time()) // 30), hashlib.sha1).digest()
+          offset = digest[-1] & 0x0f
+          print('%06d' % ((struct.unpack('>I', digest[offset:offset + 4])[0] & 0x7fffffff) % 1000000))
+          PY
+          )
+
+          echo "--- enrolling needs the password as well ---"
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/enable" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d "{\"code\":\"$code\"}")
+          echo "enable without the password -> HTTP $status $(cat body.json)"
+          [ "$status" = "400" ] && grep -q TOTP_PASSWORD_REQUIRED body.json
+
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/enable" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d "{\"code\":\"$code\",\"password\":\"NotThePassword1!\"}")
+          echo "enable with a wrong password -> HTTP $status $(cat body.json)"
+          [ "$status" = "401" ] && grep -q TOTP_PASSWORD_INVALID body.json
+
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/enable" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d "{\"code\":\"$code\",\"password\":\"Passw0rd!123\"}")
+          echo "enable with the password -> HTTP $status $(cat body.json)"
+          [ "$status" = "200" ]
+
+          echo "--- the sealed key still opens the account ---"
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/login" \
+            -H "Content-Type: application/json" \
+            -d "{\"email\":\"citotp@example.com\",\"password\":\"Passw0rd!123\",\"totpCode\":\"$code\"}")
+          echo "sign in with a code from the enrolled authenticator -> HTTP $status $(cat body.json)"
+          [ "$status" = "200" ] || { echo "FAIL the sealed key no longer opens the account"; exit 1; }
+
+          echo "--- turning it off needs the password too ---"
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/disable" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d "{\"code\":\"$code\"}")
+          echo "disable without the password -> HTTP $status $(cat body.json)"
+          [ "$status" = "400" ] && grep -q TOTP_PASSWORD_REQUIRED body.json
+
+          status=$(curl -s -o body.json -w "%{http_code}" -X POST "$api/totp/disable" \
+            -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            -d "{\"code\":\"$code\",\"password\":\"Passw0rd!123\"}")
+          echo "disable with the password -> HTTP $status $(cat body.json)"
+          [ "$status" = "200" ]
+          left=$(docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d userdb -tAc \
+            "select coalesce(totp_secret, 'gone') from users where email = 'citotp@example.com'")
+          [ "$left" = "gone" ] || { echo "FAIL the key survived a disable: $left"; exit 1; }
+          echo "ok   two-step sign-in is bound and unbound only by someone who knows the password"
+
       - name: Upload journey screenshots
         if: always()
         uses: actions/upload-artifact@v4

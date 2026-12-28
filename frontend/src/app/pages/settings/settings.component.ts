@@ -50,17 +50,22 @@ import { NoticeComponent } from '../../core/notice.component';
         {{ (profile?.totpEnabled ? 'settings.twofaOn' : 'settings.twofaOff') | t }}
       </span>
     </p>
-    <button *ngIf="!profile?.totpEnabled && !totpSetup" (click)="startSetup()">{{ 'settings.twofaSetup' | t }}</button>
+    <label *ngIf="!profile?.totpEnabled">{{ 'settings.twofaPassword' | t }}
+      <input type="password" [(ngModel)]="totpPassword" autocomplete="current-password"></label>
+    <button *ngIf="!profile?.totpEnabled && !totpSetup" (click)="startSetup()"
+      [disabled]="!totpPassword">{{ 'settings.twofaSetup' | t }}</button>
     <div *ngIf="totpSetup">
       <p class="muted">{{ 'settings.twofaScan' | t }}</p>
       <img *ngIf="qrDataUrl" [src]="qrDataUrl" alt="TOTP QR code" class="qr">
       <p class="muted small-text">{{ totpSetup.secret }}</p>
       <label>{{ 'settings.twofaCode' | t }}<input [(ngModel)]="totpCode" maxlength="6"></label>
-      <button (click)="enableTotp()" [disabled]="totpCode.length !== 6">{{ 'settings.enable' | t }}</button>
+      <button (click)="enableTotp()" [disabled]="totpCode.length !== 6 || !totpPassword">{{ 'settings.enable' | t }}</button>
     </div>
     <div *ngIf="profile?.totpEnabled">
+      <label>{{ 'settings.twofaPassword' | t }}
+        <input type="password" [(ngModel)]="totpPassword" autocomplete="current-password"></label>
       <label>{{ 'settings.twofaCode' | t }}<input [(ngModel)]="totpCode" maxlength="6"></label>
-      <button (click)="disableTotp()" [disabled]="totpCode.length !== 6">{{ 'settings.disable' | t }}</button>
+      <button (click)="disableTotp()" [disabled]="totpCode.length !== 6 || !totpPassword">{{ 'settings.disable' | t }}</button>
     </div>
     <app-notice kind="success" *ngIf="totpMsg">{{ totpMsg | t }}</app-notice>
     <app-notice kind="error" *ngIf="totpError">{{ totpError | t }}</app-notice>
@@ -147,6 +152,7 @@ export class SettingsComponent implements OnInit {
   totpSetup: { secret: string; otpAuthUrl: string } | null = null;
   qrDataUrl = '';
   totpCode = '';
+  totpPassword = '';
   totpMsg = '';
   totpError = '';
   events: AuditEvent[] = [];
@@ -203,7 +209,7 @@ export class SettingsComponent implements OnInit {
 
   startSetup() {
     this.totpError = '';
-    this.banking.totpSetup().subscribe(setup => {
+    this.banking.totpSetup(this.totpPassword).subscribe(setup => {
       this.totpSetup = setup;
       QRCode.toDataURL(setup.otpAuthUrl, { width: 220 })
         .then(url => this.qrDataUrl = url)
@@ -214,12 +220,13 @@ export class SettingsComponent implements OnInit {
   enableTotp() {
     this.totpError = '';
     this.totpMsg = '';
-    this.banking.totpEnable(this.totpCode).subscribe({
+    this.banking.totpEnable(this.totpCode, this.totpPassword).subscribe({
       next: () => {
         this.totpMsg = 'settings.twofaEnabled';
         this.totpSetup = null;
         this.qrDataUrl = '';
         this.totpCode = '';
+        this.totpPassword = '';
         this.refreshProfile();
       },
       error: e => this.totpError = errorKey(e)
@@ -229,10 +236,11 @@ export class SettingsComponent implements OnInit {
   disableTotp() {
     this.totpError = '';
     this.totpMsg = '';
-    this.banking.totpDisable(this.totpCode).subscribe({
+    this.banking.totpDisable(this.totpCode, this.totpPassword).subscribe({
       next: () => {
         this.totpMsg = 'settings.twofaDisabled';
         this.totpCode = '';
+        this.totpPassword = '';
         this.refreshProfile();
       },
       error: e => this.totpError = errorKey(e)

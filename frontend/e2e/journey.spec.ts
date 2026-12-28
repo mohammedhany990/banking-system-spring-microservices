@@ -10,6 +10,51 @@ const USER = {
   password: 'Journey!234',
 };
 const ADMIN = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
+const PAYEE = {
+  fullName: 'Journey Payee',
+  username: `payee${RUN}`,
+  email: `payee${RUN}@example.com`,
+  password: 'Payee!2345',
+};
+
+/** The customer id the token carries, so a second customer's account can be opened for the transfer tests. */
+function customerIdFromToken(token: string): number {
+  const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+  return payload.cid;
+}
+
+/** A second customer, so a transfer can go to somebody who is not the person making it. */
+async function openSecondCustomerAccount(base: string): Promise<string> {
+  const ctx = await request.newContext();
+  try {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const registered = await ctx.post(`${base}/user-service/api/v1/auth/register`, { data: PAYEE, timeout: 15000 });
+      if ([200, 201, 409].includes(registered.status())) {
+        const login = await ctx.post(`${base}/user-service/api/v1/auth/login`,
+          { data: { email: PAYEE.email, password: PAYEE.password }, timeout: 15000 });
+        if (login.ok()) {
+          const token = (await login.json()).data.accessToken;
+          const opened = await ctx.post(`${base}/account-service/api/v1/accounts`, {
+            headers: { Authorization: `Bearer ${token}` },
+            data: { customerId: customerIdFromToken(token), balance: 0, accountType: 'SAVINGS' },
+            timeout: 15000,
+          });
+          const body = await opened.json();
+          if (body?.data?.accountNumber) {
+            console.log('second customer account: ' + body.data.accountNumber);
+            return body.data.accountNumber as string;
+          }
+        }
+      }
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  } finally {
+    await ctx.dispose();
+  }
+  throw new Error('The second customer account could not be opened');
+}
+
+let payeeAccountNumber = '';
 
 // The bank judges "today" on its own calendar (banking.bank-zone, Africa/Cairo unless the stack
 // says otherwise), not on the runner's UTC clock. A date this journey sends has to be worked out
@@ -221,9 +266,12 @@ test.beforeAll(async () => {
     await new Promise(r => setTimeout(r, 10000));
   }
   if (!up) { throw new Error('Stack did not come up in time'); }
+  payeeAccountNumber = await openSecondCustomerAccount(base);
 });
 
 test('complete banking journey', async ({ page }) => {
+  // The dated-transfer proof below waits for the real scheduler, which runs once a minute.
+  test.setTimeout(420000);
   page.on('request', request => {
     if (request.url().includes('/transfer-limits')) {
       console.log('limits ' + request.method() + ' ' + (request.postData() ?? ''));
@@ -695,6 +743,22 @@ test('complete banking journey', async ({ page }) => {
   expect(new Set(recentTexts).size).toBeGreaterThan(1);
   await shot(page, '02b-dashboard-recent');
 
+  // 5j. The route a payer uses for somebody who is not saved yet: typing the account number.
+  //     The money goes to another customer, so the receiver's own record has to be found, and
+  //     the code step is turned back off first so this step is about the route itself.
+  await page.goto('/transfer-limits');
+  await page.getByLabel('Ask me for a code emailed to me before every transfer').uncheck();
+  await page.getByRole('button', { name: 'Save limits' }).click();
+  await expect(page.getByText('Transfer limits saved.')).toBeVisible();
+  await page.goto('/transfer');
+  await page.getByRole('button', { name: 'To an account number' }).click();
+  await page.getByLabel('Destination account number').fill(payeeAccountNumber);
+  await page.getByLabel('Amount').fill('30');
+  await page.getByLabel('Description').fill('To another customer');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer completed.')).toBeVisible();
+  await shot(page, '06f-transfer-to-number');
+
   // 6. Cards: issue and freeze
   await page.goto('/cards');
   await page.getByRole('button', { name: 'Submit' }).click();
@@ -1031,6 +1095,57 @@ test('complete banking journey', async ({ page }) => {
   await page.unroute('**/notification-service/api/v1/notifications/inbox');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.panel.notif').first()).toBeVisible({ timeout: 15000 });
+  // --- 8b. A dated transfer that cannot go out must not fail silently ---
+  // The customer's story: rent dated for a day the balance could not cover. The scheduler runs
+  // once a minute, so this waits for the real run instead of pretending the attempt happened.
+  await page.goto('/transfer-limits');
+  await page.getByLabel('Daily limit').fill('1000000');
+  await page.getByLabel('Monthly limit').fill('1000000');
+  await page.getByRole('button', { name: 'Save limits' }).click();
+  await expect(page.getByText('Transfer limits saved.')).toBeVisible();
+  // The bank's day, not the runner's: the service refuses a date before today at the bank, and
+  // the container is on UTC, so a late-evening run would otherwise date the transfer yesterday.
+  const rentDate = await page.evaluate(() =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()));
+  await page.goto('/transfer');
+  // Any account but the one the money leaves from: the account the screen picks first is not
+  // always the same one, so the destination is the first one whose number is not the sender's.
+  const fromText = await page.getByLabel('From').evaluate(select =>
+    (select as HTMLSelectElement).options[(select as HTMLSelectElement).selectedIndex].text);
+  const fromNumber = (fromText.match(/\d{17}/) ?? [''])[0];
+  const destinationTexts = await page.getByLabel('To').locator('option')
+    .evaluateAll(options => options.map(option => option.textContent ?? ''));
+  const otherAccount = destinationTexts.findIndex(text => !!text.trim() && !text.includes(fromNumber));
+  await page.getByLabel('To').selectOption({ index: otherAccount < 0 ? 0 : otherAccount });
+  await page.getByLabel('Amount').fill('250000');
+  await page.getByLabel('Description').fill('Rent beyond the balance');
+  await page.getByLabel('Send later').check();
+  await page.getByLabel('Date').fill(rentDate);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Transfer scheduled for that date.')).toBeVisible();
+  const rentRow = () => page.locator('.row-between', { hasText: 'Rent beyond the balance' });
+  for (let i = 0; i < 24; i++) {
+    await page.goto('/transfer');
+    if (await rentRow().locator('.badge.off', { hasText: 'Failed' }).count() > 0) {
+      break;
+    }
+    await page.waitForTimeout(5000);
+  }
+  await expect(rentRow().locator('.badge.off', { hasText: 'Failed' })).toBeVisible();
+  await expect(rentRow().getByText('Did not go out: There is not enough money in the account.')).toBeVisible();
+  await shot(page, '09d-scheduled-transfer-failed');
+  // and the customer is told why, in the language they are reading
+  await page.goto('/notifications');
+  await expect(page.getByText('Scheduled transfer did not go out').first()).toBeVisible();
+  await expect(page.getByText('Reason: There is not enough money in the account.').first()).toBeVisible();
+  await setLanguage(page, 'العربية');
+  await expect(page.getByText('التحويل المجدول لم يُرسل').first()).toBeVisible();
+  await expect(page.getByText('السبب: الرصيد في الحساب لا يكفي.').first()).toBeVisible();
+  await setLanguage(page, 'English');
+  // The notice this step caused is read before the step ends: the journey asserts further on that
+  // nothing is left unread, and that assertion is about the inbox this step found, not this one.
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(page.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
 
   // 9. Standing orders: create, verify, stop
 
@@ -1175,6 +1290,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 12. Two-factor setup with a real TOTP code
   await page.goto('/settings');
+  await page.getByLabel('Confirm with your password').fill(USER.password);
   await page.getByRole('button', { name: 'Set up 2FA' }).click();
   await expect(page.locator('img.qr')).toBeVisible();
   const secret = (await page.locator('.small-text').first().innerText()).trim();

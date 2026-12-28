@@ -46,6 +46,10 @@ public class Notification {
     @Column(name = "type", nullable = false)
     private NotificationType type;
 
+    /** The code behind a payment failure, so a screen can say the reason in the reader's language. */
+    @Column(name = "reason_code")
+    private String reasonCode;
+
     @Column(name = "is_read", nullable = false)
     private boolean read;
 
