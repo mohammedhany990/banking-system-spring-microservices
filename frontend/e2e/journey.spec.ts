@@ -287,8 +287,10 @@ test('complete banking journey', async ({ page }) => {
   const completedNotice = page.locator('app-notice', { hasText: 'Transfer completed.' });
   await expect(completedNotice).toBeVisible();
   const completedClose = completedNotice.getByRole('button', { name: 'Dismiss' });
+  // Walk the tab order from the form's own field, the way a keyboard user would.
+  await page.getByLabel('Description').focus();
   let reachedByTab = false;
-  for (let press = 0; press < 25 && !reachedByTab; press++) {
+  for (let press = 0; press < 12 && !reachedByTab; press++) {
     await page.keyboard.press('Tab');
     reachedByTab = await completedClose.evaluate(el => el === document.activeElement);
   }
