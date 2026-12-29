@@ -451,11 +451,6 @@ public class TransactionService {
      * is answered from the ledger instead of being charged a second time.
      */
     public void executeBillDebit(Long customerId, Long accountId, BigDecimal amount, String description,
-            String idempotencyKey) {
-        executeBillDebit(customerId, accountId, amount, description, null, null, null, idempotencyKey);
-    }
-
-    public void executeBillDebit(Long customerId, Long accountId, BigDecimal amount, String description,
             String descriptionCode, String billerName, String billReference, String idempotencyKey) {
         if (billDebitApplied(customerId, idempotencyKey)) {
             log.info("The bill debit {} on account {} is already in the ledger", idempotencyKey, accountId);
