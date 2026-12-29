@@ -5,6 +5,7 @@ import { AdminService, AdminAuditEntry, AdminLoan, AdminAccount, AdminSummary } 
 import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
+import { AuditDetailPipe } from '../core/audit-detail.pipe';
 import { errorKey } from '../core/api-error';
 import { NoticeComponent } from '../core/notice.component';
 
@@ -15,7 +16,7 @@ import { NoticeComponent } from '../core/notice.component';
 @Component({
   selector: 'app-admin-overview',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, RouterModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
+  imports: [NoticeComponent, CommonModule, RouterModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe, AuditDetailPipe],
   template: `
   <h1>{{ 'adm.title' | t }}</h1>
 
@@ -65,7 +66,7 @@ import { NoticeComponent } from '../core/notice.component';
           <td>{{ e.occurredAt | localDate:'datetime' }}</td>
           <td>{{ e.actorUsername }}</td>
           <td>{{ e.action | label:'audit' }}</td>
-          <td>{{ e.details }}</td>
+          <td>{{ e.details | auditDetail }}</td>
         </tr>
       </tbody>
     </table>
