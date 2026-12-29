@@ -632,7 +632,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Send later').check();
   await page.getByLabel('Date').fill(laterDate);
   await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByText('You ask for a code on every transfer, so a dated transfer is not available. Send it now instead.')).toBeVisible();
+  await expect(page.getByText('A dated transfer cannot carry the code this one needs. Send it now instead.')).toBeVisible();
 
   // 5k. Crediting someone else's account is refused, and a transfer to them still works
   {
@@ -678,6 +678,15 @@ test('complete banking journey', async ({ page }) => {
       data: { customerId: otherCustomerId, accountType: 'CURRENT', balance: 0, active: true }
     });
     expect(byStaff.status()).toBe(403);
+
+    // a transfer over the bank's ceiling needs the code even though this customer never asked
+    const overCeiling = await steal.post('/transaction-service/api/v1/transactions/transfer-to-account', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { fromAccountId: mine.id, toAccountNumber: otherAccount.accountNumber, amount: 30000,
+              description: 'Over the ceiling' }
+    });
+    expect(overCeiling.status()).toBe(422);
+    expect((await overCeiling.json()).code).toBe('TRANSFER_CONFIRMATION_REQUIRED');
 
     // this customer's own token must not be able to add money to that account
     const token = await page.evaluate(() => localStorage.getItem('accessToken'));
