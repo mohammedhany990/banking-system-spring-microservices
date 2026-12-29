@@ -774,7 +774,10 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 [dir='rtl'] .account-type,
 [dir='rtl'] .tx-type,
 [dir='rtl'] .badge,
-[dir='rtl'] .tag { letter-spacing: 0; }
+/* The console shells set their own .tag rule in a component stylesheet, and Angular injects that
+   after this file. Two classes here, so the Arabic reset wins on specificity, not on order. */
+[dir='rtl'] .admin-bar .tag,
+[dir='rtl'] .op-bar .tag { letter-spacing: 0; }
 [dir='rtl'] .bc-network,
 [dir='rtl'] .bc-demo,
 [dir='rtl'] .stat-label,
