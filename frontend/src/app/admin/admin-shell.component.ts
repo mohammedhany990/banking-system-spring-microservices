@@ -44,7 +44,7 @@ import { ThemeService } from '../core/theme.service';
   </div>`,
   styles: [`
     .admin { min-height: 100vh; background: var(--bg); color: var(--text); }
-    .admin-bar { display: flex; align-items: center; gap: 12px; padding: 12px 22px; background: var(--ink); color: #fff; }
+    .admin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 16px; background: var(--ink); color: #fff; }
     .mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: var(--brand); }
     .name { font-weight: 700; letter-spacing: .2px; }
     .tag { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; padding: 3px 8px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; opacity: .9; }
@@ -55,6 +55,14 @@ import { ThemeService } from '../core/theme.service';
     .admin-nav a { padding: 13px 12px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; border-bottom: 2px solid transparent; }
     .admin-nav a.on { color: var(--brand); border-bottom-color: var(--brand); }
     .admin-body { padding: 22px; max-width: 1180px; margin: 0 auto; }
+    @media (max-width: 640px) {
+      .admin-bar { padding: 8px 12px; gap: 4px 6px; }
+      .tag { display: none; }
+      .plain { font-size: 13px; padding: 5px 6px; }
+      .admin-body { padding: 14px; }
+      .admin-nav { padding: 0 8px; }
+      .admin-nav a { padding: 11px 8px; font-size: 13px; }
+    }
     :host ::ng-deep h1 { font-size: 22px; margin: 0 0 16px; }
     :host ::ng-deep h2 { font-size: 16px; margin: 0 0 12px; }
     :host ::ng-deep .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
