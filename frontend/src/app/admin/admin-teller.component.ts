@@ -52,7 +52,7 @@ import { NoticeComponent } from '../core/notice.component';
           <th>{{ 'adm.number' | t }}</th><th>{{ 'adm.type' | t }}</th><th>{{ 'adm.balance' | t }}</th><th></th>
         </tr></thead>
         <tbody>
-          <tr *ngFor="let a of customerAccounts" [class.picked]="account && account.id === a.id">
+          <tr *ngFor="let a of customerAccounts" [class.picked]="!!account && account.id === a.id">
             <td class="num">{{ a.accountNumber | acctNo }}</td>
             <td>{{ a.accountType | label:'accountType' }}</td>
             <td class="num">{{ a.balance | money }}</td>
