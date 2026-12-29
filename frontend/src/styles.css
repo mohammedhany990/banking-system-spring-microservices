@@ -23,7 +23,7 @@
   --brand-soft: #eae9fd;
   --on-brand: #ffffff;
   /* The first stop is as light as it can be with a white label on it: #7c5cff was 4.35:1 at 12.8px. */
-  --grad: linear-gradient(135deg, #6a48f5 0%, #5b4be8 48%, #2f6df6 100%);
+  --grad: linear-gradient(135deg, #6a48f5 0%, #5b4be8 48%, #2b60e8 100%);
   --grad-soft: linear-gradient(135deg, rgba(124, 92, 255, .14), rgba(47, 109, 246, .14));
 
   --accent: #0a9e6a;
@@ -71,7 +71,7 @@
   --brand-strong: #aaa4ff;
   --brand-soft: #241f56;
   /* Same reason as the light theme: a white label on the gradient is the smallest text in the card. */
-  --grad: linear-gradient(135deg, #7d55ee 0%, #5b4be8 48%, #2f6df6 100%);
+  --grad: linear-gradient(135deg, #7d55ee 0%, #5b4be8 48%, #2b60e8 100%);
   --grad-soft: linear-gradient(135deg, rgba(157, 123, 255, .16), rgba(77, 141, 255, .16));
 
   --accent: #34d399;
@@ -524,11 +524,11 @@ select {
   content: '';
   position: absolute;
   width: 190px; height: 190px; border-radius: 50%;
-  background: rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .08);
   top: -90px; inset-inline-end: -50px;
 }
 .stat-card.total .stat-label { color: #fff; font-weight: 700; font-size: .8rem; letter-spacing: .015em; }
-.stat-card.total .stat-value span { color: rgba(255, 255, 255, .8); }
+.stat-card.total .stat-value span { color: #fff; opacity: 1; }
 .stat-label { font-size: .78rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
 .stat-value {
   font-size: 1.75rem; font-weight: 750; letter-spacing: -.02em; margin-top: 6px;
@@ -621,7 +621,7 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; margin-top: 14px; }
 .bank-card {
   position: relative; overflow: hidden;
-  background: linear-gradient(135deg, #1b1450 0%, #4f46e5 55%, #2f6df6 100%);
+  background: linear-gradient(135deg, #1b1450 0%, #4f46e5 55%, #2b60e8 100%);
   color: #fff;
   border-radius: 22px;
   padding: 24px;
@@ -654,7 +654,7 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 }
 .bc-number { font-size: 1.22rem; letter-spacing: .12em; margin: 14px 0 12px; font-weight: 600; font-feature-settings: 'tnum' 1; }
 .bc-meta { display: flex; justify-content: space-between; font-size: .84rem; opacity: .92; }
-.bc-demo { margin-top: 6px; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: #ffe7a3; opacity: .95; }
+.bc-demo { margin-top: 6px; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: #fff; opacity: 1; }
 .bc-meta.muted { color: #d9e0f5; opacity: 1; margin-top: 4px; }
 .bc-actions { margin-top: 16px; padding-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;
   border-top: 1px solid rgba(255, 255, 255, .18); }
@@ -772,6 +772,7 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 [dir='rtl'] .tx-type,
 [dir='rtl'] .badge,
 [dir='rtl'] .tag { letter-spacing: 0; }
+[dir='rtl'] .acct-link,
 [dir='rtl'] .bc-network,
 [dir='rtl'] .bc-demo,
 [dir='rtl'] .stat-label,
@@ -791,7 +792,8 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
    dark theme's pale muted grey lands on the white sheet at 2.6:1. */
 .statement-page {
   --text: #16183a; --muted: #4a4d6b; --border: #e6e8f4; --border-strong: #d7dbec;
-  --surface: #ffffff; --surface-2: #f3f5fc; --danger: #b42318;
+  --surface: #ffffff; --surface-2: #f3f5fc; --danger: #b42318; --danger-text: #b42318;
+  --accent-text: #04784f;
   background: #fff; color: #16183a; border-radius: 14px; padding: 34px 38px;
   box-shadow: var(--shadow-md); margin-bottom: 18px;
 }

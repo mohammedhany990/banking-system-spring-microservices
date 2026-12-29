@@ -67,10 +67,10 @@ import { NoticeComponent } from '../../core/notice.component';
   styles: [`
     .state-toggle {
       display: inline-flex; align-items: center; gap: 8px; width: auto;
-      background: var(--accent-soft); color: var(--accent); border: 1px solid transparent;
+      background: var(--accent-soft); color: var(--accent-text); border: 1px solid transparent;
       border-radius: 999px; padding: 5px 12px; font-size: .78rem; font-weight: 650; cursor: pointer;
     }
-    .state-toggle.off { background: var(--danger-soft); color: var(--danger); }
+    .state-toggle.off { background: var(--danger-soft); color: var(--danger-text); }
     .state-toggle .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
     .state-toggle .action { color: var(--muted); font-weight: 600; }
     .state-toggle .action::before { content: '·'; margin-inline-end: 6px; }
@@ -78,7 +78,7 @@ import { NoticeComponent } from '../../core/notice.component';
     .application { padding: 10px 0; border-top: 1px solid var(--border); }
     .application:first-of-type { border-top: none; }
     .application.declined { color: var(--danger); }
-    .badge.pending { background: var(--accent-soft); color: var(--accent); }
+    .badge.pending { background: var(--accent-soft); color: var(--accent-text); }
   `]
 })
 export class AccountsComponent implements OnInit {
