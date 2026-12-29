@@ -14,8 +14,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
   standalone: true,
   template: `
     <input type="text" inputmode="numeric" autocomplete="off"
-           [placeholder]="placeholder" [value]="text" (change)="commit($event)"
-           [attr.aria-label]="placeholder">
+           [placeholder]="placeholder" [value]="text" (change)="commit($event)">
   `
 })
 export class DateFieldComponent {
