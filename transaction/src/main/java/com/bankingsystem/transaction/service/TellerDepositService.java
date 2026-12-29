@@ -79,9 +79,10 @@ public class TellerDepositService {
 
         com.bankingsystem.transaction.dto.CustomerDto customer = asBank(() -> bankMoney.customer(account.getCustomerId()));
         String operator = CallerIdentity.username();
-        String narration = request.getNarration() == null || request.getNarration().isBlank()
-                ? "Deposit of " + MoneyText.amount(request.getAmount()) + " EGP in " + label(request.getSource())
-                : request.getNarration().trim();
+        boolean ownNarration = request.getNarration() != null && !request.getNarration().isBlank();
+        String narration = ownNarration
+                ? request.getNarration().trim()
+                : "Deposit of " + MoneyText.amount(request.getAmount()) + " EGP in " + label(request.getSource());
 
         Transaction reserved;
         try {
@@ -92,6 +93,11 @@ public class TellerDepositService {
                     .type(TransactionType.DEPOSIT)
                     .direction(TransactionDirection.IN)
                     .description(narration)
+                    // The bank's own sentence is written from these on screen and on the printed
+                    // statement; a teller's own words are his, and are printed as he wrote them.
+                    .descriptionCode(ownNarration ? null : "teller_deposit")
+                    .descriptionParam(ownNarration ? null : MoneyText.amount(request.getAmount()))
+                    .descriptionParam2(ownNarration ? null : request.getSource().name())
                     .transactionDate(LocalDateTime.now())
                     .referenceNumber(newReference())
                     .idempotencyKey(idempotencyKey)

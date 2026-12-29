@@ -85,7 +85,7 @@ interface StatementPage {
       <tbody>
         <tr *ngFor="let row of sheet.rows">
           <td>{{ row.date | localDate:'datetime' }}</td>
-          <td>{{ row.description || (row.type | label:'txnType') }}
+          <td>{{ described(row) }}
             <div class="muted" *ngIf="row.source">{{ row.source | label:'txnSource' }} · {{ row.sourceReference }}</div>
           </td>
           <td class="num">{{ row.reference | acctNo }}</td>
@@ -208,4 +208,33 @@ export class StatementComponent implements OnInit {
     if (!date) { return null; }
     return `${date}T${endOfDay ? '23:59:59' : '00:00:00'}`;
   }
+  /**
+   * What the row says it was. The bank's own rows carry the code and the values behind the
+   * sentence, so it is written here in the language the customer is reading; a row written before
+   * that, or a teller's own words, print as they were stored.
+   */
+  described(row: StatementLine): string {
+    const fallback = row.description || this.translate.t(`txnType.${(row.type || '').toLowerCase()}`);
+    if (!row.descriptionCode) {
+      return fallback;
+    }
+    const key = `txn.${row.descriptionCode}`;
+    const sentence = this.translate.t(key);
+    if (sentence === key) {
+      return fallback;
+    }
+    return sentence
+      .replace('{0}', row.descriptionParam ?? '')
+      .replace('{1}', this.sourceLabel(row.descriptionParam2) ?? '');
+  }
+
+  private sourceLabel(code: string | null | undefined): string | null {
+    if (!code) {
+      return null;
+    }
+    const key = `txnSource.${code.toLowerCase()}`;
+    const text = this.translate.t(key);
+    return text === key ? code : text;
+  }
+
 }

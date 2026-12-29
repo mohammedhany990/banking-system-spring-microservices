@@ -31,6 +31,13 @@ public class StatementLine {
 
     private String description;
 
+    /** The code and values the description is written from, when the row carries them. */
+    private String descriptionCode;
+
+    private String descriptionParam;
+
+    private String descriptionParam2;
+
     private String source;
 
     private String sourceReference;

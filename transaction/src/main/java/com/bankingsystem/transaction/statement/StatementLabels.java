@@ -37,6 +37,12 @@ final class StatementLabels {
             "CHEQUE", "شيك",
             "INCOMING_TRANSFER", "تحويل وارد");
 
+    private static final Map<String, String> NARRATION_EN = Map.of(
+            "teller_deposit", "Deposit of {0} EGP in {1}");
+
+    private static final Map<String, String> NARRATION_AR = Map.of(
+            "teller_deposit", "إيداع بمبلغ {0} ج.م عن طريق {1}");
+
     private static final Map<String, String> STATUSES_EN = Map.of(
             "PENDING", "Pending",
             "COMPLETED", "Completed",
@@ -135,6 +141,23 @@ final class StatementLabels {
 
     String type(String value) {
         return value == null ? "" : types.getOrDefault(value, value);
+    }
+
+    /**
+     * The row's own sentence in the language the statement is printed in, when the row carries the
+     * code and the values for it; null when it does not, and the stored sentence is printed instead.
+     */
+    static String narration(StatementLanguage language, String code, String first, String second) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        Map<String, String> table = language == StatementLanguage.AR ? NARRATION_AR : NARRATION_EN;
+        String sentence = table.get(code.trim().toLowerCase(java.util.Locale.ROOT));
+        if (sentence == null) {
+            return null;
+        }
+        return sentence.replace("{0}", first == null ? "" : first)
+                .replace("{1}", second == null ? "" : second);
     }
 
     static String source(StatementLanguage language, String value) {

@@ -77,6 +77,10 @@ export interface StatementLine {
   status: string;
   direction: string;
   description: string | null;
+  /** The code and values the description is written from, when the row carries them. */
+  descriptionCode?: string | null;
+  descriptionParam?: string | null;
+  descriptionParam2?: string | null;
   source: string | null;
   sourceReference: string | null;
   operator: string | null;

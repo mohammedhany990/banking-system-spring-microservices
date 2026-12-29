@@ -54,6 +54,20 @@ public class Transaction {
     @Size(max = 250)
     private String description;
 
+    /**
+     * The sentence behind the description, as a code and the values it is written around, so a
+     * statement can print it in the reader's language. Empty on rows written before this existed,
+     * which keep their composed sentence.
+     */
+    @Column(name = "description_code")
+    private String descriptionCode;
+
+    @Column(name = "description_param")
+    private String descriptionParam;
+
+    @Column(name = "description_param2")
+    private String descriptionParam2;
+
     private Long relatedAccountId;
 
     /** The account on the other side of a transfer, recorded when the row is written. */
