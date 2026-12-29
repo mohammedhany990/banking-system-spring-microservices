@@ -57,7 +57,7 @@ import { NoticeComponent } from '../../core/notice.component';
           <td class="num" dir="ltr">{{ r.reference }}</td>
           <td class="num">{{ r.accountNumber }}</td>
           <td>{{ r.leaves }}</td>
-          <td><span class="badge" [class.off]="r.status === 'REJECTED' || r.status === 'CANCELLED'">{{ r.status | label:'chequeBookStatus' }}</span></td>
+          <td><span class="badge" [class.off]="r.status === 'REJECTED' || r.status === 'CANCELLED'" [class.muted]="r.status === 'PENDING'">{{ r.status | label:'chequeBookStatus' }}</span></td>
           <td class="num">{{ r.submittedAt | localDate:'datetime' }}</td>
           <td>
             <button class="link" *ngIf="r.status === 'SUBMITTED' || r.status === 'APPROVED'" (click)="cancelChequeBook(r.id)">{{ 'common.cancel' | t }}</button>
@@ -84,10 +84,14 @@ import { NoticeComponent } from '../../core/notice.component';
       <label>{{ 'requests.ticket.subject' | t }}
         <input type="text" maxlength="200" [(ngModel)]="ticketSubject">
       </label>
+    </div>
+    <div class="form-row">
       <label class="wide">{{ 'requests.ticket.description' | t }}
         <textarea rows="5" maxlength="2000" [(ngModel)]="ticketDescription"></textarea>
         <span class="small-text muted">{{ ticketDescription.length }}/2000</span>
       </label>
+    </div>
+    <div class="row-actions">
       <button class="inline-btn" (click)="openTicket()" [disabled]="!ticketSubject || !ticketDescription">{{ 'requests.ticket.open' | t }}</button>
     </div>
     <app-notice kind="success" *ngIf="ticketMessage">{{ ticketMessage | t }}</app-notice>

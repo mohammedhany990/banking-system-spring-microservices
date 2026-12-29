@@ -22,13 +22,19 @@
   --brand-strong: #4338ca;
   --brand-soft: #eae9fd;
   --on-brand: #ffffff;
-  --grad: linear-gradient(135deg, #7c5cff 0%, #5b4be8 48%, #2f6df6 100%);
+  /* The first stop is as light as it can be with a white label on it: #7c5cff was 4.35:1 at 12.8px. */
+  --grad: linear-gradient(135deg, #6a48f5 0%, #5b4be8 48%, #2f6df6 100%);
   --grad-soft: linear-gradient(135deg, rgba(124, 92, 255, .14), rgba(47, 109, 246, .14));
 
   --accent: #0a9e6a;
   --accent-soft: #dcf5ea;
   --danger: #d92d20;
   --danger-soft: #feeceb;
+  /* The two colours above fill a chip; a word in them has to carry 4.5:1 on the page and on the
+     soft chip as well, which the fill colour does not. These are the same hues, dark enough to read. */
+  --accent-text: #04784f;
+  --danger-text: #b42318;
+  --on-danger: #ffffff;
   --warn: #b45309;
   --warn-soft: #fdf1de;
   --info-soft: #e8edfe;
@@ -63,13 +69,19 @@
   --brand: #8f86ff;
   --brand-strong: #aaa4ff;
   --brand-soft: #241f56;
-  --grad: linear-gradient(135deg, #9d7bff 0%, #6c62f5 48%, #4d8dff 100%);
+  /* Same reason as the light theme: a white label on the gradient is the smallest text in the card. */
+  --grad: linear-gradient(135deg, #7d55ee 0%, #5b4be8 48%, #2f6df6 100%);
   --grad-soft: linear-gradient(135deg, rgba(157, 123, 255, .16), rgba(77, 141, 255, .16));
 
   --accent: #34d399;
   --accent-soft: #0f3527;
   --danger: #f97066;
   --danger-soft: #3d1719;
+  /* On the dark page the fill colours already read as text (9.1:1 and 6.4:1 on the surface), and
+     the pale red needs dark ink on it rather than white. */
+  --accent-text: #34d399;
+  --danger-text: #f97066;
+  --on-danger: #2a0f0d;
   --warn: #f5b453;
   --warn-soft: #3a2a10;
   --info-soft: #1b2452;
@@ -114,8 +126,8 @@ p { margin: 6px 0; }
   font-weight: 500;
   border: 1px solid transparent;
 }
-.error { color: var(--danger); background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 25%, transparent); }
-.success { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+.error { color: var(--danger-text); background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 25%, transparent); }
+.success { color: var(--accent-text); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
 .info { color: var(--info-text); background: var(--info-soft); border-color: color-mix(in srgb, var(--info-text) 22%, transparent); }
 
 /* ---------- dismissible notices: an X and a throw, one behaviour everywhere ---------- */
@@ -181,7 +193,7 @@ button.link {
   box-shadow: none; font-weight: 600; border-radius: 8px;
 }
 button.link:hover:not(:disabled) { background: var(--brand-soft); filter: none; transform: none; }
-button.link.danger { color: var(--danger); }
+button.link.danger { color: var(--danger-text); }
 button.link.danger:hover:not(:disabled) { background: var(--danger-soft); }
 button.link.light { color: var(--ink-text); }
 button.link.light:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: #fff; }
@@ -448,18 +460,30 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .table tbody tr { transition: background .12s ease; }
 .table tbody tr:hover { background: var(--surface-2); }
 .table tbody tr:last-child td { border-bottom: 0; }
-.neg { color: var(--danger); }
-.amount-pos { color: var(--accent); }
+/* A table wider than the screen scrolls inside the card that holds it. The page itself never
+   scrolls sideways on a phone. */
+.panel:has(> .table), .statement-page:has(> .table) { overflow-x: auto; }
+.neg { color: var(--danger-text); }
+.amount-pos { color: var(--accent-text); }
 
 .badge {
   display: inline-flex; align-items: center; gap: 6px;
-  background: var(--accent-soft); color: var(--accent);
+  background: var(--accent-soft); color: var(--accent-text);
   font-size: .72rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase;
   padding: 4px 11px; border-radius: 999px;
 }
-.badge.off { background: var(--danger-soft); color: var(--danger); }
+.badge.off { background: var(--danger-soft); color: var(--danger-text); }
+/* A state that is neither good nor broken: waiting, or cancelled by the customer. */
+.badge.muted { background: var(--surface-2); color: var(--muted); }
 .pager { display: flex; align-items: center; gap: 12px; justify-content: center; margin-top: 14px; }
 .pager button { width: auto; }
+
+/* The statements page shows what it is about to download, so the page is not an empty form. */
+.preview {
+  display: flex; align-items: center; gap: 28px; flex-wrap: wrap;
+  margin-top: 16px; padding: 16px 18px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r);
+}
 
 /* ---------- stat cards ---------- */
 .stat-row { display: flex; gap: 14px; flex-wrap: wrap; margin: 18px 0; }
@@ -488,7 +512,7 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   background: rgba(255, 255, 255, .14);
   top: -90px; inset-inline-end: -50px;
 }
-.stat-card.total .stat-label { color: rgba(255, 255, 255, .82); }
+.stat-card.total .stat-label { color: #fff; font-weight: 700; font-size: .8rem; letter-spacing: .015em; }
 .stat-card.total .stat-value span { color: rgba(255, 255, 255, .8); }
 .stat-label { font-size: .78rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
 .stat-value {
@@ -533,13 +557,13 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .tx-row:last-child { border-bottom: 0; }
 .tx-type {
   font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-  color: var(--accent); background: var(--accent-soft);
+  color: var(--accent-text); background: var(--accent-soft);
   border-radius: 7px; padding: 4px 9px;
 }
-.tx-type.neg { color: var(--danger); background: var(--danger-soft); }
+.tx-type.neg { color: var(--danger-text); background: var(--danger-soft); }
 .tx-msg { flex: 1; font-size: .9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tx-amount { font-weight: 700; color: var(--accent); font-feature-settings: 'tnum' 1; }
-.tx-amount.neg { color: var(--danger); }
+.tx-amount { font-weight: 700; color: var(--accent-text); font-feature-settings: 'tnum' 1; }
+.tx-amount.neg { color: var(--danger-text); }
 
 /* ---------- tabs (segmented) ---------- */
 .tabs {
@@ -715,6 +739,7 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 }
 @media (max-width: 480px) {
   .panel { padding: 16px; }
+  .statement-page { padding: 22px 18px; }
   .tx-msg { white-space: normal; }
   .user-name { display: none; }
   .topbar { gap: 8px; padding: 8px 12px; }
@@ -730,11 +755,30 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 [dir='rtl'] .table th { text-align: right; letter-spacing: 0; }
 [dir='rtl'] .account-type,
 [dir='rtl'] .tx-type,
-[dir='rtl'] .badge { letter-spacing: 0; }
+[dir='rtl'] .badge,
+[dir='rtl'] .bc-network,
+[dir='rtl'] .bc-demo,
+[dir='rtl'] .stat-label,
+[dir='rtl'] .stat-value,
+[dir='rtl'] .balance,
+[dir='rtl'] .auth-headline,
+[dir='rtl'] .section-title,
+[dir='rtl'] .account-number { letter-spacing: 0; }
+/* The cards screen's labels live in a component stylesheet, so these two carry enough weight to win there. */
+[dir='rtl'] .card-panel .control-label,
+[dir='rtl'] .demo-panel .demo-tag,
+[dir='rtl'] .stat-card.total .stat-label { letter-spacing: 0; }
 .tx-amount, .amount-cell { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
 /* Statement sheet: a page you can hand to someone, printed or saved as PDF by the browser. */
-.statement-page { background: #fff; color: #16183a; border-radius: 14px; padding: 34px 38px; box-shadow: var(--shadow); margin-bottom: 18px; }
+/* It is paper, so it keeps its white page and its own light ink in both themes. Without this the
+   dark theme's pale muted grey lands on the white sheet at 2.6:1. */
+.statement-page {
+  --text: #16183a; --muted: #4a4d6b; --border: #e6e8f4; --border-strong: #d7dbec;
+  --surface: #ffffff; --surface-2: #f3f5fc; --danger: #b42318;
+  background: #fff; color: #16183a; border-radius: 14px; padding: 34px 38px;
+  box-shadow: var(--shadow-md); margin-bottom: 18px;
+}
 .statement-page .statement-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .statement-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; border-bottom: 2px solid #e6e8f4; padding-bottom: 18px; }
 .statement-head h1 { margin: 0 0 4px; font-size: 1.5rem; }
@@ -749,9 +793,34 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 .print-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .print-bar a.inline-btn { text-decoration: none; display: inline-flex; align-items: center; }
 
+/* Six columns do not fit a phone, and a sheet that scrolls sideways cuts the figures mid-glyph.
+   Below the phone breakpoint each movement becomes a small stack: date and description, then the
+   amount and the balance it left, then the reference and the status. The printout keeps the table. */
+.cell-label { display: none; }
+@media screen and (max-width: 640px) {
+  .statement-table thead { display: none; }
+  .statement-table, .statement-table tbody { display: block; }
+  .statement-table tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .statement-table tbody tr:last-child { border-bottom: 0; }
+  .statement-table td { display: block; padding: 0; border: 0; }
+  .statement-table td:nth-child(1) { grid-column: 1; grid-row: 1; font-weight: 650; white-space: nowrap; }
+  .statement-table td:nth-child(2) { grid-column: 2; grid-row: 1; }
+  .statement-table td:nth-child(4) { grid-column: 1; grid-row: 2; font-weight: 700; }
+  .statement-table td:nth-child(5) { grid-column: 2; grid-row: 2; text-align: end; }
+  .statement-table td:nth-child(3) { grid-column: 1; grid-row: 3; font-size: .76rem; color: var(--muted); }
+  .statement-table td:nth-child(6) { grid-column: 2; grid-row: 3; text-align: end; font-size: .76rem; color: var(--muted); }
+  .statement-table .cell-label { display: inline; font-size: .72rem; color: var(--muted); margin-inline-end: 6px; }
+}
+
 @media print {
   .no-print, .sidebar, .topbar, .mobile-nav { display: none !important; }
-  .statement-page { box-shadow: none; border-radius: 0; padding: 0; margin: 0; }
+  .statement-page { box-shadow: none; border-radius: 0; padding: 0; margin: 0; overflow: visible; }
   .statement-page.page-break { break-after: page; page-break-after: always; }
   .statement-table tr { break-inside: avoid; page-break-inside: avoid; }
   body { background: #fff; }
