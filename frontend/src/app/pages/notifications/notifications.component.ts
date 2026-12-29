@@ -28,7 +28,7 @@ import { NoticeComponent } from '../../core/notice.component';
         <strong>{{ title(n) }}</strong>
         <div class="muted small-text">{{ n.createdAt | localDate:'datetime' }}</div>
         <p>{{ body(n) }}</p>
-        <p class="neg small-text" *ngIf="reason(n)">{{ 'notifications.reason' | t }}: {{ reason(n) }}</p>
+        <p class="neg small-text" *ngIf="reasonLine(n)">{{ 'notifications.reason' | t }}: {{ reasonLine(n) }}</p>
       </div>
       <button class="link" *ngIf="!n.read" (click)="markRead(n.id)">{{ 'notifications.markRead' | t }}</button>
     </div>
@@ -108,6 +108,15 @@ export class NotificationsComponent implements OnInit {
    * Why the payment behind the notice failed, in the reader's language. The server sends the
    * same stable code every other answer uses, and the screen owns the sentence.
    */
+  /**
+   * The reason on a notice, on its own line. It is a different voice from the bank's sentence - the
+   * operator wrote it - so it never runs on from the sentence in the same paragraph.
+   */
+  reasonLine(n: AppNotification): string {
+    const words = n.params && n.params['reason'] ? String(n.params['reason']).trim() : '';
+    return words || this.reason(n);
+  }
+
   reason(n: AppNotification): string {
     const code = n.reasonCode;
     if (!code) {

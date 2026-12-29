@@ -152,7 +152,7 @@ import { NoticeComponent } from '../core/notice.component';
             <ng-container *ngIf="d.status === 'COMPLETED' && !d.reversalOf">
               <input [(ngModel)]="reasons[d.transactionId]" [name]="'reason' + d.transactionId"
                      [placeholder]="'adm.reasonHint' | t">
-              <button class="action danger" (click)="reverse(d)" [disabled]="reversing">{{ 'adm.teller.reverse' | t }}</button>
+              <button class="action danger" (click)="askReverse(d)" [disabled]="reversing">{{ 'adm.teller.reverse' | t }}</button>
             </ng-container>
             <span class="muted" *ngIf="d.reversalOf">{{ 'adm.teller.reversalOf' | t }} {{ d.reversalOf }}</span>
           </td>
@@ -160,6 +160,19 @@ import { NoticeComponent } from '../core/notice.component';
       </tbody>
     </table></div>
     <p class="muted" *ngIf="deposits.length === 0">{{ 'adm.teller.noPostings' | t }}</p>
+    <div class="confirm" *ngIf="pendingReversal">
+      <strong>{{ 'adm.teller.confirmReverse' | t }}</strong>
+      <dl>
+        <dt>{{ 'adm.amount' | t }}</dt><dd class="num">{{ pendingReversal.amount | money }}</dd>
+        <dt>{{ 'adm.teller.account' | t }}</dt><dd class="num">{{ account?.accountNumber | acctNo }}</dd>
+        <dt>{{ 'adm.teller.reference' | t }}</dt><dd class="num">{{ pendingReversal.reference }}</dd>
+        <dt>{{ 'adm.teller.entry' | t }}</dt><dd class="num">{{ pendingReversal.entryNumber }}</dd>
+        <dt>{{ 'adm.reason' | t }}</dt><dd>{{ pendingReason }}</dd>
+      </dl>
+      <p class="muted">{{ 'adm.teller.confirmReverseHint' | t }}</p>
+      <button class="action danger" (click)="reverse(pendingReversal)" [disabled]="reversing">{{ 'common.confirm' | t }}</button>
+      <button class="action" (click)="cancelReverse()" [disabled]="reversing">{{ 'common.cancel' | t }}</button>
+    </div>
     <p class="error" *ngIf="reverseError">{{ reverseError | t }}</p>
     <p class="success" *ngIf="reversed">{{ reversed | t }}</p>
   </div>`,
@@ -177,6 +190,10 @@ import { NoticeComponent } from '../core/notice.component';
     }
     .receipt dd { margin: 0; }
     .postings td.num { white-space: nowrap; }
+    .confirm { margin-top: 14px; border: 1px solid var(--danger, #b42318); border-radius: 12px; padding: 12px 16px; background: var(--surface-2); }
+    .confirm dl { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 6px 16px; margin: 8px 0; font-size: 14px; }
+    .confirm dt { color: var(--muted); }
+    .confirm dd { margin: 0; }
   `]
 })
 export class AdminTellerComponent implements OnInit {
@@ -205,6 +222,8 @@ export class AdminTellerComponent implements OnInit {
   deposits: TellerDeposit[] = [];
   reasons: Record<string, string> = {};
   reversing = false;
+  pendingReversal: TellerDeposit | null = null;
+  pendingReason = '';
   reverseError = '';
   reversed = '';
 
@@ -336,10 +355,26 @@ export class AdminTellerComponent implements OnInit {
     });
   }
 
-  reverse(deposit: TellerDeposit) {
+  /** A reversal takes money back out of an account, so the row is read back before it is posted. */
+  askReverse(deposit: TellerDeposit) {
     const reason = (this.reasons[deposit.transactionId] || '').trim();
     this.reverseError = '';
     this.reversed = '';
+    if (!reason) {
+      this.reverseError = 'adm.reasonRequired';
+      return;
+    }
+    this.pendingReason = reason;
+    this.pendingReversal = deposit;
+  }
+
+  cancelReverse() {
+    this.pendingReversal = null;
+    this.pendingReason = '';
+  }
+
+  reverse(deposit: TellerDeposit) {
+    const reason = this.pendingReason.trim();
     if (!reason) {
       this.reverseError = 'adm.reasonRequired';
       return;
@@ -350,6 +385,8 @@ export class AdminTellerComponent implements OnInit {
         this.reversing = false;
         this.reversed = 'adm.teller.reversed';
         this.reasons[deposit.transactionId] = '';
+        this.pendingReversal = null;
+        this.pendingReason = '';
         this.reloadAccount();
         this.loadDeposits();
         this.loadTreasury();
