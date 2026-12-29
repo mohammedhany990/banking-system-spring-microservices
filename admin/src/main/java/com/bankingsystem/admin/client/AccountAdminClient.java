@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import com.bankingsystem.admin.dto.AccountApplicationView;
 import com.bankingsystem.admin.dto.AccountView;
 import com.bankingsystem.admin.dto.DecisionRequest;
 import com.bankingsystem.contract.ApiResponse;
@@ -17,11 +18,14 @@ import com.bankingsystem.contract.AuditEntryDto;
 @FeignClient(name = "account-service", path = "/api/v1/admin/accounts")
 public interface AccountAdminClient {
 
-    @GetMapping("/requests")
-    ApiResponse<List<AccountView>> pendingRequests();
+    @GetMapping("/applications")
+    ApiResponse<List<AccountApplicationView>> applications(@RequestParam(value = "status", required = false) String status);
 
-    @PostMapping("/{accountId}/decision")
-    ApiResponse<AccountView> decide(@PathVariable("accountId") Long accountId,
+    @PostMapping("/applications/{applicationId}/review")
+    ApiResponse<AccountApplicationView> startReview(@PathVariable("applicationId") Long applicationId);
+
+    @PostMapping("/applications/{applicationId}/decision")
+    ApiResponse<AccountApplicationView> decide(@PathVariable("applicationId") Long applicationId,
             @RequestBody DecisionRequest request);
 
     @GetMapping("/customer/{customerId}")

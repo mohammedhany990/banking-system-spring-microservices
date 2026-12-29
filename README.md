@@ -232,7 +232,7 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 
 **Admin area**
 
-- Its own backend and its own frame in the app: overview, account-opening requests with approve or reject, customer files with a status change, loan decisions, the audit log across services, and users with their role and status.
+- Its own backend and its own frame in the app: overview, the account applications a customer has submitted with a review step, an approval that opens the account and a rejection with the reason the customer reads, customer files with a status change, loan decisions, the audit log across services, and users with their role and status.
 - A route guard hides the pages, and the service that owns the row checks the role, so a customer who reaches the URL is refused by the service rather than shown an empty page.
 
 **Notifications**
@@ -273,7 +273,7 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 - **Card numbers use a reserved demo prefix (`09`).** They are Luhn-valid but cannot belong to a real card, and the app labels them as demo cards.
 - **Card payments are simulated through a labelled demo panel.** No card network is contacted. A customer never authorises their own payment in real life; the panel exists so the international-use and limit rules can be seen refusing and approving real server responses. Currency rates for it are fixed demo values in configuration, not a market feed.
 - **Bill payment is a fixed catalogue, not a payment network.** Money moves between rows in this database; no biller is contacted.
-- **The account-opening review is off by default.** `banking.account-opening.requires-review` is `false`, so an account is created `OPEN`; the `PENDING_REVIEW` path and the column exist, and the admin queue that would decide them does not yet.
+- **A customer cannot open an account; the bank opens it.** The customer submits an application with a full name, national ID, date of birth, address and contact, and the national ID's encoded date has to agree with the date of birth given. The application waits as `SUBMITTED`, an operator starts the review (`IN_REVIEW`), and only an approval creates the account and its number. A rejection carries a written reason the customer reads. The only creation path in the account service refuses anything that is not an approved application, so registration, a direct call and a retry all fail closed, and every state change is an audit row with the operator and the reason.
 - **Standing orders run hourly and scheduled transfers run once a minute**, so neither executes at a chosen second.
 - **Every service still listens on its own port inside the compose network.** Nothing outside can reach those ports, but anything already inside the network can, so the trust boundary is the compose network rather than the gateway alone.
 - **Eureka itself is unauthenticated.** The gateway no longer routes by what the registry says, so a rogue registration cannot take a customer's traffic; but the services still resolve each other through Eureka, and 8761 is published on the loopback interface. Requiring a credential there means passing `EUREKA_USERNAME` and `EUREKA_PASSWORD` to the registry and to every client in the compose file, which is a change to that file rather than to the services.

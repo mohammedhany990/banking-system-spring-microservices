@@ -174,18 +174,26 @@ jobs:
               -d "{\"fullName\":\"$1\",\"username\":\"$2\",\"email\":\"$2@example.com\",\"password\":\"Passw0rd!123\"}" || true
           }
 
+          # An account is opened by the bank, never by the customer: the customer applies, the
+          # administrator approves, and the approval is what creates the account and its number.
           open_account() {
-            local number=""
+            local token="$1" type="$2" national_id="$3" application="" number=""
             for attempt in $(seq 1 24); do
-              number=$(curl -s -X POST "$GW/account-service/api/v1/accounts" -H "Authorization: Bearer $1" \
-                -H "Content-Type: application/json" \
-                -d "{\"customerId\":$2,\"balance\":1000,\"accountType\":\"$3\"}" \
-                | python3 -c "import sys,json;body=json.load(sys.stdin);print((body.get('data') or {}).get('accountNumber') or '')" 2>/dev/null || true)
-              if [ -n "$number" ]; then echo "$number"; return 0; fi
+              application=$(curl -s -X POST "$GW/account-service/api/v1/accounts/applications" \
+                -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+                -d "{\"fullName\":\"CI Applicant\",\"nationalId\":\"$national_id\",\"dateOfBirth\":\"1990-01-01\",\"address\":\"1 CI Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"contactEmail\":\"ci@example.com\",\"accountType\":\"$type\"}" \
+                | python3 -c "import sys,json;body=json.load(sys.stdin);print((body.get('data') or {}).get('id') or '')" 2>/dev/null || true)
+              if [ -n "$application" ]; then
+                number=$(curl -s -X POST "$GW/account-service/api/v1/admin/accounts/applications/$application/decision" \
+                  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+                  -d '{"approved":true,"reason":"CI proof"}' \
+                  | python3 -c "import sys,json;body=json.load(sys.stdin);print((body.get('data') or {}).get('accountNumber') or '')" 2>/dev/null || true)
+                if [ -n "$number" ]; then echo "$number"; return 0; fi
+              fi
               echo "account service not answering yet (attempt $attempt)" >&2
               sleep 5
             done
-            echo "FAIL could not open an account for customer $2" >&2
+            echo "FAIL could not open an account for the applicant with national ID $national_id" >&2
             return 1
           }
 
@@ -202,8 +210,10 @@ jobs:
           payer_customer=$(customer_of "$payer_token")
           payee_token=$(token_of cipayee@example.com)
           payee_customer=$(customer_of "$payee_token")
-          payer_account=$(open_account "$payer_token" "$payer_customer" SAVINGS)
-          payee_account=$(open_account "$payee_token" "$payee_customer" SAVINGS)
+          ADMIN_TOKEN=$(token_of admin@admin.com)
+          export ADMIN_TOKEN
+          payer_account=$(open_account "$payer_token" SAVINGS 29001011234567)
+          payee_account=$(open_account "$payee_token" SAVINGS 29001019876543)
           echo "payer account $payer_account, payee account $payee_account"
           payer_account_id=$(curl -s -H "Authorization: Bearer $payer_token" \
             "$GW/account-service/api/v1/accounts/customer/$payer_customer" \

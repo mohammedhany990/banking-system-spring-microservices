@@ -17,6 +17,55 @@ const PAYEE = {
   password: 'Payee!2345',
 };
 
+const ADMIN_CREDENTIALS = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
+
+/** A national ID whose encoded date is the birth date given, as a 14-digit Egyptian ID carries it. */
+function nationalIdFor(birthDate: string): string {
+  const [year, month, day] = birthDate.split('-');
+  const century = year.startsWith('19') ? '2' : '3';
+  const serial = String(Math.floor(Math.random() * 9000) + 1000);
+  return `${century}${year.slice(2)}${month}${day}01${serial}${Math.floor(Math.random() * 10)}`;
+}
+
+async function adminTokenFor(ctx: APIRequestContext, base = ''): Promise<string> {
+  const login = await ctx.post(`${base}/user-service/api/v1/auth/login`,
+    { data: ADMIN_CREDENTIALS, timeout: 15000 });
+  const body = await login.json();
+  if (!body?.data?.accessToken) {
+    throw new Error('the administrator could not sign in: ' + JSON.stringify(body));
+  }
+  return body.data.accessToken as string;
+}
+
+/** The bank opens an account only after it has approved an application for it. */
+async function openAccount(ctx: APIRequestContext, token: string, accountType: string, admin: string,
+    base = ''): Promise<{ id: number; accountNumber: string; openingStatus: string; balance: number }> {
+  const birthDate = '1990-01-01';
+  const applied = await ctx.post(`${base}/account-service/api/v1/accounts/applications`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      fullName: 'Journey Applicant', nationalId: nationalIdFor(birthDate), dateOfBirth: birthDate,
+      address: '5 Journey Street', city: 'Cairo', contactPhone: '01000000000',
+      contactEmail: 'journey@example.com', accountType,
+    },
+    timeout: 15000,
+  });
+  const application = await applied.json();
+  if (!application?.data?.id) {
+    throw new Error('the application was refused: ' + JSON.stringify(application));
+  }
+  const decided = await ctx.post(
+    `${base}/account-service/api/v1/admin/accounts/applications/${application.data.id}/decision`,
+    { headers: { Authorization: `Bearer ${admin}` },
+      data: { approved: true, reason: 'Documents checked at the branch' }, timeout: 15000 });
+  const decision = await decided.json();
+  if (!decision?.data?.accountNumber) {
+    throw new Error('the approval was refused: ' + JSON.stringify(decision));
+  }
+  return { id: decision.data.accountId as number, accountNumber: decision.data.accountNumber as string,
+    openingStatus: decision.data.status as string, balance: 0 };
+}
+
 /** The customer id the token carries, so a second customer's account can be opened for the transfer tests. */
 function customerIdFromToken(token: string): number {
   const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
@@ -34,15 +83,11 @@ async function openSecondCustomerAccount(base: string): Promise<string> {
           { data: { email: PAYEE.email, password: PAYEE.password }, timeout: 15000 });
         if (login.ok()) {
           const token = (await login.json()).data.accessToken;
-          const opened = await ctx.post(`${base}/account-service/api/v1/accounts`, {
-            headers: { Authorization: `Bearer ${token}` },
-            data: { customerId: customerIdFromToken(token), balance: 0, accountType: 'SAVINGS' },
-            timeout: 15000,
-          });
-          const body = await opened.json();
-          if (body?.data?.accountNumber) {
-            console.log('second customer account: ' + body.data.accountNumber);
-            return body.data.accountNumber as string;
+          const admin = await adminTokenFor(ctx, base);
+          const account = await openAccount(ctx, token, 'SAVINGS', admin, base);
+          if (account.accountNumber) {
+            console.log('second customer account: ' + account.accountNumber);
+            return account.accountNumber as string;
           }
         }
       }
@@ -647,26 +692,18 @@ test('complete banking journey', async ({ page }) => {
       data: { email: `other${stamp}@example.com`, password: 'Other!2345' }
     });
     const otherToken = (await login.json()).data.accessToken;
-    const created = await other.post(`/account-service/api/v1/accounts`, {
-      headers: { Authorization: `Bearer ${otherToken}` },
-      data: { customerId: otherCustomerId, accountType: 'SAVINGS', balance: 0, active: true }
-    });
-    expect(created.ok()).toBeTruthy();
-    const otherAccount = (await created.json()).data;
+    const otherAdmin = await adminTokenFor(other);
+    const otherAccount = await openAccount(other, otherToken, 'SAVINGS', otherAdmin);
 
-    // an account opened by a customer opens empty, whatever balance the request asked for
-    const rich = await other.post('/account-service/api/v1/accounts', {
-      headers: { Authorization: `Bearer ${otherToken}` },
-      data: { customerId: otherCustomerId, accountType: 'CURRENT', balance: 1000000, active: true }
-    });
-    expect(rich.ok()).toBeTruthy();
-    expect(Number((await rich.json()).data.balance)).toBe(0);
+    // an account opened by the bank starts empty
+    const rich = await openAccount(other, otherToken, 'CURRENT', otherAdmin);
+    expect(rich.balance).toBe(0);
 
-    // a customer cannot open an account against someone else's customer id
+    // no customer opens an account directly: the account service refuses the creation path
     const mineToken = await page.evaluate(() => localStorage.getItem('accessToken'));
     const againstOther = await other.post('/account-service/api/v1/accounts', {
       headers: { Authorization: `Bearer ${mineToken}` },
-      data: { customerId: otherCustomerId, accountType: 'SAVINGS', balance: 0, active: true }
+      data: { applicationId: 1 },
     });
     expect(againstOther.status()).toBe(403);
 
@@ -675,9 +712,9 @@ test('complete banking journey', async ({ page }) => {
     const staffToken = (await staffLogin.json()).data.accessToken;
     const byStaff = await other.post('/account-service/api/v1/accounts', {
       headers: { Authorization: `Bearer ${staffToken}` },
-      data: { customerId: otherCustomerId, accountType: 'CURRENT', balance: 0, active: true }
+      data: { applicationId: 999999 },
     });
-    expect(byStaff.status()).toBe(403);
+    expect(byStaff.status()).toBe(404);
 
     // this customer's own token must not be able to add money to that account
     const token = await page.evaluate(() => localStorage.getItem('accessToken'));
@@ -1249,10 +1286,9 @@ test('complete banking journey', async ({ page }) => {
     baseURL: journeyBase,
     extraHTTPHeaders: { Authorization: 'Bearer ' + landlordLogin.data.accessToken },
   });
-  const landlordAccount = await (await landlordApi.post('/account-service/api/v1/accounts', {
-    data: { customerId: landlordLogin.data.customerId, balance: 0, accountType: 'SAVINGS', active: true },
-  })).json();
-  const landlordNumber: string = landlordAccount.data.accountNumber;
+  const landlordAdmin = await adminTokenFor(openApi);
+  const landlordAccount = await openAccount(landlordApi, landlordLogin.data.accessToken, 'SAVINGS', landlordAdmin);
+  const landlordNumber: string = landlordAccount.accountNumber;
   console.log('landlord account ' + landlordNumber + ' for customer ' + landlordLogin.data.customerId);
   await openApi.dispose();
   await landlordApi.dispose();

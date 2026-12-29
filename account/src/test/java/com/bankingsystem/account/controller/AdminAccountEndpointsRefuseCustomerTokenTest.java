@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.bankingsystem.account.config.AccountFailureAdvice;
+import com.bankingsystem.account.service.AccountApplicationService;
 import com.bankingsystem.account.service.AccountAuditTrail;
 import com.bankingsystem.account.service.AdminAccountService;
 import com.bankingsystem.security.IdentityFilter;
@@ -46,20 +47,25 @@ class AdminAccountEndpointsRefuseCustomerTokenTest {
     void setUp() {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new AdminAccountController(mock(AdminAccountService.class),
-                        mock(AccountAuditTrail.class)))
+                        mock(AccountApplicationService.class), mock(AccountAuditTrail.class)))
                 .setControllerAdvice(new AccountFailureAdvice(new SimpleMeterRegistry()))
                 .addFilters(new IdentityFilter(new TokenVerifier(SECRET)))
                 .build();
     }
 
     @Test
-    void pendingRequestsRefuseCustomerToken() throws Exception {
-        expectRefused(get("/api/v1/admin/accounts/requests"));
+    void applicationsRefuseCustomerToken() throws Exception {
+        expectRefused(get("/api/v1/admin/accounts/applications"));
+    }
+
+    @Test
+    void startReviewRefusesCustomerToken() throws Exception {
+        expectRefused(post("/api/v1/admin/accounts/applications/1/review"));
     }
 
     @Test
     void decisionRefusesCustomerToken() throws Exception {
-        expectRefused(json(post("/api/v1/admin/accounts/1/decision"),
+        expectRefused(json(post("/api/v1/admin/accounts/applications/1/decision"),
                 "{\"approved\":true,\"reason\":\"because\"}"));
     }
 

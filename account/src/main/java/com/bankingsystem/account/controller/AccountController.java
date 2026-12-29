@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.*;
 
 import com.bankingsystem.account.dto.AccountDto;
 import com.bankingsystem.account.dto.AccountResolutionDto;
-import com.bankingsystem.account.dto.CreateAccountRequest;
+import com.bankingsystem.account.dto.AccountOpeningRequest;
+import com.bankingsystem.account.service.AccountApplicationService;
 import com.bankingsystem.account.dto.AmountRequest;
 import com.bankingsystem.account.helper.InternalCallAuthorizer;
 import com.bankingsystem.contract.ApiResponse;
@@ -25,14 +26,16 @@ import lombok.RequiredArgsConstructor;
 public class AccountController {
     private final InternalCallToken internalCallToken;
     private final AccountService bankAccountService;
+    private final AccountApplicationService accountApplicationService;
     private final InternalCallAuthorizer internalCallAuthorizer;
 
     @PostMapping
-    public ResponseEntity<ApiResponse<AccountDto>> createAccount(@Valid @RequestBody CreateAccountRequest bankAccountDto) {
-        AccountDto createdAccount = bankAccountService.createAccount(bankAccountDto);
+    public ResponseEntity<ApiResponse<AccountDto>> openFromApprovedApplication(
+            @Valid @RequestBody AccountOpeningRequest request) {
+        AccountDto createdAccount = accountApplicationService.openFromApprovedApplication(request.getApplicationId());
         ApiResponse<AccountDto> response = ApiResponse.<AccountDto>builder()
                 .success(true)
-                .message("Bank account created successfully")
+                .message("Bank account opened from an approved application")
                 .data(createdAccount)
                 .build();
         return ResponseEntity.status(HttpStatus.CREATED).body(response);

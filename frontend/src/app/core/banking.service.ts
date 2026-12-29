@@ -15,6 +15,38 @@ export interface Account {
   decisionReason?: string;
 }
 
+export interface AccountApplication {
+  id: number;
+  customerId: number;
+  fullName: string;
+  nationalId: string;
+  dateOfBirth: string;
+  address: string;
+  city?: string;
+  contactPhone: string;
+  contactEmail?: string;
+  accountType: string;
+  status: string;
+  submittedAt: string;
+  reviewStartedAt?: string;
+  reviewedBy?: string;
+  decidedAt?: string;
+  decisionReason?: string;
+  accountId?: number;
+  accountNumber?: string;
+}
+
+export interface AccountApplicationInput {
+  fullName: string;
+  nationalId: string;
+  dateOfBirth: string;
+  address: string;
+  city?: string;
+  contactPhone: string;
+  contactEmail?: string;
+  accountType: string;
+}
+
 export interface TransactionItem {
   transactionId: string;
   accountId: number;
@@ -337,9 +369,12 @@ export class BankingService {
     return this.api.get<Account>(`/account-service/api/v1/accounts/${id}`);
   }
 
-  createAccount(customerId: number, accountType: string): Observable<Account> {
-    return this.api.post<Account>('/account-service/api/v1/accounts',
-      { customerId, accountType, balance: 0, active: true });
+  applyForAccount(application: AccountApplicationInput): Observable<AccountApplication> {
+    return this.api.post<AccountApplication>('/account-service/api/v1/accounts/applications', application);
+  }
+
+  myApplications(): Observable<AccountApplication[]> {
+    return this.api.get<AccountApplication[]>('/account-service/api/v1/accounts/applications');
   }
 
   setAccountActive(id: number, active: boolean): Observable<Account> {

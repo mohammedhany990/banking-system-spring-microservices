@@ -4,6 +4,7 @@ import { RegisterComponent } from './pages/register/register.component';
 import { ForgotPasswordComponent } from './pages/forgot-password/forgot-password.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { AccountsComponent } from './pages/accounts/accounts.component';
+import { AccountApplyComponent } from './pages/accounts/account-apply.component';
 import { AccountDetailComponent } from './pages/account-detail/account-detail.component';
 import { StatementComponent } from './pages/statement/statement.component';
 import { TransferComponent } from './pages/transfer/transfer.component';
@@ -56,6 +57,7 @@ export const routes: Routes = [
     children: [
       { path: '', component: DashboardComponent },
       { path: 'accounts', component: AccountsComponent },
+      { path: 'accounts/apply', component: AccountApplyComponent },
       { path: 'accounts/:id', component: AccountDetailComponent },
       { path: 'accounts/:id/statement', component: StatementComponent },
       { path: 'transfer', component: TransferComponent },

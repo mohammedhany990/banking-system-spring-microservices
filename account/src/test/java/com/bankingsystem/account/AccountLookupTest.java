@@ -53,8 +53,6 @@ class AccountLookupTest {
 
     private AccountService service(int lookupsPerMinute) {
         return new AccountService(repository,
-                new AccountNumberAllocator(repository, new AccountNumberGenerator()),
-                new AccountNumberGenerator(),
                 new AccountLookupRateLimiter(lookupsPerMinute),
                 new AccountMapper(),
                 customerClient,

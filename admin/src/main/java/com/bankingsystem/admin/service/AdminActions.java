@@ -8,6 +8,7 @@ import com.bankingsystem.admin.client.AccountAdminClient;
 import com.bankingsystem.admin.client.CustomerAdminClient;
 import com.bankingsystem.admin.client.LoanAdminClient;
 import com.bankingsystem.admin.client.UserAdminClient;
+import com.bankingsystem.admin.dto.AccountApplicationView;
 import com.bankingsystem.admin.dto.AccountView;
 import com.bankingsystem.admin.dto.CustomerStatusRequest;
 import com.bankingsystem.admin.dto.CustomerView;
@@ -65,14 +66,17 @@ public class AdminActions {
         return customer;
     }
 
-    public AccountView decideAccountOpening(Long accountId, DecisionRequest request) {
-        AuthenticatedCaller actor = AdminGate.require();
-        if (request.reason() == null || request.reason().isBlank()) {
-            throw new IllegalArgumentException("An account opening decision needs a reason the customer is told.");
+    public AccountApplicationView startAccountApplicationReview(Long applicationId) {
+        AdminGate.require();
+        return data(accountAdminClient.startReview(applicationId));
+    }
+
+    public AccountApplicationView decideAccountApplication(Long applicationId, DecisionRequest request) {
+        AdminGate.require();
+        if (Boolean.FALSE.equals(request.approved()) && (request.reason() == null || request.reason().isBlank())) {
+            throw new IllegalArgumentException("A rejection needs a reason, because the customer is told it.");
         }
-        // The account service records this action itself, with who, what and why; recording it here
-        // too would show one decision twice in the audit log.
-        return data(accountAdminClient.decide(accountId, request));
+        return data(accountAdminClient.decide(applicationId, request));
     }
 
     public LoanView decideLoan(Long loanId, DecisionRequest request) {
