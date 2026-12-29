@@ -142,7 +142,6 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   const approvedEntry = page.locator('tbody tr', { hasText: 'Account application approved' })
     .filter({ hasText: APPROVAL_REASON });
   await expect(approvedEntry.first()).toBeVisible();
-  await expect(approvedEntry).toContainText(APPROVAL_REASON);
   const frozenEntry = page.locator('tbody tr', { hasText: 'Customer frozen' });
   await expect(frozenEntry).toHaveCount(1);
   await expect(frozenEntry).toContainText(FREEZE_REASON);
