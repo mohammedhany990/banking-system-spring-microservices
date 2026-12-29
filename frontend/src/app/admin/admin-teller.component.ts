@@ -170,6 +170,10 @@ import { NoticeComponent } from '../core/notice.component';
     .receipt-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
     .receipt dl { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
     .receipt dt { color: var(--muted); }
+    @media (max-width: 440px) {
+      .receipt dl { grid-template-columns: 1fr; gap: 2px 0; }
+      .receipt dd { margin: 0 0 6px; }
+    }
     .receipt dd { margin: 0; }
   `]
 })

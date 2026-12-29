@@ -49,7 +49,7 @@ import { ThemeService } from '../core/theme.service';
     .name { font-weight: 700; letter-spacing: .2px; }
     .tag { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; padding: 3px 8px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; opacity: .9; }
     .spacer { flex: 1; }
-    .plain { background: none; border: 0; color: #dce3f5; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; padding: 6px 8px; border-radius: 8px; width: auto; box-shadow: none; }
+    .plain { background: none; border: 0; color: #dce3f5; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; padding: 6px 8px; border-radius: 8px; box-shadow: none; }
     .plain:hover { background: rgba(255,255,255,.12); }
     .admin-nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 18px; background: var(--surface); border-bottom: 1px solid var(--border); }
     .admin-nav a { padding: 13px 12px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; border-bottom: 2px solid transparent; }
@@ -74,7 +74,7 @@ import { ThemeService } from '../core/theme.service';
     :host ::ng-deep .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-strong); font-size: 12px; font-weight: 600; }
     :host ::ng-deep .badge.off { background: var(--danger-soft); color: var(--danger); }
     :host ::ng-deep .badge.ok { background: var(--accent-soft); color: var(--accent); }
-    :host ::ng-deep button.action { width: auto; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; box-shadow: none; }
+    :host ::ng-deep button.action { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; box-shadow: none; }
     :host ::ng-deep button.action:hover { border-color: var(--brand); color: var(--brand); }
     :host ::ng-deep button.action.danger:hover { border-color: var(--danger); color: var(--danger); }
     :host ::ng-deep label { display: block; margin: 8px 0; font-size: 13px; color: var(--muted); }

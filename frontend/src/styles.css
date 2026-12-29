@@ -168,6 +168,11 @@ button {
   box-shadow: var(--shadow-brand);
   transition: transform .15s ease, box-shadow .15s ease, filter .15s ease, background .15s ease, color .15s ease;
 }
+/* A button fills its form by default, which is right on a phone and wrong in the admin console:
+   an operator's controls sit in a row beside the data they act on, not under it. One rule here
+   beats a width override on every control an admin screen adds. */
+app-admin-shell button { width: auto; }
+
 button:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
 button:active:not(:disabled) { transform: translateY(0); }
 button:disabled { background: var(--surface-2); color: var(--muted); box-shadow: none; cursor: not-allowed; }
