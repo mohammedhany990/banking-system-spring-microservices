@@ -15,6 +15,7 @@ import { NoticeComponent } from '../../core/notice.component';
   standalone: true,
   imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, ProblemReferenceComponent],
   template: `
+  <p><a class="back-link muted" routerLink="/accounts">← {{ 'accounts.apply.cancel' | t }}</a></p>
   <h1>{{ 'accounts.apply.title' | t }}</h1>
   <p class="muted">{{ 'accounts.apply.hint' | t }}</p>
 
@@ -34,7 +35,7 @@ import { NoticeComponent } from '../../core/notice.component';
         </label>
         <label>{{ 'accounts.apply.type' | t }}
           <select name="accountType" [(ngModel)]="application.accountType" [disabled]="availableTypes.length === 0">
-            <option *ngFor="let type of availableTypes" [value]="type">{{ typeKey(type) | t }}</option>
+            <option *ngFor="let type of availableTypes" [value]="type">{{ type | label:'accountType' }}</option>
           </select>
         </label>
         <label>{{ 'accounts.apply.phone' | t }}
@@ -60,7 +61,6 @@ import { NoticeComponent } from '../../core/notice.component';
         <button class="inline-btn" type="submit" [disabled]="sending || availableTypes.length === 0">
           {{ 'accounts.apply.submit' | t }}
         </button>
-        <a class="inline-btn ghost" routerLink="/accounts">{{ 'accounts.apply.cancel' | t }}</a>
       </div>
       <app-problem-reference></app-problem-reference>
     </form>
@@ -68,7 +68,7 @@ import { NoticeComponent } from '../../core/notice.component';
   styles: [`
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
     .form-grid .wide { grid-column: 1 / -1; }
-    .inline-btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .back-link { display: inline-block; white-space: nowrap; text-decoration: none; }
   `]
 })
 export class AccountApplyComponent implements OnInit {
@@ -96,10 +96,6 @@ export class AccountApplyComponent implements OnInit {
   get availableTypes(): string[] {
     const held = new Set(this.accounts.map(a => a.accountType));
     return AccountApplyComponent.OPENABLE.filter(type => !held.has(type));
-  }
-
-  typeKey(type: string): string {
-    return `accounts.${type.toLowerCase()}`;
   }
 
   ngOnInit() {

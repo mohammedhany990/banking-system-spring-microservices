@@ -51,6 +51,7 @@ import { ThemeService } from '../core/theme.service';
     .mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: var(--brand); flex: 0 0 auto; }
     .name { font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
     .tag { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; padding: 3px 9px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; white-space: nowrap; flex: 0 0 auto; }
+    :host-context([dir='rtl']) .tag { letter-spacing: normal; }
     .spacer { flex: 1 1 auto; }
     .operator { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
     .operator .avatar { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, .16); font-size: 12px; font-weight: 700; flex: 0 0 auto; }
@@ -76,7 +77,7 @@ import { ThemeService } from '../core/theme.service';
     :host ::ng-deep .table td { padding: 9px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
     :host ::ng-deep .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--info-text); font-size: 12px; font-weight: 600; }
     :host ::ng-deep .badge.off { background: var(--danger-soft); color: var(--danger-text); }
-    :host ::ng-deep .badge.ok { background: var(--accent-soft); color: var(--accent); }
+    :host ::ng-deep .badge.ok { background: var(--accent-soft); color: var(--accent-text); }
     :host ::ng-deep button.action, :host ::ng-deep a.action { width: auto; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; box-shadow: none; display: inline-block; }
     :host ::ng-deep button.action:hover, :host ::ng-deep a.action:hover { border-color: var(--brand); color: var(--brand); filter: none; transform: none; }
     :host ::ng-deep button.action.primary, :host ::ng-deep a.action.primary { border-color: var(--brand); background: var(--brand); color: #fff; }
@@ -85,8 +86,8 @@ import { ThemeService } from '../core/theme.service';
     :host ::ng-deep button.action.danger:hover { border-color: var(--danger); color: var(--danger); }
     :host ::ng-deep label { display: block; margin: 8px 0; font-size: 13px; color: var(--muted); }
     :host ::ng-deep input, :host ::ng-deep select { width: 100%; padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: 9px; font: inherit; background: var(--surface); color: var(--text); }
-    :host ::ng-deep .error { color: var(--danger); font-size: 13px; margin-top: 8px; }
-    :host ::ng-deep .success { color: var(--accent); font-size: 13px; margin-top: 8px; }
+    :host ::ng-deep .error { color: var(--danger-text); font-size: 13px; margin-top: 8px; }
+    :host ::ng-deep .success { color: var(--accent-text); font-size: 13px; margin-top: 8px; }
     :host ::ng-deep .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
     :host ::ng-deep .figure { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
     :host ::ng-deep .figure .num { font-size: 22px; font-weight: 700; display: block; margin-top: 6px; }
@@ -94,13 +95,37 @@ import { ThemeService } from '../core/theme.service';
     :host ::ng-deep .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
     :host ::ng-deep .pager { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
     :host ::ng-deep .pager button { width: auto; padding: 7px 14px; font-size: 13px; }
+    @media (min-width: 721px) and (max-width: 1180px) {
+      :host ::ng-deep .admin-body .panel { box-shadow: inset -18px 0 16px -16px rgba(15, 23, 42, .5); }
+      :host-context([dir='rtl']) ::ng-deep .admin-body .panel { box-shadow: inset 18px 0 16px -16px rgba(15, 23, 42, .5); }
+    }
     @media (max-width: 720px) {
-      :host ::ng-deep .admin-body { box-shadow: inset -16px 0 14px -14px rgba(15, 23, 42, .45); }
-      :host-context([dir='rtl']) ::ng-deep .admin-body { box-shadow: inset 16px 0 14px -14px rgba(15, 23, 42, .45); }
+      /* On a phone a row is a card with its own labels, not a six column table squeezed until the
+         columns are three characters wide and the controls are off the side. Every value stays
+         visible, and the role control is reachable without discovering a scroll. */
+      :host ::ng-deep .admin-body .table, :host ::ng-deep .admin-body .table tbody,
+      :host ::ng-deep .admin-body .table tr, :host ::ng-deep .admin-body .table td { display: block; width: auto; }
+      :host ::ng-deep .admin-body .table thead { display: none; }
+      :host ::ng-deep .admin-body .table tr {
+        border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px;
+      }
+      :host ::ng-deep .admin-body .table td {
+        border: 0; padding: 3px 0; display: flex; gap: 10px; justify-content: space-between;
+        white-space: normal; overflow-wrap: anywhere; text-align: end;
+      }
+      :host ::ng-deep .admin-body .table td::before {
+        content: attr(data-label); color: var(--muted); font-weight: 600; flex: 0 0 auto;
+        text-align: start;
+      }
+      :host ::ng-deep .admin-body .row-actions { flex-wrap: wrap; white-space: normal; justify-content: flex-end; }
+      /* Nothing scrolls here any more, so nothing claims to. */
+      :host ::ng-deep .admin-body .panel, :host-context([dir='rtl']) ::ng-deep .admin-body .panel { box-shadow: var(--shadow-sm); }
       .tag { display: none; }
       .operator-name { display: none; }
       .customer-site { display: none; }
       .name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .admin-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+      .admin-nav a { white-space: nowrap; flex: 0 0 auto; }
       .admin-bar { padding: 10px 12px; gap: 2px; }
       .bar-btn { padding: 7px 8px; }
       .admin-body { padding: 14px; }

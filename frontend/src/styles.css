@@ -460,7 +460,10 @@ select {
 
 /* Latin digits inside a right-to-left page: keep the number intact without putting
    invisible direction marks in the text, which would be copied along with it. */
-.num, .amount-cell, .stat-value, .bc-number, .bc-meta span { unicode-bidi: isolate; }
+/* Latin digits inside a right-to-left page keep their own order, and a number with a leading sign
+   keeps the sign in front of the digits instead of after them. */
+.num, .amount-cell, .stat-value { direction: ltr; unicode-bidi: isolate; }
+.bc-number, .bc-meta span { unicode-bidi: isolate; }
 /* A timestamp is a Latin sequence and keeps its own order in either direction: date, then time.
    Isolated on the value, never on the row that carries it. */
 .stamp { direction: ltr; unicode-bidi: isolate; }
@@ -615,7 +618,7 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 }
 .account-type { font-size: .72rem; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
 .balance { font-size: 1.65rem; font-weight: 750; letter-spacing: -.02em; margin: 12px 0; font-feature-settings: 'tnum' 1; }
-.balance span { font-size: .8rem; font-weight: 500; opacity: .8; }
+.balance span { font-size: .8rem; font-weight: 500; opacity: 1; }
 .account-number { font-size: .85rem; opacity: .78; letter-spacing: .08em; font-feature-settings: 'tnum' 1; }
 
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; margin-top: 14px; }
@@ -771,7 +774,6 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 [dir='rtl'] .account-type,
 [dir='rtl'] .tx-type,
 [dir='rtl'] .badge,
-[dir='rtl'] .tag { letter-spacing: 0; }
 [dir='rtl'] .acct-link,
 [dir='rtl'] .bc-network,
 [dir='rtl'] .bc-demo,
@@ -781,6 +783,10 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 [dir='rtl'] .auth-headline,
 [dir='rtl'] .section-title,
 [dir='rtl'] .account-number { letter-spacing: 0; }
+/* The console shells set their own .tag rule in a component stylesheet, and Angular injects that
+   after this file. Two classes here, so the Arabic reset wins on specificity, not on order. */
+[dir='rtl'] .admin-bar .tag,
+[dir='rtl'] .op-bar .tag { letter-spacing: 0; }
 /* The cards screen's labels live in a component stylesheet, so these two carry enough weight to win there. */
 [dir='rtl'] .card-panel .control-label,
 [dir='rtl'] .demo-panel .demo-tag,
@@ -789,11 +795,12 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 
 /* Statement sheet: a page you can hand to someone, printed or saved as PDF by the browser. */
 /* It is paper, so it keeps its white page and its own light ink in both themes. Without this the
-   dark theme's pale muted grey lands on the white sheet at 2.6:1. */
+   dark theme's pale muted grey lands on the white sheet at 2.6:1, and the dark theme's pale red
+   lands on it at 2.8:1. */
 .statement-page {
   --text: #16183a; --muted: #4a4d6b; --border: #e6e8f4; --border-strong: #d7dbec;
-  --surface: #ffffff; --surface-2: #f3f5fc; --danger: #b42318; --danger-text: #b42318;
-  --accent-text: #04784f;
+  --surface: #ffffff; --surface-2: #f3f5fc; --danger: #b42318;
+  --danger-text: #b42318; --accent-text: #04784f;
   background: #fff; color: #16183a; border-radius: 14px; padding: 34px 38px;
   box-shadow: var(--shadow-md); margin-bottom: 18px;
 }
@@ -808,7 +815,8 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 .statement-notice { margin: 6px 0 0; padding: 8px 12px; border-radius: 8px; background: #fff5e6; color: #8a5a00; font-size: .85rem; }
 .statement-table { margin-top: 10px; }
 .statement-foot { margin-top: 26px; border-top: 1px solid #e6e8f4; padding-top: 12px; font-size: .8rem; color: #6b6f8d; }
-.print-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.print-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.print-bar a { white-space: nowrap; }
 .print-bar a.inline-btn { text-decoration: none; display: inline-flex; align-items: center; }
 
 /* Six columns do not fit a phone, and a sheet that scrolls sideways cuts the figures mid-glyph.

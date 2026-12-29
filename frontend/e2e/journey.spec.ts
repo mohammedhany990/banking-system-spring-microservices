@@ -657,9 +657,12 @@ test('complete banking journey', async ({ page }) => {
   const allRows = await page.locator('.table tbody tr').count();
   await page.getByLabel('Type').selectOption('DEPOSIT');
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(page.locator('.table tbody tr').first()).toBeVisible();
+  // The rows come back from the server, so the count is what changes, not the first row: waiting on
+  // a visible row would read the table before the filter landed and count the unfiltered rows.
+  await expect.poll(async () => page.locator('.table tbody tr').count(), { timeout: 15000 })
+    .toBeLessThan(allRows);
   const depositRows = await page.locator('.table tbody tr').count();
-  expect(depositRows).toBeLessThanOrEqual(allRows);
+  expect(depositRows, 'the filter narrowed the table from ' + allRows + ' rows').toBeLessThan(allRows);
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(page.locator('.table tbody tr')).toHaveCount(allRows);
 
@@ -1480,9 +1483,15 @@ test('complete banking journey', async ({ page }) => {
   await expect(failingCard.locator('.so-failure')).toContainText('Last run failed');
   await expect(failingCard.locator('.so-failure')).toContainText('not enough money');
   await expect(failingCard.locator('.badge', { hasText: 'Active' })).toBeVisible();
-  const failureNotices = await (await standingApi.get(
-    '/notification-service/api/v1/notifications/customer/' + detailsCustomerId)).json();
-  expect(failureNotices.data.some((n: { title: string }) => n.title === 'Standing order did not go through')).toBe(true);
+  // The notice is written by the notification service after the run is posted, so it is polled for
+  // rather than read once: a single read races the consumer and fails at random.
+  const failureNotice = async () => {
+    const res = await standingApi.get('/notification-service/api/v1/notifications/customer/' + detailsCustomerId);
+    const body = await res.json();
+    return (body.data ?? []) as { title: string }[];
+  };
+  await expect.poll(async () => (await failureNotice()).some(n => n.title === 'Standing order did not go through'),
+    { timeout: 30000, message: 'the standing order failure reached the customer as a notification' }).toBe(true);
   await shot(page, '10-standing-orders');
   await shot(page, '10b-standing-order-failed');
   await page.getByRole('button', { name: 'Cancel' }).first().click();

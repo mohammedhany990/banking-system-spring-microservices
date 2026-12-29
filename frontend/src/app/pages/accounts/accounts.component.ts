@@ -47,6 +47,7 @@ import { NoticeComponent } from '../../core/notice.component';
     <app-problem-reference></app-problem-reference>
   </div>
 
+  <h2 class="list-title">{{ 'accounts.list.title' | t }}</h2>
   <div class="panel" *ngFor="let a of accounts">
     <div class="row-between">
       <div>
@@ -63,7 +64,7 @@ import { NoticeComponent } from '../../core/notice.component';
       </div>
     </div>
   </div>
-  <p class="muted" *ngIf="accounts.length === 0">{{ 'common.none' | t }}</p>`,
+  <p class="muted" *ngIf="accounts.length === 0">{{ 'accounts.list.none' | t }}</p>`,
   styles: [`
     .state-toggle {
       display: inline-flex; align-items: center; gap: 8px; width: auto;
@@ -79,6 +80,7 @@ import { NoticeComponent } from '../../core/notice.component';
     .application:first-of-type { border-top: none; }
     .application.declined { color: var(--danger); }
     .badge.pending { background: var(--accent-soft); color: var(--accent-text); }
+    .list-title { margin: 22px 0 10px; font-size: 1.05rem; }
   `]
 })
 export class AccountsComponent implements OnInit {

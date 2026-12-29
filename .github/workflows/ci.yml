@@ -352,21 +352,7 @@ jobs:
             echo "wrong guess $attempt -> HTTP $status $(cat guess.json)"
           done
           grep -q EMAIL_VERIFICATION_ATTEMPTS_EXCEEDED guess.json
-          code=$(python3 - "$guess" <<'PY'
-          import json, re, sys, urllib.request
-          email = sys.argv[1].lower()
-          body = json.load(urllib.request.urlopen("http://localhost:8025/api/v2/messages?limit=80", timeout=10))
-          for item in body.get("items", []):
-              to = [str(t.get("Mailbox", "")) + "@" + str(t.get("Domain", "")) for t in (item.get("To") or [])]
-              if email not in [address.lower() for address in to]:
-                  continue
-              raw = re.sub(r"=\r?\n", "", str(item.get("Content", {}).get("Body", ""))).replace("=3D", "=")
-              found = re.search(r'data-email-code="1"[^>]*>\s*(\d{6})', raw)
-              if found:
-                  print(found.group(1))
-                  break
-          PY
-          )
+          code=$(bash scripts/read-confirmation-code.sh "$guess")
           status=$(curl -s -o used.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
             -d "{\"email\":\"$guess\",\"code\":\"$code\"}")
           echo "the right code after five wrong ones -> HTTP $status $(cat used.json)"
@@ -378,22 +364,7 @@ jobs:
           stale="cistale$(date +%s)@example.com"
           curl -s -o /dev/null -X POST "$api/register" -H "Content-Type: application/json" \
             -d "{\"fullName\":\"Stale\",\"email\":\"$stale\",\"password\":\"Passw0rd!123\"}"
-          code=$(python3 - "$stale" <<'PY'
-          import json, re, sys, urllib.request
-          email = sys.argv[1].lower()
-          body = json.load(urllib.request.urlopen("http://localhost:8025/api/v2/messages?limit=80", timeout=10))
-          for item in body.get("items", []):
-              to = [str(t.get("Mailbox", "")) + "@" + str(t.get("Domain", "")) for t in (item.get("To") or [])]
-              if email not in [address.lower() for address in to]:
-                  continue
-              raw = re.sub(r"=\r?\n", "", str(item.get("Content", {}).get("Body", ""))).replace("=3D", "=")
-              found = re.search(r'data-email-code="1"[^>]*>\s*(\d{6})', raw)
-              if found:
-                  print(found.group(1))
-                  break
-          PY
-          )
-          [ -n "$code" ]
+          code=$(bash scripts/read-confirmation-code.sh "$stale")
           sleep 125
           status=$(curl -s -o stale.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
             -d "{\"email\":\"$stale\",\"code\":\"$code\"}")

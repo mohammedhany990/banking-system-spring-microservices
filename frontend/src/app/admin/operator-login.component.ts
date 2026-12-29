@@ -56,6 +56,7 @@ import { NoticeComponent } from '../core/notice.component';
     .mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: var(--brand); }
     .name { font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
     .tag { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; padding: 3px 9px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; white-space: nowrap; }
+    :host-context([dir='rtl']) .tag { letter-spacing: normal; }
     .spacer { flex: 1 1 auto; }
     .bar-btn { width: auto; flex: 0 0 auto; background: none; border: 0; box-shadow: none; color: #dce3f5; font: inherit; font-size: 14px; font-weight: 600; padding: 7px 10px; border-radius: 9px; white-space: nowrap; }
     .bar-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .12); filter: none; transform: none; }
