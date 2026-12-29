@@ -1214,7 +1214,9 @@ test('complete banking journey', async ({ page }) => {
     .evaluateAll(options => options.map(option => option.textContent ?? ''));
   const otherAccount = destinationTexts.findIndex(text => !!text.trim() && !text.includes(fromNumber));
   await page.getByLabel('To').selectOption({ index: otherAccount < 0 ? 0 : otherAccount });
-  await page.getByLabel('Amount').fill('250000');
+  // Over the balance but under the bank's code ceiling: a dated transfer above the ceiling is
+  // refused at the point it is dated, which is a different rule and is proved elsewhere.
+  await page.getByLabel('Amount').fill('10000');
   await page.getByLabel('Description').fill('Rent beyond the balance');
   await page.getByLabel('Send later').check();
   await page.getByLabel('Date').fill(rentDate);
