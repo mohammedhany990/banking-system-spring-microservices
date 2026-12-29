@@ -20,11 +20,16 @@ import feign.RequestInterceptor;
  * bank's own identity when the call has no person behind it, such as a scheduled run or a
  * registration. The receiving service takes the person first and falls back to the bank's
  * identity only when the token is absent.
+ *
+ * The customer service is the exception: it is only ever called from here, never from a browser,
+ * so a person's token on that call can only be a staff member's, which the customer API refuses.
+ * Those calls leave as the bank, with the operator's authority already checked at the console.
  */
 @Configuration
 public class FeignHeaderPropagationConfig {
 
     private static final List<String> FORWARDED = List.of("Authorization");
+    private static final String CUSTOMER_SERVICE = "customer-service";
 
     private final String internalToken;
 
@@ -35,8 +40,9 @@ public class FeignHeaderPropagationConfig {
     @Bean
     public RequestInterceptor forwardedIdentityHeaders() {
         return template -> {
-            boolean forwardPerson = IdentityForwarding.forwardsPersonToken(
-                    template.feignTarget().name(), actingAs());
+            String target = template.feignTarget().name();
+            boolean forwardPerson = IdentityForwarding.forwardsPersonToken(target, actingAs())
+                    && !CUSTOMER_SERVICE.equals(target);
             var attributes = RequestContextHolder.getRequestAttributes();
             if (forwardPerson && attributes instanceof ServletRequestAttributes servlet) {
                 for (String header : FORWARDED) {
