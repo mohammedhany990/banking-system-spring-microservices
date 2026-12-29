@@ -58,7 +58,8 @@ class WorldPolicyTest {
     void eachDirectionCarriesItsOwnReadableRefusal() {
         assertThat(WorldPolicy.refusalCode(OPERATOR)).isEqualTo(WorldPolicy.CODE_OPERATOR_ON_CUSTOMER_API);
         assertThat(WorldPolicy.refusalCode(CUSTOMER)).isEqualTo(WorldPolicy.CODE_CUSTOMER_ON_OPERATOR_API);
-        assertThat(WorldPolicy.refusalMessage(OPERATOR)).contains("operations console");
+        assertThat(WorldPolicy.refusalMessage(OPERATOR)).contains("customer API");
         assertThat(WorldPolicy.refusalMessage(CUSTOMER)).contains("operations API");
+        assertThat(WorldPolicy.refusalMessage(CUSTOMER)).contains("operations console");
     }
 }

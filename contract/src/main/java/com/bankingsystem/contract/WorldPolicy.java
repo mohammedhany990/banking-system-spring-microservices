@@ -17,10 +17,10 @@ public final class WorldPolicy {
     private static final String ADMIN_ROOT = "/api/v1/admin";
     private static final String AUTH_ROOT = "/api/v1/auth";
 
-    private static final String OPERATOR_REFUSAL =
-            "This is the operations API. Sign in on the operations console to use it.";
-    private static final String CUSTOMER_REFUSAL =
+    private static final String OPERATOR_ON_CUSTOMER_API =
             "This is the customer API. An operations session works through the operations console, not here.";
+    private static final String CUSTOMER_ON_OPERATOR_API =
+            "This is the operations API. Sign in on the operations console to use it.";
 
     private WorldPolicy() {
     }
@@ -69,7 +69,7 @@ public final class WorldPolicy {
     }
 
     public static String refusalMessage(String role) {
-        return isOperator(role) ? OPERATOR_REFUSAL : CUSTOMER_REFUSAL;
+        return isOperator(role) ? OPERATOR_ON_CUSTOMER_API : CUSTOMER_ON_OPERATOR_API;
     }
 
     private static String apiPath(String path) {

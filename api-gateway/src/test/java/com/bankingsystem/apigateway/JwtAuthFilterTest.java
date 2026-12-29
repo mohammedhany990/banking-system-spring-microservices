@@ -199,11 +199,12 @@ class JwtAuthFilterTest {
     }
 
     private Answer call(String path, String token) {
-        MockServerHttpRequest.BodyBuilder builder = MockServerHttpRequest.get(path);
-        if (token != null) {
-            builder = builder.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-        }
-        MockServerWebExchange exchange = MockServerWebExchange.from(builder.build());
+        MockServerHttpRequest request = token == null
+                ? MockServerHttpRequest.get(path).build()
+                : MockServerHttpRequest.get(path)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
         AtomicBoolean reached = new AtomicBoolean(false);
         GatewayFilterChain chain = new GatewayFilterChain() {
             @Override
