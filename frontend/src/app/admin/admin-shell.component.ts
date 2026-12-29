@@ -84,8 +84,8 @@ import { ThemeService } from '../core/theme.service';
     :host ::ng-deep .badge.ok { background: var(--accent-soft); color: var(--accent-text); }
     :host ::ng-deep button.action, :host ::ng-deep a.action { width: auto; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; box-shadow: none; display: inline-block; }
     :host ::ng-deep button.action:hover, :host ::ng-deep a.action:hover { border-color: var(--brand); color: var(--brand); filter: none; transform: none; }
-    :host ::ng-deep button.action.primary, :host ::ng-deep a.action.primary { border-color: var(--brand); background: var(--brand); color: #fff; }
-    :host ::ng-deep button.action.primary:hover, :host ::ng-deep a.action.primary:hover { border-color: var(--brand-strong); background: var(--brand-strong); color: #fff; }
+    :host ::ng-deep button.action.primary, :host ::ng-deep a.action.primary { border-color: var(--brand); background: var(--brand); color: var(--on-brand-solid); }
+    :host ::ng-deep button.action.primary:hover, :host ::ng-deep a.action.primary:hover { border-color: var(--brand-strong); background: var(--brand-strong); color: var(--on-brand-solid); }
     :host ::ng-deep button.action.danger { border-color: var(--border-strong); background: transparent; color: var(--danger); }
     :host ::ng-deep button.action.danger:hover { border-color: var(--danger); color: var(--danger); }
     :host ::ng-deep label { display: block; margin: 8px 0; font-size: 13px; color: var(--muted); }
@@ -99,10 +99,6 @@ import { ThemeService } from '../core/theme.service';
     :host ::ng-deep .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
     :host ::ng-deep .pager { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
     :host ::ng-deep .pager button { width: auto; padding: 7px 14px; font-size: 13px; }
-    @media (min-width: 721px) {
-      :host ::ng-deep .admin-body .panel { box-shadow: inset -18px 0 16px -16px rgba(15, 23, 42, .5); }
-      :host-context([dir='rtl']) ::ng-deep .admin-body .panel { box-shadow: inset 18px 0 16px -16px rgba(15, 23, 42, .5); }
-    }
     @media (max-width: 720px) {
       /* On a phone a row is a card with its own labels, not a six column table squeezed until the
          columns are three characters wide and the controls are off the side. Every value stays
