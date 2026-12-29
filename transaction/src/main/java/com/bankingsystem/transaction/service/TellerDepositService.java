@@ -181,6 +181,8 @@ public class TellerDepositService {
                     .type(TransactionType.DEPOSIT_REVERSAL)
                     .direction(TransactionDirection.OUT)
                     .description("Reversal of " + original.getReferenceNumber())
+                    .descriptionCode("teller_reversal")
+                    .descriptionParam(original.getReferenceNumber())
                     .transactionDate(LocalDateTime.now())
                     .referenceNumber(newReference())
                     .idempotencyKey("reversal-of-" + transactionId)
@@ -221,9 +223,12 @@ public class TellerDepositService {
             throw postingFailure;
         }
 
-        notify(customer, "Deposit reversed",
-                "Dear " + customer.getFirstName() + ", the deposit of " + original.getAmount()
-                        + " on account " + mask(account.getAccountNumber()) + " was reversed. Reason: " + reason + ".");
+        notify(customer, "DEPOSIT_REVERSED", "Deposit reversed",
+                "Dear " + customer.getFirstName() + ", the deposit of " + MoneyText.amount(original.getAmount())
+                        + " EGP on account " + mask(account.getAccountNumber()) + " was reversed. Reason: " + reason + ".",
+                java.util.Map.of("amount", MoneyText.amount(original.getAmount()),
+                        "account", mask(account.getAccountNumber()),
+                        "reason", reason));
 
         Transaction posted = transactionRepository.findById(reserved.getId()).orElse(reserved);
         return viewOf(posted, account.getAccountNumber(), updated.getBalance(), entry, "Reversal posted");
