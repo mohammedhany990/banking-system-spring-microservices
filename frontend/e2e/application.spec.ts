@@ -95,7 +95,10 @@ test('an application from the form to the opened account, in both languages and 
     await adminPage.screenshot({ path: `e2e/screenshots/appl-02-review-${combo.name}.png`, fullPage: true });
 
     const stamp = adminPage.locator('.application .stamp').first();
-    expect((await stamp.innerText()).trim(), 'the submitted stamp reads date then time').toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+    // The stamp is wrapped in bidi isolates so it keeps date-then-time inside a right-to-left line;
+    // the marks are not visible, so they come out before the pattern is checked.
+    const stampText = (await stamp.innerText()).replace(/[\u2066-\u2069\u200e\u200f]/g, '').trim();
+    expect(stampText, 'the submitted stamp reads date then time').toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
     expect(await stamp.evaluate((el) => getComputedStyle(el).direction), 'the stamp keeps its own order in Arabic').toBe('ltr');
 
     const customerIdShown = (await adminPage.locator('.application .num').first().innerText()).trim();
