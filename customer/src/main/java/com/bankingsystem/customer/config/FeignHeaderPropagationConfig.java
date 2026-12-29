@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import com.bankingsystem.contract.WorldPolicy;
 import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.security.InternalCallToken;
 
@@ -32,12 +33,15 @@ public class FeignHeaderPropagationConfig {
     @Bean
     public RequestInterceptor forwardedIdentityHeaders() {
         return template -> {
-            var attributes = RequestContextHolder.getRequestAttributes();
-            if (attributes instanceof ServletRequestAttributes servlet) {
-                for (String header : FORWARDED) {
-                    String value = servlet.getRequest().getHeader(header);
-                    if (value != null) {
-                        template.header(header, value);
+            boolean internal = WorldPolicy.isInternalPath(template.path());
+            if (!internal) {
+                var attributes = RequestContextHolder.getRequestAttributes();
+                if (attributes instanceof ServletRequestAttributes servlet) {
+                    for (String header : FORWARDED) {
+                        String value = servlet.getRequest().getHeader(header);
+                        if (value != null) {
+                            template.header(header, value);
+                        }
                     }
                 }
             }
