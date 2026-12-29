@@ -223,18 +223,7 @@ export class StatementComponent implements OnInit {
     if (sentence === key) {
       return fallback;
     }
-    return sentence
-      .replace('{0}', row.descriptionParam ?? '')
-      .replace('{1}', this.sourceLabel(row.descriptionParam2) ?? '');
-  }
-
-  private sourceLabel(code: string | null | undefined): string | null {
-    if (!code) {
-      return null;
-    }
-    const key = `txnSource.${code.toLowerCase()}`;
-    const text = this.translate.t(key);
-    return text === key ? code : text;
+    return sentence.replace('{0}', row.descriptionParam ?? '');
   }
 
 }

@@ -95,9 +95,9 @@ public class TellerDepositService {
                     .description(narration)
                     // The bank's own sentence is written from these on screen and on the printed
                     // statement; a teller's own words are his, and are printed as he wrote them.
-                    .descriptionCode(ownNarration ? null : "teller_deposit")
+                    .descriptionCode(ownNarration ? null
+                            : "teller_deposit_" + request.getSource().name().toLowerCase(java.util.Locale.ROOT))
                     .descriptionParam(ownNarration ? null : MoneyText.amount(request.getAmount()))
-                    .descriptionParam2(ownNarration ? null : request.getSource().name())
                     .transactionDate(LocalDateTime.now())
                     .referenceNumber(newReference())
                     .idempotencyKey(idempotencyKey)

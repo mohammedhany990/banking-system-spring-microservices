@@ -38,10 +38,14 @@ final class StatementLabels {
             "INCOMING_TRANSFER", "تحويل وارد");
 
     private static final Map<String, String> NARRATION_EN = Map.of(
-            "teller_deposit", "Deposit of {0} EGP in {1}");
+            "teller_deposit_cash", "Cash deposit of {0} EGP at the branch",
+            "teller_deposit_cheque", "Cheque deposit of {0} EGP",
+            "teller_deposit_incoming_transfer", "Deposit of {0} EGP by transfer");
 
     private static final Map<String, String> NARRATION_AR = Map.of(
-            "teller_deposit", "إيداع بمبلغ {0} ج.م عن طريق {1}");
+            "teller_deposit_cash", "إيداع نقدي بمبلغ {0} ج.م في الفرع",
+            "teller_deposit_cheque", "إيداع بشيك بمبلغ {0} ج.م",
+            "teller_deposit_incoming_transfer", "إيداع بتحويل بمبلغ {0} ج.م");
 
     private static final Map<String, String> STATUSES_EN = Map.of(
             "PENDING", "Pending",
@@ -147,7 +151,7 @@ final class StatementLabels {
      * The row's own sentence in the language the statement is printed in, when the row carries the
      * code and the values for it; null when it does not, and the stored sentence is printed instead.
      */
-    static String narration(StatementLanguage language, String code, String first, String second) {
+    static String narration(StatementLanguage language, String code, String amount) {
         if (code == null || code.isBlank()) {
             return null;
         }
@@ -156,8 +160,7 @@ final class StatementLabels {
         if (sentence == null) {
             return null;
         }
-        return sentence.replace("{0}", first == null ? "" : first)
-                .replace("{1}", second == null ? "" : second);
+        return sentence.replace("{0}", amount == null ? "" : amount);
     }
 
     static String source(StatementLanguage language, String value) {
