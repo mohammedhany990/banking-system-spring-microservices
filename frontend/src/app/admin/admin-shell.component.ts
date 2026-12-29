@@ -72,9 +72,12 @@ import { TranslateService } from '../core/translate.service';
     :host ::ng-deep .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e9edfb; color: #3b3f8f; font-size: 12px; font-weight: 600; }
     :host ::ng-deep .badge.off { background: #fdeaea; color: #a33; }
     :host ::ng-deep .badge.ok { background: #e7f6ee; color: #1c7a4a; }
-    :host ::ng-deep button.action { border: 1px solid #cfd6ea; background: #fff; color: #2b3350; border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-    :host ::ng-deep button.action:hover { border-color: #4634b8; color: #4634b8; }
-    :host ::ng-deep button.action.danger:hover { border-color: #b33; color: #b33; }
+    :host ::ng-deep button.action { border: 1px solid #cfd6ea; background: #fff; color: #2b3350; border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; box-shadow: none; }
+    :host ::ng-deep button.action:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+    :host ::ng-deep button.action.primary { border-color: var(--brand); background: var(--brand); color: #fff; }
+    :host ::ng-deep button.action.primary:hover:not(:disabled) { border-color: var(--brand-strong); background: var(--brand-strong); color: #fff; }
+    :host ::ng-deep button.action.danger { border-color: #f0c9c6; background: transparent; color: #b3261e; }
+    :host ::ng-deep button.action.danger:hover:not(:disabled) { border-color: #b3261e; color: #b3261e; }
     :host ::ng-deep label { display: block; margin: 8px 0; font-size: 13px; color: #4a5570; }
     :host ::ng-deep input, :host ::ng-deep select { width: 100%; padding: 9px 10px; border: 1px solid #cfd6ea; border-radius: 9px; font: inherit; background: #fff; }
     :host ::ng-deep .error { color: #b3261e; font-size: 13px; margin-top: 8px; }

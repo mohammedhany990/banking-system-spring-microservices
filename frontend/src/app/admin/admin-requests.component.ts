@@ -58,10 +58,6 @@ import { NoticeComponent } from '../core/notice.component';
     .facts dt { color: var(--muted); font-size: .76rem; }
     .facts dd { margin: 2px 0 0; font-size: .9rem; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .actions .action { width: auto; }
-    .actions .action.primary { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: var(--shadow-sm); }
-    .actions .action.primary:hover { background: var(--brand-strong); border-color: var(--brand-strong); color: #fff; }
-    .actions .action.danger { background: transparent; color: var(--danger); border: 1px solid var(--border); box-shadow: none; }
     .badge.pending { background: var(--accent-soft); color: var(--accent); }
   `]
 })
