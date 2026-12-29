@@ -160,6 +160,16 @@ async function shot(page: Page, name: string) {
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 }
 
+/** The admin area has its own frame: no customer sidebar, so the language switch sits in its bar. */
+async function adminShot(page: Page, name: string) {
+  await page.screenshot({ path: `e2e/screenshots/${name}.png`, fullPage: true });
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.screenshot({ path: `e2e/screenshots/${name}-ar.png`, fullPage: true });
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+}
+
 async function apiAs(page: Page) {
   const base = process.env.BASE_URL || 'http://localhost:4200';
   const token = await page.evaluate(() => localStorage.getItem('accessToken'));
@@ -230,12 +240,24 @@ async function open(page: Page, path: string) {
 }
 
 /**
- * Waits for the two frames a CSS transition needs to finish, instead of sleeping a guessed number
- * of milliseconds and hoping. A screenshot taken inside a transition catches the page half moved.
+ * Waits for the page to stop moving before a screenshot: two frames for the shell to draw, then
+ * every running animation and CSS transition to finish. A transition lasts its own duration, so two
+ * frames alone catch a control mid-fade - which is how a dark-theme shot once showed every button
+ * half way between the light and the dark palette.
  */
 async function settle(page: Page) {
   await page.evaluate(() => new Promise<void>(resolve =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.evaluate(async () => {
+    const running = document.getAnimations().filter(a => {
+      const timing = a.effect ? a.effect.getComputedTiming() : null;
+      return !timing || timing.iterations !== Infinity;
+    });
+    await Promise.race([
+      Promise.all(running.map(a => a.finished.catch(() => undefined))),
+      new Promise<void>(resolve => setTimeout(resolve, 2000)),
+    ]);
+  });
 }
 
 /**
@@ -375,14 +397,55 @@ test('complete banking journey', async ({ page }) => {
   const secondAcctNumber = secondAcctText.split('·')[1].trim();
   await shot(page, '03-accounts');
 
-  // 3. Deposit into the first account
+  // 3. Money enters through the teller. The customer has no way to credit his own balance, so
+  // an operator posts the deposit from the admin area and the customer then reads it.
+  const firstAcctText = await page.locator('.acct-link').nth(0).innerText();
+  const firstAcctNumber = firstAcctText.split('·')[1].trim();
+  const firstAcctHref = await page.locator('.acct-link').nth(0).getAttribute('href');
+
+  const adminContext = await page.context().browser()!.newContext({
+    baseURL: process.env.BASE_URL || 'http://localhost:4200',
+  });
+  const tellerPage = await adminContext.newPage();
+  await tellerPage.goto('/login');
+  await signIn(tellerPage, ADMIN.email, ADMIN.password);
+  await tellerPage.goto('/admin/teller');
+  await expect(tellerPage.getByRole('heading', { name: 'Teller operations' })).toBeVisible();
+  await tellerPage.getByLabel('Account number').fill(firstAcctNumber);
+  await tellerPage.getByRole('button', { name: 'Open the account' }).click();
+  await expect(tellerPage.getByRole('heading', { name: 'Post a deposit' })).toBeVisible();
+  await tellerPage.getByLabel('Where the money came from').selectOption('CASH');
+  await tellerPage.getByLabel('Amount').fill('500');
+  await tellerPage.getByLabel('Reference').fill('BR-0001');
+  await tellerPage.getByLabel('Narration').fill('Opening deposit at the branch');
+  await tellerPage.getByRole('button', { name: 'Post the deposit' }).click();
+  const receipt = tellerPage.locator('.receipt');
+  await expect(receipt).toBeVisible({ timeout: 30000 });
+  await expect(receipt).toContainText('CASH-AT-BRANCH');
+  await expect(receipt).toContainText('BR-0001');
+  await adminShot(tellerPage, '04-teller-deposit');
+  await tellerPage.getByLabel('Switch theme').click();
+  await expect(tellerPage.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await settle(tellerPage);
+  await tellerPage.screenshot({ path: 'e2e/screenshots/04b-teller-dark.png', fullPage: true });
+  await tellerPage.getByLabel('Switch theme').click();
+  await expect(tellerPage.locator('html')).toHaveAttribute('data-theme', 'light');
+  await tellerPage.setViewportSize({ width: 375, height: 812 });
+  await settle(tellerPage);
+  await tellerPage.screenshot({ path: 'e2e/screenshots/04c-teller-phone.png', fullPage: true });
+  const phoneOverflow = await tellerPage.evaluate(() =>
+    document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  expect(phoneOverflow).toBe(false);
+  await adminContext.close();
+
+  // The customer reads the same deposit: the balance moved and the row says where the money
+  // came from and against which reference.
+  await page.goto(firstAcctHref!);
+  await expect(page.locator('.stat-value')).toContainText('500');
+  await expect(page.getByText('Cash at branch')).toBeVisible();
+  await expect(page.getByText('BR-0001')).toBeVisible();
+  await shot(page, '04d-statement-source');
   await page.goto('/transfer');
-  await page.getByRole('button', { name: 'Deposit' }).click();
-  await page.getByLabel('Amount').fill('500');
-  await page.getByLabel('Description').fill('Initial deposit');
-  await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByText('Done.')).toBeVisible();
-  await shot(page, '04-deposit');
 
   // 4. Save a beneficiary and transfer to it
   await page.getByLabel('Nickname').fill('Ahmed');
@@ -390,10 +453,32 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Save beneficiary' }).click();
   await expect(page.getByText('Beneficiary saved.')).toBeVisible();
   await page.getByRole('button', { name: 'Send money' }).click();
+  // The money leaves the account the teller paid into, chosen by its number rather than by
+  // whatever the form happened to default to: a transfer from the account it is going to is
+  // refused, and the form's default order is not something this journey should depend on.
+  const fromSelect = page.getByLabel('From');
+  const fromLabels = await fromSelect.locator('option').evaluateAll(
+    (options) => options.map(option => (option as HTMLOptionElement).label));
+  const fromLabel = fromLabels.find(label => label.includes(firstAcctNumber));
+  if (!fromLabel) { throw new Error('the account the teller paid into is not offered as a source: ' + fromLabels.join(' | ')); }
+  await fromSelect.selectOption({ label: fromLabel });
   await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
   await page.getByLabel('Amount').fill('100');
   await page.getByLabel('Description').fill('Move to current');
-  await page.getByRole('button', { name: 'Submit' }).click();
+  const transferApi = await apiAs(page);
+  const savedBeneficiaries = await (await transferApi.get('/transaction-service/api/v1/beneficiaries')).json();
+  console.log('beneficiaries: ' + JSON.stringify(savedBeneficiaries.data));
+  const sourceAccounts = await (await transferApi.get(
+    '/account-service/api/v1/accounts/customer/' + await page.evaluate(() => localStorage.getItem('customerId')))).json();
+  console.log('accounts: ' + JSON.stringify(sourceAccounts.data.map((a: { id: number; accountNumber: string; active: boolean }) =>
+    ({ id: a.id, number: a.accountNumber, active: a.active }))));
+  const [transferResponse] = await Promise.all([
+    page.waitForResponse(r => r.url().includes('/transactions/transfer') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Submit' }).click(),
+  ]);
+  console.log('transfer request: ' + transferResponse.request().postData());
+  console.log('transfer answer: ' + transferResponse.status() + ' ' + (await transferResponse.text()));
+  await transferApi.dispose();
   await expect(page.getByText('Transfer completed.')).toBeVisible();
   await shot(page, '05-transfer');
 

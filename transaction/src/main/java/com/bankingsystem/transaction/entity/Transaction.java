@@ -74,4 +74,28 @@ public class Transaction {
     @Column(name = "idempotency_key")
     private String idempotencyKey;
 
+    /** Where the money came from, for a deposit: cash at a branch, a cheque or an incoming transfer. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "deposit_source", length = 24)
+    private DepositSource depositSource;
+
+    /** The operator's own reference for the money: a receipt, a cheque number, a transfer reference. */
+    @Size(max = 100)
+    @Column(name = "source_reference", length = 100)
+    private String sourceReference;
+
+    @Size(max = 100)
+    @Column(name = "operator_username", length = 100)
+    private String operatorUsername;
+
+    @Column(name = "reversal_of_id")
+    private Long reversalOfId;
+
+    @Size(max = 250)
+    @Column(name = "reversal_reason", length = 250)
+    private String reversalReason;
+
+    @Column(name = "ledger_entry_id")
+    private Long ledgerEntryId;
+
 }

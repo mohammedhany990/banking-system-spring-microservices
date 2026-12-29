@@ -354,14 +354,18 @@ jobs:
             | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['id'])")
 
           # A customer's account opens empty now: the opening balance is the bank's decision, so the
-          # money the proof moves arrives through the bank's own deposit flow.
-          echo "--- the payer is funded through the deposit flow ---"
-          deposited=$(curl -s -X POST "$GW/transaction-service/api/v1/transactions/deposit" \
-            -H "Authorization: Bearer $payer_token" -H "Content-Type: application/json" \
+          # money the proof moves arrives through the teller, posted by an administrator.
+          echo "--- the payer is funded by a teller deposit ---"
+          admin_token=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+            -d "{\"email\":\"admin@admin.com\",\"password\":\"${ADMIN_PASSWORD:-12345678}\"}" \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          [ -n "$admin_token" ]
+          deposited=$(curl -s -X POST "$GW/admin-service/api/v1/admin/teller/deposits" \
+            -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
             -H "Idempotency-Key: ci-lookup-proof-deposit-$payer_customer" \
-            -d "{\"accountId\":$payer_account_id,\"amount\":100,\"description\":\"Funding for the lookup proof\"}")
+            -d "{\"accountId\":$payer_account_id,\"amount\":100,\"source\":\"CASH\",\"reference\":\"CI-TILL-1\",\"narration\":\"Funding for the lookup proof\"}")
           echo "$deposited"
-          python3 -c "import json,sys; body=json.loads(sys.argv[1]); assert body.get('success') is True, body; print('ok   payer funded:', body['data'].get('balanceAfterTransaction'))" "$deposited"
+          python3 -c "import json,sys; body=json.loads(sys.argv[1]); assert body.get('success') is True, body; assert body['data']['entryNumber'], body; print('ok   payer funded through entry', body['data']['entryNumber'], 'balance', body['data'].get('balanceAfter'))" "$deposited"
 
           payee_balance_before=$(curl -s -H "Authorization: Bearer $payee_token" \
             "$GW/account-service/api/v1/accounts/customer/$payee_customer" \
@@ -415,6 +419,150 @@ jobs:
           done
           [ "$limited" = "1" ] || { echo "FAIL 30 lookups in a row were all answered"; exit 1; }
           echo "ok   the ceiling answered 429 on lookup $attempt"
+      - name: Prove money enters only through the teller and every posting balances
+        run: |
+          set -euo pipefail
+          GW=http://localhost:8888
+
+          token_of() {
+            curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+              -d "{\"email\":\"$1\",\"password\":\"$2\"}" \
+              | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])"
+          }
+          customer_of() {
+            python3 -c "import base64,json,sys; token=sys.argv[1].split('.')[1]; token+='='*(-len(token)%4); print(json.loads(base64.urlsafe_b64decode(token))['cid'])" "$1"
+          }
+          balance_of() {
+            curl -s -H "Authorization: Bearer $1" "$GW/account-service/api/v1/accounts/customer/$2" \
+              | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['balance'])"
+          }
+          tx_sql() {
+            docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d transaction -tAc "$1"
+          }
+
+          admin_token=$(token_of admin@admin.com "${ADMIN_PASSWORD:-12345678}")
+          payee_token=$(token_of cipayee@example.com 'Passw0rd!123')
+          payee_customer=$(customer_of "$payee_token")
+          payee_account_id=$(curl -s -H "Authorization: Bearer $payee_token" \
+            "$GW/account-service/api/v1/accounts/customer/$payee_customer" \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['id'])")
+          echo "payee account id $payee_account_id"
+
+          echo "--- a customer has no way to credit his own balance ---"
+          code=$(curl -s -o deposit.json -w "%{http_code}" -X POST "$GW/transaction-service/api/v1/transactions/deposit" \
+            -H "Authorization: Bearer $payee_token" -H "Content-Type: application/json" \
+            -d "{\"accountId\":$payee_account_id,\"amount\":50,\"description\":\"money from nothing\"}")
+          echo "the old customer deposit endpoint -> HTTP $code $(cat deposit.json)"
+          [ "$code" = "404" ] || { echo "FAIL the customer deposit endpoint still answers"; exit 1; }
+          echo "ok   the customer deposit endpoint is gone"
+
+          for path in transaction-service/api/v1/teller/deposits admin-service/api/v1/admin/teller/deposits; do
+            code=$(curl -s -o deposit.json -w "%{http_code}" -X POST "$GW/$path" \
+              -H "Authorization: Bearer $payee_token" -H "Content-Type: application/json" \
+              -H "Idempotency-Key: customer-trying-$payee_customer" \
+              -d "{\"accountId\":$payee_account_id,\"amount\":50,\"source\":\"CASH\",\"reference\":\"MINE\"}")
+            echo "a customer at $path -> HTTP $code"
+            [ "$code" = "403" ] || { echo "FAIL a customer token reached the teller"; exit 1; }
+          done
+          echo "ok   a customer token is refused at both teller doors"
+
+          echo "--- an operator posts a cheque, and the answer names the entry ---"
+          before=$(balance_of "$payee_token" "$payee_customer")
+          posted=$(curl -s -X POST "$GW/admin-service/api/v1/admin/teller/deposits" \
+            -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
+            -H "Idempotency-Key: ci-teller-cheque-1" \
+            -d "{\"accountId\":$payee_account_id,\"amount\":250,\"source\":\"CHEQUE\",\"reference\":\"CHQ-1001\",\"narration\":\"Salary cheque paid in at the branch\"}")
+          echo "$posted"
+          cheque_id=$(printf '%s' "$posted" | python3 -c "import sys,json; body=json.load(sys.stdin); assert body.get('success') is True, body; d=body['data']; assert d['entryNumber'] and d['source']=='CHEQUE' and d['reference']=='CHQ-1001', d; print(d['transactionId'])")
+          after_cheque=$(balance_of "$payee_token" "$payee_customer")
+          python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-250) < 0.001, (before, after); print('ok   the cheque landed: from', before, 'to', after)" "$before" "$after_cheque"
+
+          echo "--- the same request key does not post the cheque twice ---"
+          again=$(curl -s -X POST "$GW/admin-service/api/v1/admin/teller/deposits" \
+            -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
+            -H "Idempotency-Key: ci-teller-cheque-1" \
+            -d "{\"accountId\":$payee_account_id,\"amount\":250,\"source\":\"CHEQUE\",\"reference\":\"CHQ-1001\"}")
+          after_repeat=$(balance_of "$payee_token" "$payee_customer")
+          python3 -c "import sys; a=float(sys.argv[1]); b=float(sys.argv[2]); assert abs(a-b) < 0.001, (a,b); print('ok   a repeated key left the balance at', b)" "$after_cheque" "$after_repeat"
+
+          echo "--- sixteen operators post ten pounds each at the same moment ---"
+          cash_before=$(tx_sql "select coalesce(sum(case when side='DEBIT' then amount else -amount end),0) from ledger_postings where treasury_account='CASH_AT_BRANCH'")
+          seq 1 16 | xargs -P 16 -I{} sh -c '
+            code=$(curl -s -o /tmp/concurrent-{}.json -w "%{http_code}" -X POST "'"$GW"'/admin-service/api/v1/admin/teller/deposits" \
+              -H "Authorization: Bearer '"$admin_token"'" -H "Content-Type: application/json" \
+              -H "Idempotency-Key: ci-teller-cash-{}" \
+              -d "{\"accountId\":'"$payee_account_id"',\"amount\":10,\"source\":\"CASH\",\"reference\":\"TILL-{}\"}")
+            echo "{}:$code"
+          ' | sort | tee concurrent.txt
+          [ "$(grep -c ':200$' concurrent.txt)" = "16" ] || { echo "FAIL not every concurrent deposit was accepted"; exit 1; }
+          echo "ok   sixteen concurrent postings were all accepted"
+
+          after_cash=$(balance_of "$payee_token" "$payee_customer")
+          python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-160) < 0.001, (before, after); print('ok   sixteen deposits of ten added exactly 160: from', before, 'to', after)" "$after_repeat" "$after_cash"
+          cash_after=$(tx_sql "select coalesce(sum(case when side='DEBIT' then amount else -amount end),0) from ledger_postings where treasury_account='CASH_AT_BRANCH'")
+          python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-160) < 0.001, (before, after); print('ok   the cash account moved by exactly the same 160')" "$cash_before" "$cash_after"
+
+          echo "--- the migration that carries the rules is the one that ran ---"
+          version=$(tx_sql "select version from flyway_schema_history where success order by installed_rank desc limit 1")
+          echo "highest applied migration: V$version"
+          [ "$version" = "11" ] || { echo "FAIL the ledger migration is not the one that ran"; exit 1; }
+          triggers=$(tx_sql "select count(*) from pg_trigger where tgname in ('ledger_entries_balance', 'ledger_postings_guard')")
+          [ "$triggers" = "2" ] || { echo "FAIL the ledger triggers are not on the database"; exit 1; }
+          echo "ok   both ledger triggers exist on the running database"
+
+          echo "--- every entry carries two legs of the same amount ---"
+          bad=$(tx_sql "select count(*) from ledger_entries e where (select count(*) from ledger_postings p where p.entry_id = e.id) <> 2")
+          [ "$bad" = "0" ] || { echo "FAIL $bad entries do not carry exactly two legs"; exit 1; }
+          unbalanced=$(tx_sql "select count(*) from (select e.id from ledger_entries e join ledger_postings p on p.entry_id = e.id group by e.id having sum(case when p.side='DEBIT' then p.amount else 0 end) <> sum(case when p.side='CREDIT' then p.amount else 0 end)) x")
+          [ "$unbalanced" = "0" ] || { echo "FAIL $unbalanced entries do not balance"; exit 1; }
+          echo "ok   $(tx_sql "select count(*) from ledger_entries") entries, every one balanced"
+
+          echo "--- the ledger and the balances agree ---"
+          ledger_net=$(tx_sql "select coalesce(sum(case when side='CREDIT' then amount else -amount end),0) from ledger_postings where account_kind='CUSTOMER' and bank_account_id=$payee_account_id")
+          python3 -c "import sys; ledger=float(sys.argv[1]); balance=float(sys.argv[2]); assert abs(ledger-balance) < 0.001, (ledger, balance); print('ok   the ledger says', ledger, 'and the account says', balance)" "$ledger_net" "$after_cash"
+
+          echo "--- the database itself refuses an entry that does not balance ---"
+          set +e
+          out=$(docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d transaction -v ON_ERROR_STOP=1 -tAc \
+            "insert into ledger_entries (entry_number, entry_date, kind) values ('LE-UNBALANCED', now(), 'TELLER_DEPOSIT'); insert into ledger_postings (entry_id, side, account_kind, bank_account_id, amount, posted_at) values (currval(pg_get_serial_sequence('ledger_entries','id')), 'CREDIT', 'CUSTOMER', $payee_account_id, 5, now());" 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          [ "$code" -ne 0 ] || { echo "FAIL an entry with one leg was stored"; exit 1; }
+          echo "$out" | grep -q "carries 1 legs" || { echo "FAIL refused for another reason"; exit 1; }
+          echo "ok   a one-sided entry is refused by the database"
+
+          set +e
+          out=$(docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d transaction -v ON_ERROR_STOP=1 -tAc \
+            "update ledger_postings set amount = 1 where id = (select min(id) from ledger_postings)" 2>&1)
+          code=$?
+          set -e
+          [ "$code" -ne 0 ] || { echo "FAIL a posting was edited"; exit 1; }
+          echo "$out" | grep -q "never changed" || { echo "FAIL refused for another reason"; exit 1; }
+          echo "ok   a posting cannot be edited after it is written"
+
+          echo "--- the operator reverses the cheque, and it posts its own entry ---"
+          reversed=$(curl -s -X POST "$GW/admin-service/api/v1/admin/teller/deposits/$cheque_id/reversal" \
+            -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
+            -d '{"reason":"The cheque was returned unpaid by the issuing bank"}')
+          echo "$reversed"
+          printf '%s' "$reversed" | python3 -c "import sys,json; body=json.load(sys.stdin); d=body['data']; assert d['status']=='COMPLETED' and d['reversalOf']=='$cheque_id', d; print('ok   reversal posted as entry', d['entryNumber'])"
+          after_reversal=$(balance_of "$payee_token" "$payee_customer")
+          python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)+250) < 0.001, (before, after); print('ok   the 250 came back out: from', before, 'to', after)" "$after_cash" "$after_reversal"
+          original_status=$(tx_sql "select status from transactions where id = $cheque_id")
+          [ "$original_status" = "REVERSED" ] || { echo "FAIL the reversed deposit still reads $original_status"; exit 1; }
+          echo "ok   the original deposit reads REVERSED"
+          code=$(curl -s -o second.json -w "%{http_code}" -X POST "$GW/admin-service/api/v1/admin/teller/deposits/$cheque_id/reversal" \
+            -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" -d '{"reason":"A second attempt"}')
+          echo "a second reversal -> HTTP $code $(cat second.json)"
+          [ "$code" = "400" ] || { echo "FAIL a deposit was reversed twice"; exit 1; }
+          echo "ok   a deposit cannot be reversed twice"
+
+          echo "--- the customer sees where the money came from ---"
+          curl -s -H "Authorization: Bearer $payee_token" \
+            "$GW/transaction-service/api/v1/transactions/account/$payee_account_id?size=50" -o history.json
+          python3 -c "import json; rows=json.load(open('history.json'))['data']['content']; deposits=[r for r in rows if r['transactionType']=='DEPOSIT']; assert deposits, rows; d=deposits[0]; assert d['source'] and d['sourceReference'] and d['operator'], d; print('ok   the statement carries the source', d['source'], 'reference', d['sourceReference'], 'operator', d['operator'])"
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -422,6 +570,15 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Prove the migrations adopted existing data
         run: bash db/migration-proof-assert.sh
+      - name: Prove the services still start against a database that already holds their history
+        run: |
+          set -euo pipefail
+          echo "--- restarting the two services whose migrations rewrite stored words ---"
+          docker compose restart transaction loan
+          bash scripts/wait-for-stack.sh
+          docker compose logs --tail=60 transaction loan | grep -E "Successfully validated|Schema .* is up to date|Migrating schema" || true
+          echo "ok   both services started again against a database that already holds their history"
+
       - name: Prove the developer endpoints are closed at the edge
         run: |
           expect() {

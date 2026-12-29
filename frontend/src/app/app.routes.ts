@@ -26,6 +26,7 @@ import { AdminCustomersComponent } from './admin/admin-customers.component';
 import { AdminLoansComponent } from './admin/admin-loans.component';
 import { AdminAuditComponent } from './admin/admin-audit.component';
 import { AdminUsersComponent } from './admin/admin-users.component';
+import { AdminTellerComponent } from './admin/admin-teller.component';
 // --- Stage 3: transfer limits (agent one) ---
 import { TransferLimitsComponent } from './pages/transfer-limits/transfer-limits.component';
 // --- end Stage 3: transfer limits ---
@@ -45,6 +46,7 @@ export const routes: Routes = [
     children: [
       { path: '', component: AdminOverviewComponent },
       { path: 'requests', component: AdminRequestsComponent },
+      { path: 'teller', component: AdminTellerComponent },
       { path: 'customers', component: AdminCustomersComponent },
       { path: 'loans', component: AdminLoansComponent },
       { path: 'audit', component: AdminAuditComponent },

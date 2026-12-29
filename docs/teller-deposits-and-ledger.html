@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teller deposits and the double-entry ledger</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; color: #17203a; font-size: 10.5pt; line-height: 1.5; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; color: #2b2a7a; }
+  h2 { font-size: 12.5pt; margin: 7mm 0 2mm; color: #2b2a7a; border-bottom: 1px solid #d9dcee; padding-bottom: 1mm; }
+  h3 { font-size: 11pt; margin: 4mm 0 1mm; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-inline-start: 5mm; }
+  li { margin-bottom: 1mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.5pt; }
+  th, td { border: 1px solid #d9dcee; padding: 1.6mm 2mm; text-align: start; vertical-align: top; }
+  th { background: #f1f2fb; }
+  code, pre { font-family: 'Consolas', monospace; font-size: 9pt; }
+  pre { background: #f6f7fc; border: 1px solid #e2e5f4; border-radius: 2mm; padding: 2.5mm; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .lead { color: #4a5570; font-size: 11pt; }
+  .note { border-inline-start: 3px solid #4f46e5; background: #f6f6fe; padding: 2.5mm 3mm; margin: 3mm 0; }
+  footer { margin-top: 8mm; border-top: 1px solid #d9dcee; padding-top: 2mm; color: #6b7590; font-size: 9pt; }
+</style>
+</head>
+<body>
+<h1>Teller deposits and the double-entry ledger</h1>
+<p class="lead">Hany Bank — how money enters a customer account, why a customer can no longer create it, and what proves both.</p>
+
+<h2>1. The defect this replaces</h2>
+<p>The bank let a customer post a deposit into his own account. A deposit credited the balance and wrote a single row; nothing on the other side of the movement existed, so the total of what customers held could grow without anything entering the bank. In accounting terms the bank was minting liabilities. In the owner's words it was <em>شغل عك</em> — and he found it by using the product, not by reading the code.</p>
+<p>Two structural causes: a customer-facing endpoint that credited a balance, and a ledger that recorded one side of each movement only.</p>
+
+<h2>2. The rule now</h2>
+<ul>
+  <li><strong>No customer-facing way to credit a balance.</strong> <code>POST /api/v1/transactions/deposit</code> is removed, not hidden: the route answers 404 through the gateway. The account service refuses a credit from any caller that is neither the bank itself (the internal service token) nor an administrator, so a new endpoint in another service cannot reopen the hole by accident.</li>
+  <li><strong>Money enters through a teller operation.</strong> An administrator finds the account in the admin area, chooses where the money came from, enters the amount and the reference of the money, and posts it. That is <code>POST /admin-service/api/v1/admin/teller/deposits</code>, which forwards to <code>POST /transaction-service/api/v1/teller/deposits</code>; both refuse a customer token with 403.</li>
+  <li><strong>Every movement is a double entry.</strong> Each posting names a treasury account on one side and a customer account on the other, and the two legs carry the same amount.</li>
+</ul>
+
+<h2>3. The ledger</h2>
+<p>Two tables in the transaction service's database, beside the customer-facing transaction rows.</p>
+<table>
+  <tr><th>Table</th><th>What it holds</th></tr>
+  <tr><td><code>ledger_entries</code></td><td>One row per movement: an entry number, the time, the kind (<code>TELLER_DEPOSIT</code>, <code>TELLER_DEPOSIT_REVERSAL</code>, <code>WITHDRAWAL</code>, <code>TRANSFER</code>, <code>BILL_PAYMENT</code>, <code>LOAN_DISBURSEMENT</code>, <code>LOAN_REPAYMENT</code>), the transaction row it posted, the operator and, for a reversal, the reason.</td></tr>
+  <tr><td><code>ledger_postings</code></td><td>Exactly two rows per entry: a side (<code>DEBIT</code> or <code>CREDIT</code>), whether the leg is a treasury account or a customer account, the treasury code or the account id, the amount and the time.</td></tr>
+</table>
+
+<h3>Where each movement's treasury side goes</h3>
+<table>
+  <tr><th>Movement</th><th>Debit</th><th>Credit</th></tr>
+  <tr><td>Teller deposit — cash at the branch</td><td><code>CASH-AT-BRANCH</code></td><td>Customer account</td></tr>
+  <tr><td>Teller deposit — cheque</td><td><code>CHEQUE-CLEARING</code></td><td>Customer account</td></tr>
+  <tr><td>Teller deposit — incoming transfer</td><td><code>INCOMING-TRANSFER-CLEARING</code></td><td>Customer account</td></tr>
+  <tr><td>Deposit reversal</td><td>Customer account</td><td>The treasury account the deposit came from</td></tr>
+  <tr><td>Withdrawal</td><td>Customer account</td><td><code>CASH-AT-BRANCH</code></td></tr>
+  <tr><td>Transfer between customers</td><td>Sender's account</td><td>Receiver's account</td></tr>
+  <tr><td>Bill payment</td><td>Customer account</td><td><code>BILLERS-CLEARING</code></td></tr>
+  <tr><td>Loan paid out</td><td><code>LOANS-RECEIVABLE</code></td><td>Customer account</td></tr>
+  <tr><td>Loan repayment</td><td>Customer account</td><td><code>LOANS-RECEIVABLE</code></td></tr>
+</table>
+
+<h3>The rules live in the database</h3>
+<p>A deferred constraint trigger on <code>ledger_entries</code> reads the entry's postings at commit and raises unless there are exactly two and their debits equal their credits. A second trigger makes <code>ledger_postings</code> append-only: an update or a delete raises, and a third leg is refused. Code cannot talk its way past these; a proof in CI writes a one-sided entry and an edit directly with <code>psql</code> and asserts the database refuses both, quoting its own message.</p>
+
+<h2>4. Posting a deposit, step by step</h2>
+<ol>
+  <li>The operator's request carries an <code>Idempotency-Key</code>. The row is written as <code>PENDING</code> and committed on its own, under a unique key per customer, so a retry can never credit twice.</li>
+  <li>The account service is asked to credit the account, with the bank's own credential.</li>
+  <li>The row is marked <code>COMPLETED</code>, the entry and its two legs are written, and the entry number is recorded on the row — one database transaction.</li>
+  <li>If the credit fails, the row is marked <code>REJECTED</code> and nothing is posted. If the posting fails after the credit, the credit is reversed and the row is marked <code>REJECTED</code>, so no money moves without a record.</li>
+</ol>
+<p>The customer then reads the row with its source, the operator's reference and the operator: on the account page and the statement page, in the CSV as two extra columns (<code>Source</code>, <code>Source reference</code>), and under the type on the PDF statement. A customer has no way to reverse it.</p>
+
+<h3>A reversal</h3>
+<p>An operator reverses a deposit from the same screen, and the operation needs a reason. It posts the opposite entry, marks the original <code>REVERSED</code>, and writes its own row of type <code>DEPOSIT_REVERSAL</code> carrying the reason and the deposit it reverses. A partial unique index on <code>reversal_of_id</code> makes a second reversal impossible; the API also answers 400 with a sentence. If the customer has already spent the money, the account service refuses the debit and the reversal does not post — the bank does not silently overdraw an account.</p>
+
+<h2>5. What proves it</h2>
+<table>
+  <tr><th>Proof</th><th>Where it runs</th><th>What it asserts</th></tr>
+  <tr><td><code>TellerDepositConcurrencyIT</code></td><td>Build, against real PostgreSQL (Testcontainers)</td><td>Eighty deposits across sixteen threads: the account is credited exactly the total, the ledger's customer-side sum equals it, every entry carries two equal legs, and the cash account moved by the same amount. One request key raced from eight threads posts exactly once. A refused credit leaves no entry and no money. A reversal posts its own entry and a second reversal is refused.</td></tr>
+  <tr><td>Teller proof on the running stack</td><td>CI, against the full docker compose stack</td><td>The customer deposit endpoint answers 404; a customer token gets 403 at both teller doors; an operator's cheque deposit lands with its entry number and reference; a repeated key does not post twice; sixteen concurrent cash deposits add exactly 160 to the balance and exactly 160 to the cash account; every entry has two equal legs; the ledger's customer-side sum equals the account service's balance; a one-sided entry and an edited posting are refused by the database; the reversal returns the money, marks the original <code>REVERSED</code> and cannot be repeated; the customer's history carries the source, the reference and the operator.</td></tr>
+  <tr><td>Browser journey</td><td>CI, Playwright against the running stack</td><td>An operator signs into the admin area, finds the account by its number, posts a 500 cash deposit with a reference, and sees the receipt naming both sides. The customer then opens the account and reads the deposit with its source and reference. Screenshots in both languages, both themes, phone and desktop.</td></tr>
+</table>
+
+<h2>6. The boundary this leaves</h2>
+<p>The account balance lives in the account service's database and the ledger in the transaction service's. The teller deposit makes its own local write atomic, but a balance and a ledger entry are still two systems: a crash between the credit and the local commit is compensated in code and visible in the ledger, not silently lost. For the other movements the ledger entry is posted immediately after the transaction row; a database failure in that gap leaves a row without an entry, which the reconciliation check in CI would catch rather than hide. Moving balances into the ledger itself is the next step if this ever leaves the demo, and it is written down here rather than discovered later.</p>
+
+<footer>Hany Bank — teller deposits and the double-entry ledger. Branch <code>feat/teller-deposit</code>. Every figure in this document is asserted by a test named above.</footer>
+</body>
+</html>

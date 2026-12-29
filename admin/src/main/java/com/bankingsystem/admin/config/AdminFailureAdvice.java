@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.bankingsystem.contract.ApiFailure;
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.contract.FieldFailure;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import feign.FeignException;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -27,6 +28,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @RequiredArgsConstructor
 public class AdminFailureAdvice {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final MeterRegistry meters;
 
@@ -60,10 +63,27 @@ public class AdminFailureAdvice {
 
     @ExceptionHandler(FeignException.class)
     public ResponseEntity<ApiResponse<Void>> onServiceFailure(FeignException exception) {
+        if (exception.status() >= 400 && exception.status() < 500) {
+            ApiResponse<?> refusal = refusalBody(exception);
+            String code = refusal == null || refusal.getCode() == null ? "REQUEST_REFUSED" : refusal.getCode();
+            String message = refusal == null || refusal.getMessage() == null
+                    ? "The bank refused that request"
+                    : refusal.getMessage();
+            meters.counter("bank.api.failures", "code", code).increment();
+            return ResponseEntity.status(exception.status()).body(ApiResponse.failed(code, message));
+        }
         log.error("A service the admin area depends on failed", exception);
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(ApiResponse.failed("SERVICE_UNAVAILABLE",
                         "One of the bank's services did not answer. Try again in a moment."));
+    }
+
+    private ApiResponse<?> refusalBody(FeignException exception) {
+        try {
+            return JSON.readValue(exception.contentUTF8(), ApiResponse.class);
+        } catch (Exception unreadable) {
+            return null;
+        }
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

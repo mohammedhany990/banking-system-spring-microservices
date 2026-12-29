@@ -30,6 +30,19 @@ green — build, frontend and the real-browser journey — before the next one s
   the IBAN and a page number on every page. The PDF comes from the browser's print engine,
   because server-side PDF libraries do not shape Arabic.
 
+## Stage 2b — Money enters through the teller (done)
+
+- No customer endpoint credits a balance. The deposit endpoint is removed rather than hidden, and
+  the account service refuses a credit from a caller that is neither the bank nor an administrator.
+- Every movement posts a double entry: an entry with exactly two legs of the same amount, enforced
+  by a deferred constraint trigger and an append-only trigger in the database, not only in code.
+- A teller deposit is an operator operation in the admin area: find the account, choose the source
+  (cash at the branch, cheque, incoming transfer), the amount and the reference of the money.
+- The customer reads the deposit on the statement with its source, reference and operator, and
+  cannot reverse it; a reversal is its own operator operation with a reason and its own entry.
+- Proven under concurrency: eighty postings across sixteen threads against real PostgreSQL, and
+  sixteen concurrent postings over HTTP against the running stack.
+
 ## Stage 3 — Transfers
 
 Own accounts, saved beneficiaries, external; editable daily and monthly limits; OTP

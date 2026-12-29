@@ -31,6 +31,12 @@ public class StatementLine {
 
     private String description;
 
+    private String source;
+
+    private String sourceReference;
+
+    private String operator;
+
     private Long relatedAccountId;
 
     private BigDecimal amount;

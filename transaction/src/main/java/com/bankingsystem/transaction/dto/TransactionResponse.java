@@ -30,6 +30,18 @@ public class TransactionResponse {
     private LocalDateTime transactionDate;
         
     private String referenceNumber;             // Bank reference number
+
+    private String source;                      // Where a deposit's money came from
+
+    private String sourceReference;             // The operator's own reference for that money
+
+    private String operator;                    // Who posted it, when a person did
+
+    private String reversalOf;                  // The deposit this row reverses
+
+    private String reversalReason;
+
+    private String ledgerEntry;                 // The double entry this row posted
     
     // Additional metadata
     private String customerName;                // For client display

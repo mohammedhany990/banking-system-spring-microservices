@@ -88,6 +88,47 @@ export interface AdminUser {
   totpEnabled: boolean;
 }
 
+export interface TellerDeposit {
+  transactionId: string;
+  accountId: number;
+  accountNumber: string | null;
+  customerId: number | null;
+  customerName: string | null;
+  amount: number;
+  source: string | null;
+  reference: string | null;
+  narration: string | null;
+  operator: string | null;
+  status: string;
+  postedAt: string;
+  entryNumber: string | null;
+  balanceAfter: number | null;
+  reversalOf: string | null;
+  reversalReason: string | null;
+  message: string | null;
+}
+
+export interface TellerPage {
+  content: TellerDeposit[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface TreasuryPosition {
+  account: string;
+  code: string;
+  debits: number;
+  credits: number;
+  balance: number;
+}
+
+export interface TreasurySnapshot {
+  accounts: TreasuryPosition[];
+  customerLiability: number;
+}
+
 export interface AdminAuditEntry {
   id: number;
   source: string;
@@ -130,6 +171,31 @@ const BASE = '/admin-service/api/v1/admin';
 @Injectable({ providedIn: 'root' })
 export class AdminService {
   private api = inject(ApiService);
+
+  tellerAccount(accountNumber: string): Observable<AdminAccount> {
+    return this.api.get<AdminAccount>(`${BASE}/teller/accounts`, { accountNumber });
+  }
+
+  postTellerDeposit(deposit: { accountId: number; amount: number; source: string; reference: string; narration: string },
+                    idempotencyKey: string): Observable<TellerDeposit> {
+    return this.api.post<TellerDeposit>(`${BASE}/teller/deposits`, deposit, idempotencyKey);
+  }
+
+  reverseTellerDeposit(transactionId: string, reason: string): Observable<TellerDeposit> {
+    return this.api.post<TellerDeposit>(`${BASE}/teller/deposits/${transactionId}/reversal`, { reason });
+  }
+
+  tellerDeposits(accountId: number | null, page = 0, size = 20): Observable<TellerPage> {
+    const params: Record<string, string | number> = { page, size };
+    if (accountId !== null) {
+      params['accountId'] = accountId;
+    }
+    return this.api.get<TellerPage>(`${BASE}/teller/deposits`, params);
+  }
+
+  treasury(): Observable<TreasurySnapshot> {
+    return this.api.get<TreasurySnapshot>(`${BASE}/teller/treasury`);
+  }
 
   summary(): Observable<AdminSummary> {
     return this.api.get<AdminSummary>(`${BASE}/summary`);
