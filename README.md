@@ -165,7 +165,8 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 
 **Money**
 
-- Deposit, withdraw and transfer. A balance only ever changes through a single statement that also carries the condition: `update bank_accounts set balance = balance - :amount where id = :id and balance >= :amount and active = true`. A debit that would overdraw updates no row and is rejected, so two concurrent withdrawals cannot both succeed on the same money.
+- **Money enters through the teller, never from the customer's own screen.** There is no customer endpoint that credits a balance: `POST /api/v1/transactions/deposit` is gone, and the account service refuses a credit from anyone but the bank itself. A deposit is an operator operation in the admin area: the operator finds the account, chooses where the money came from (cash at the branch, a cheque, an incoming transfer), enters the amount and the reference of the money, and posts it. See [Teller deposits and the ledger](#teller-deposits-and-the-ledger).
+- Withdraw and transfer. A balance only ever changes through a single statement that also carries the condition: `update bank_accounts set balance = balance - :amount where id = :id and balance >= :amount and active = true`. A debit that would overdraw updates no row and is rejected, so two concurrent withdrawals cannot both succeed on the same money.
 - Transfers between own accounts and to any account number, resolved by the account service. If the credit side fails, the sender is credited back and the transfer is recorded as rejected.
 - Looking an account number up is two different questions. A signed-in payer checking a payee gets the holder's name masked and the last four digits, never the account; the bank's own services ask through an endpoint that needs the internal secret and gets the account itself, because money is about to move into it. One caller asking for many numbers in a row is refused with `TOO_MANY_LOOKUPS`.
 - `Idempotency-Key` on deposit, withdraw and transfer: a retried request returns the original transaction instead of moving money twice.
@@ -247,6 +248,25 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 
 - Twenty-three screens: fourteen for the customer, six for the administrator, three public. English and Arabic with a real RTL layout, light and dark themes, working from 375 px to a desktop.
 - An admin area for loan decisions and the audit log, behind both a route guard and the server-side role check. The server carries admin endpoints the screen does not use yet, such as the full account list.
+
+## Teller deposits and the ledger
+
+Every movement of money is written twice, on both sides, in one entry: the treasury account is debited and the customer account is credited, or the other way round, for the same amount. `ledger_entries` holds the entry and `ledger_postings` its two legs, and the database refuses anything else: a deferred constraint trigger checks at commit that an entry carries exactly two legs of equal amount, and a second trigger makes a posting append-only. A code path that never heard of the rule still cannot store an unbalanced posting.
+
+| Where the money came from | Treasury account debited |
+| --- | --- |
+| Cash at the branch | `CASH-AT-BRANCH` |
+| A cheque paid in | `CHEQUE-CLEARING` |
+| An incoming transfer | `INCOMING-TRANSFER-CLEARING` |
+| A loan paid out | `LOANS-RECEIVABLE` |
+| A withdrawal | `CASH-AT-BRANCH` (credited) |
+| A bill paid | `BILLERS-CLEARING` (credited) |
+
+- **The deposit is reserved, then posted.** The row is written as `PENDING` under the operator's `Idempotency-Key` before any money moves, so a repeated key can never credit twice; the account is credited; then the row and the ledger entry are committed in one transaction. If the credit fails the row is `REJECTED`; if the posting fails the credit is reversed and the row is `REJECTED`.
+- **The customer sees where the money came from.** A deposit row carries its source, the operator's reference and the operator, on the statement page, in the CSV (`Source`, `Source reference`) and on the PDF under the type, and the customer cannot reverse it.
+- **A reversal is its own operator operation.** It needs a reason, posts the opposite entry, marks the original `REVERSED`, and is refused a second time by a partial unique index on `reversal_of_id`. If the money has been spent, the account service refuses the debit and the reversal does not post.
+- **The account balance is the projection, and the ledger is the record.** The ledger's customer-side sum for an account is proven equal to the account service's balance in CI, after a real transfer, a real cheque deposit and sixteen concurrent cash deposits.
+- **Concurrency is proven twice.** `TellerDepositConcurrencyIT` posts eighty deposits across sixteen threads against a real PostgreSQL (Testcontainers) and asserts the credited total, the ledger total and that every entry carries two equal legs; it also races one request key from eight threads and asserts exactly one posting. The CI stack then does the same over HTTP against the running bank, and refuses a one-sided entry and an edit to a posting with the database's own words.
 
 ## Security
 
