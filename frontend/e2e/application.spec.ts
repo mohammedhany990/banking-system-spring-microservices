@@ -14,7 +14,7 @@ const COMBOS = [
 
 function nationalId(serial: number): string {
   const four = String(serial).padStart(4, '0').slice(-4);
-  return `2${BIRTH_DATE.slice(2, 4)}${BIRTH_DATE.slice(5, 7)}${BIRTH_DATE.slice(8, 10)}01${four}`;
+  return `2${BIRTH_DATE.slice(2, 4)}${BIRTH_DATE.slice(5, 7)}${BIRTH_DATE.slice(8, 10)}01${four}${serial % 10}`;
 }
 
 test('an application from the form to the opened account, in both languages and both themes', async ({ browser }) => {

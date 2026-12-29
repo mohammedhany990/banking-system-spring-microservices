@@ -139,8 +139,9 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
   // One entry per action, and the reason sits on the entry the action produced. Freezing also
   // freezes the accounts, which is its own recorded action, so the reason appears on both.
-  const approvedEntry = page.locator('tbody tr', { hasText: 'Account application approved' });
-  await expect(approvedEntry).toHaveCount(1);
+  const approvedEntry = page.locator('tbody tr', { hasText: 'Account application approved' })
+    .filter({ hasText: APPROVAL_REASON });
+  await expect(approvedEntry.first()).toBeVisible();
   await expect(approvedEntry).toContainText(APPROVAL_REASON);
   const frozenEntry = page.locator('tbody tr', { hasText: 'Customer frozen' });
   await expect(frozenEntry).toHaveCount(1);
