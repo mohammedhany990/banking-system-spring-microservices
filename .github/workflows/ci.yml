@@ -21,6 +21,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # A migration that was already applied is never edited: Flyway validates its checksum and a
+      # changed one stops every database that ran it. This build step is what makes that a red run
+      # here instead of an outage on a laptop.
+      - name: Prove no released migration was edited
+        run: bash db/migration-checksums.sh
       - name: Build and test
         run: ./mvnw -B clean verify
       - name: Keep the statement PDFs the tests printed
