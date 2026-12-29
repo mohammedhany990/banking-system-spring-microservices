@@ -9,6 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.bankingsystem.transaction.dto.AccountDto;
+import com.bankingsystem.transaction.biller.BillerCatalogue;
 import com.bankingsystem.transaction.dto.BillerView;
 import com.bankingsystem.transaction.dto.BillersResponse;
 import com.bankingsystem.transaction.entity.BillPayment;
@@ -35,11 +36,9 @@ public class BillPaymentService {
      * bank's own wording, in each language, and are what the screen prints and what the sentence on
      * the ledger is written from. This is the only copy of them.
      */
-    private static final List<BillerView> BILLERS = List.of(
-            new BillerView("ELEC", "Electricity Company", "شركة الكهرباء"),
-            new BillerView("WATER", "Water Utility", "شركة المياه"),
-            new BillerView("INTERNET", "Home Internet", "الإنترنت المنزلي"),
-            new BillerView("MOBILE", "Mobile Top-Up", "شحن رصيد الموبايل"));
+    private static final List<BillerView> BILLERS = BillerCatalogue.all().stream()
+            .map(biller -> new BillerView(biller.code(), biller.name(), biller.nameAr()))
+            .toList();
 
     private final BillPaymentRepository billPaymentRepository;
     private final BillPaymentLedger billPaymentLedger;
@@ -58,11 +57,10 @@ public class BillPaymentService {
     public BillPayment pay(Long accountId, String billerCode, String billReference, BigDecimal amount,
             String idempotencyKey) {
         String code = billerCode == null ? "" : billerCode.trim().toUpperCase();
-        String billerName = BILLERS.stream()
-                .filter(biller -> biller.code().equals(code))
-                .map(BillerView::name)
-                .findFirst()
-                .orElse(null);
+        String billerName = BillerCatalogue.name(code, false);
+        if (BillerCatalogue.find(code) == null) {
+            billerName = null;
+        }
         if (billerName == null) {
             throw new InvalidTransactionException("Unknown biller code: " + billerCode);
         }
@@ -97,7 +95,7 @@ public class BillPaymentService {
         try {
             transactionService.executeBillDebit(customerId, payment.getAccountId(), payment.getAmount(),
                     "Bill payment: " + payment.getBillerName() + " (" + payment.getBillReference() + ")",
-                    "bill_payment", payment.getBillerName(), payment.getBillReference(), key);
+                    "bill_payment", payment.getBillerCode(), payment.getBillReference(), key);
         } catch (RuntimeException failure) {
             if (transactionService.billDebitApplied(customerId, key)) {
                 log.warn("Bill payment {} reported {} but the ledger holds its debit", key, failure.getMessage());

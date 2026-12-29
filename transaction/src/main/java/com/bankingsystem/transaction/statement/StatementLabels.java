@@ -2,6 +2,8 @@ package com.bankingsystem.transaction.statement;
 
 import java.util.Map;
 
+import com.bankingsystem.transaction.biller.BillerCatalogue;
+
 /**
  * Every word a statement prints, in the language it is printed in. The Arabic follows the words
  * the screen already uses, so a customer who reads the statement in Arabic meets the same terms
@@ -165,12 +167,18 @@ final class StatementLabels {
         if (code == null || code.isBlank()) {
             return null;
         }
+        String key = code.trim().toLowerCase(java.util.Locale.ROOT);
         Map<String, String> table = language == StatementLanguage.AR ? NARRATION_AR : NARRATION_EN;
-        String sentence = table.get(code.trim().toLowerCase(java.util.Locale.ROOT));
+        String sentence = table.get(key);
         if (sentence == null) {
             return null;
         }
-        return sentence.replace("{0}", first == null ? "" : first)
+        // A bill payment keeps the biller's code, so the statement writes the biller's name in the
+        // language it is being read in instead of carrying the name in whichever language it was paid.
+        String biller = "bill_payment".equals(key)
+                ? BillerCatalogue.name(first, language == StatementLanguage.AR)
+                : (first == null ? "" : first);
+        return sentence.replace("{0}", biller == null ? "" : biller)
                 .replace("{1}", second == null ? "" : second);
     }
 

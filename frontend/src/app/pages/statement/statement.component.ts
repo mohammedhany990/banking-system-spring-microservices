@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { BankingService, Account, AccountStatement, StatementLine } from '../../core/banking.service';
+import { BankingService, Account, AccountStatement, StatementLine, BillerView } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
 import { LabelPipe } from '../../core/label.pipe';
@@ -111,6 +111,7 @@ export class StatementComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private banking = inject(BankingService);
   private translate = inject(TranslateService);
+  private billers: BillerView[] = [];
 
   account: Account | null = null;
   statement: AccountStatement | null = null;
@@ -122,6 +123,7 @@ export class StatementComponent implements OnInit {
   downloading = false;
 
   ngOnInit() {
+    this.loadBillerNames();
     const id = Number(this.route.snapshot.paramMap.get('id'));
     const query = this.route.snapshot.queryParamMap;
     this.from = query.get('from') || '';
@@ -204,6 +206,26 @@ export class StatementComponent implements OnInit {
     return pages;
   }
 
+  /**
+   * A bill payment's row keeps the biller's code, so the statement writes the biller's name in the
+   * language it is being read in. The catalogue is the server's, the same one the bill pay screen
+   * uses; if it cannot be read the row falls back to the code it stored rather than inventing a name.
+   */
+  private loadBillerNames() {
+    this.banking.listBillers().subscribe({
+      next: catalogue => this.billers = catalogue.billers ?? [],
+      error: () => this.billers = []
+    });
+  }
+
+  private billerName(code: string): string {
+    const biller = this.billers.find(b => b.code === code);
+    if (!biller) {
+      return code;
+    }
+    return this.translate.lang === 'ar' && biller.nameAr ? biller.nameAr : biller.name;
+  }
+
   private asIso(date: string, endOfDay = false): string | null {
     if (!date) { return null; }
     return `${date}T${endOfDay ? '23:59:59' : '00:00:00'}`;
@@ -223,8 +245,11 @@ export class StatementComponent implements OnInit {
     if (sentence === key) {
       return fallback;
     }
+    const first = row.descriptionCode === 'bill_payment'
+      ? this.billerName(row.descriptionParam ?? '')
+      : (row.descriptionParam ?? '');
     return sentence
-      .replace('{0}', row.descriptionParam ?? '')
+      .replace('{0}', first)
       .replace('{1}', row.descriptionParam2 ?? '');
   }
 

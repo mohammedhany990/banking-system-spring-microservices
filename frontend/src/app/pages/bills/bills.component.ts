@@ -49,14 +49,20 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
     <p class="muted" *ngIf="maxAmount">{{ 'bills.limit' | t }} {{ maxAmount | money }}</p>
     <button (click)="ask()" [disabled]="busy || !valid || overLimit">{{ 'bills.pay' | t }}</button>
     <app-notice kind="error" *ngIf="overLimit">{{ 'bills.overLimit' | t }}</app-notice>
-    <div class="confirm-row" *ngIf="pending">
-      <span class="small-text">{{ 'bills.confirmAsk' | t }}</span>
-      <strong>{{ billerCode ? name(billerCode) : '' }}</strong>
-      <strong>{{ billReference }}</strong>
-      <strong>{{ amount | money }}</strong>
-      <strong *ngIf="chosenAccount">{{ chosenAccount.accountType | label:'accountType' }} · {{ chosenAccount.accountNumber }}</strong>
-      <button class="inline-btn" (click)="pay()" [disabled]="busy">{{ 'common.confirm' | t }}</button>
-      <button class="link" (click)="pending = false">{{ 'common.cancel' | t }}</button>
+    <div class="confirm" *ngIf="pending">
+      <strong>{{ 'bills.confirmAsk' | t }}</strong>
+      <dl>
+        <dt>{{ 'bills.biller' | t }}</dt><dd>{{ billerCode ? name(billerCode) : '' }}</dd>
+        <dt>{{ 'bills.reference' | t }}</dt><dd>{{ billReference }}</dd>
+        <dt>{{ 'common.amount' | t }}</dt><dd class="num">{{ amount | money }}</dd>
+        <dt *ngIf="chosenAccount">{{ 'common.account' | t }}</dt>
+        <dd *ngIf="chosenAccount" class="num">{{ chosenAccount.accountType | label:'accountType' }} · {{ chosenAccount.accountNumber }}</dd>
+        <dt *ngIf="maxAmount">{{ 'bills.limit' | t }}</dt><dd *ngIf="maxAmount" class="num">{{ maxAmount | money }}</dd>
+      </dl>
+      <div class="actions">
+        <button class="inline-btn" (click)="pay()" [disabled]="busy">{{ 'common.confirm' | t }}</button>
+        <button class="link" (click)="pending = false">{{ 'common.cancel' | t }}</button>
+      </div>
     </div>
     <app-notice kind="success" *ngIf="paid">{{ 'bills.paid' | t }}</app-notice>
     <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
@@ -81,9 +87,16 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
     </table>
   </div>`,
   styles: [`
-    .confirm-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px;
-      border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
-    .confirm-row .inline-btn { flex: 0 0 auto; width: auto; }
+    /* The same shape as the reversal confirmation: the question, then one fact per line, then the
+       buttons. The heading comes first in the reading direction, not in a row that can run backwards. */
+    .confirm { margin-top: 14px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px 16px;
+      background: var(--surface-2); width: fit-content; max-width: 100%; }
+    .confirm dl { display: grid; grid-template-columns: max-content max-content; gap: 4px 10px; margin: 8px 0;
+      font-size: 14px; justify-content: start; }
+    .confirm dt { color: var(--muted); }
+    .confirm dd { margin: 0; }
+    .confirm .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .confirm .actions .inline-btn, .confirm .actions .link { width: auto; flex: 0 0 auto; }
     .form-row .link { width: auto; }
   `]
 })
