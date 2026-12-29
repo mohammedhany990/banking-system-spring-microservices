@@ -632,6 +632,7 @@ jobs:
 
           curl -s -o /dev/null -X POST "$GW/user-service/api/v1/auth/register" -H "Content-Type: application/json" \
             -d '{"fullName":"World Proof","email":"ciworld@example.com","password":"Passw0rd!123"}' || true
+          bash scripts/verify-email.sh ciworld@example.com
 
           customer_sign_in=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
             -d '{"email":"ciworld@example.com","password":"Passw0rd!123"}')
