@@ -26,6 +26,7 @@ public record AuditEntryDto(
         String details,
         String detailsCode,
         String detailsParam,
+        String detailsParam2,
         String reason,
         String ipAddress) {
 }

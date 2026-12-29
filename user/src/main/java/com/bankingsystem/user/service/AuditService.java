@@ -128,7 +128,7 @@ public class AuditService {
         return new AuditEntryDto(entry.getId(), SOURCE, entry.getOccurredAt(), entry.getUsername(),
                 entry.getUserId(), entry.getSubjectCustomerId(), entry.getSubjectUserId(),
                 entry.getEventType(), entry.getDetails(), entry.getDetailsCode(), entry.getDetailsParam(),
-                entry.getReason(), entry.getIpAddress());
+                null, entry.getReason(), entry.getIpAddress());
     }
 
     /**

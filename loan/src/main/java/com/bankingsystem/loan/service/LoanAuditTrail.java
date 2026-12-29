@@ -29,13 +29,17 @@ public class LoanAuditTrail {
     private final LoanAuditEventRepository loanAuditEventRepository;
 
     @Transactional
-    public void record(Long loanId, Long customerId, String action, String details, String reason) {
+    public void record(Long loanId, Long customerId, String action, String details, String detailsCode,
+            String detailsParam, String detailsParam2, String reason) {
         AuthenticatedCaller caller = CallerContext.current();
         loanAuditEventRepository.save(LoanAuditEvent.builder()
                 .loanId(loanId)
                 .customerId(customerId)
                 .action(action)
                 .details(details)
+                .detailsCode(detailsCode)
+                .detailsParam(detailsParam)
+                .detailsParam2(detailsParam2)
                 .reason(reason)
                 .actingUsername(caller == null ? "system" : caller.username())
                 .actingUserId(caller == null ? null : caller.userId())
@@ -65,7 +69,7 @@ public class LoanAuditTrail {
                 Sort.by(Sort.Direction.DESC, "occurredAt"));
         return loanAuditEventRepository.findAll(filter, request).map(event -> new AuditEntryDto(
                 event.getId(), SOURCE, event.getOccurredAt(), event.getActingUsername(), event.getActingUserId(),
-                event.getCustomerId(), null, event.getAction(), event.getDetails(), null, null,
-                event.getReason(), null));
+                event.getCustomerId(), null, event.getAction(), event.getDetails(), event.getDetailsCode(),
+                event.getDetailsParam(), event.getDetailsParam2(), event.getReason(), null));
     }
 }

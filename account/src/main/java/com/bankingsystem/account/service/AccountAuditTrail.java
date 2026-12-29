@@ -75,6 +75,6 @@ public class AccountAuditTrail {
         return accountAuditEventRepository.findAll(filter, request).map(event -> new AuditEntryDto(
                 event.getId(), SOURCE, event.getOccurredAt(), event.getActingUsername(), event.getActingUserId(),
                 event.getCustomerId(), null, event.getAction(), event.getDetails(), event.getDetailsCode(),
-                event.getDetailsParam(), event.getReason(), null));
+                event.getDetailsParam(), null, event.getReason(), null));
     }
 }

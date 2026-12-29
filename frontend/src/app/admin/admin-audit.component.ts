@@ -80,7 +80,9 @@ export class AdminAuditComponent implements OnInit {
     if (!entry.detailsCode) {
       return entry.details;
     }
-    return this.translate.t(`auditDetail.${entry.detailsCode}`).replace('{0}', this.paramOf(entry.detailsParam));
+    return this.translate.t(`auditDetail.${entry.detailsCode}`)
+      .replace('{0}', this.paramOf(entry.detailsParam))
+      .replace('{1}', this.paramOf(entry.detailsParam2));
   }
 
   /** A parameter that is one of the bank's own values is shown in the reader's language, not raw. */

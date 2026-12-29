@@ -37,6 +37,15 @@ public class LoanAuditEvent {
     @Column(length = 500)
     private String details;
 
+    @Column(name = "details_code", length = 64)
+    private String detailsCode;
+
+    @Column(name = "details_param", length = 255)
+    private String detailsParam;
+
+    @Column(name = "details_param_2", length = 255)
+    private String detailsParam2;
+
     @Column(length = 500)
     private String reason;
 

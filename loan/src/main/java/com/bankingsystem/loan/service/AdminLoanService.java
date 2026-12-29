@@ -43,7 +43,8 @@ public class AdminLoanService {
         loanAuditTrail.record(loanId, loan.getCustomerId(),
                 approved ? "LOAN_APPROVED" : "LOAN_REJECTED",
                 (approved ? "Approved loan " : "Rejected loan ") + loanId + " for " + loan.getAmount(),
-                recordedReason);
+                approved ? "loan_approved" : "loan_rejected",
+                String.valueOf(loanId), String.valueOf(loan.getAmount()), recordedReason);
         return loan;
     }
 }

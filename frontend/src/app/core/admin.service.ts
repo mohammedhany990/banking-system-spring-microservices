@@ -163,6 +163,7 @@ export interface AdminAuditEntry {
   /** The same sentence as a stable name and its one parameter, so it can be read in either language. */
   detailsCode: string | null;
   detailsParam: string | null;
+  detailsParam2: string | null;
   reason: string | null;
   ipAddress: string | null;
 }
