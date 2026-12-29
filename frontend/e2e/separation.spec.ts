@@ -172,13 +172,14 @@ test('an operator sees only the operations console', async ({ page }) => {
                 return {
                   tag: el.tagName,
                   cls: String(el.className || '').slice(0, 70),
+                  left: Math.round(box.left),
                   right: Math.round(box.right),
                   width: Math.round(box.width),
                   text: (el.textContent || '').trim().slice(0, 40),
                 };
               })
-              .filter(row => row.right > vw + 1)
-              .sort((a, b) => b.right - a.right)
+              .filter(row => row.right > vw + 1 || row.left < -1)
+              .sort((a, b) => Math.max(b.right - vw, -b.left) - Math.max(a.right - vw, -a.left))
               .slice(0, 6);
             return { vw, scroll: document.documentElement.scrollWidth, rows };
           });

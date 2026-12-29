@@ -60,7 +60,8 @@ import { ThemeService } from '../core/theme.service';
     .admin-nav a { padding: 13px 12px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; border-bottom: 2px solid transparent; }
     .admin-nav a.on { color: var(--brand); border-bottom-color: var(--brand); }
     .admin-body { padding: 22px; max-width: 1180px; margin: 0 auto; min-width: 0; }
-    .admin-body .table td, .admin-body .table th { overflow-wrap: anywhere; }
+    :host ::ng-deep .admin-body .table td, :host ::ng-deep .admin-body .table th { overflow-wrap: anywhere; }
+    :host ::ng-deep .admin-body .table { table-layout: fixed; }
     :host ::ng-deep h1 { font-size: 22px; margin: 0 0 16px; }
     :host ::ng-deep h2 { font-size: 16px; margin: 0 0 12px; }
     :host ::ng-deep .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
