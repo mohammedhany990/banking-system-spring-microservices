@@ -168,6 +168,11 @@ button {
   box-shadow: var(--shadow-brand);
   transition: transform .15s ease, box-shadow .15s ease, filter .15s ease, background .15s ease, color .15s ease;
 }
+/* A button fills its form by default, which is right on a phone and wrong in the admin console:
+   an operator's controls sit in a row beside the data they act on, not under it. One rule here
+   beats a width override on every control an admin screen adds. */
+app-admin-shell button { width: auto; }
+
 button:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
 button:active:not(:disabled) { transform: translateY(0); }
 button:disabled { background: var(--surface-2); color: var(--muted); box-shadow: none; cursor: not-allowed; }
@@ -397,8 +402,9 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   position: sticky; top: 0; z-index: 20;
 }
 .topbar .muted { color: var(--muted); }
+.topbar .link { white-space: nowrap; }
 .spacer { flex: 1; }
-.topbar-brand { display: none; align-items: center; gap: 10px; font-weight: 750; font-size: 1rem; }
+.topbar-brand { display: none; align-items: center; gap: 10px; font-weight: 750; font-size: 1rem; white-space: nowrap; }
 .topbar-brand .logo-mark { width: 28px; height: 28px; border-radius: 8px; }
 .user-chip { display: flex; align-items: center; gap: 10px; }
 .avatar {
@@ -711,10 +717,16 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
   .panel { padding: 16px; }
   .tx-msg { white-space: normal; }
   .user-name { display: none; }
+  .topbar { gap: 8px; padding: 8px 12px; }
+  .topbar-brand { font-size: .9rem; gap: 8px; }
+  .topbar-brand .logo-mark { width: 24px; height: 24px; border-radius: 7px; }
+  .topbar .link { font-size: .8rem; padding: 6px 8px; }
+  .topbar .avatar { width: 30px; height: 30px; font-size: .74rem; }
 }
 
 /* ---------- RTL ---------- */
 [dir='rtl'] body { letter-spacing: 0; }
+[dir='rtl'] h1, [dir='rtl'] h2 { letter-spacing: 0; }
 [dir='rtl'] .table th { text-align: right; letter-spacing: 0; }
 [dir='rtl'] .account-type,
 [dir='rtl'] .tx-type,

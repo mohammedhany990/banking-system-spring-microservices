@@ -40,18 +40,27 @@ import { TranslateService } from '../core/translate.service';
     </main>
   </div>`,
   styles: [`
-    .admin { min-height: 100vh; background: #f4f6fb; color: #17203a; }
-    .admin-bar { display: flex; align-items: center; gap: 12px; padding: 12px 22px; background: #101b3e; color: #fff; }
-    .mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: #4634b8; }
+    .admin { min-height: 100vh; background: var(--bg); color: var(--text); }
+    .admin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 16px; background: var(--ink); color: #fff; }
+    .mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: var(--brand); flex: none; }
+    .name { white-space: nowrap; }
     .name { font-weight: 700; letter-spacing: .2px; }
     .tag { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; padding: 3px 8px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; opacity: .9; }
     .spacer { flex: 1; }
-    .plain { background: none; border: 0; color: #dce3f5; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; padding: 6px 8px; border-radius: 8px; }
+    .plain { background: none; border: 0; color: #dce3f5; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; padding: 6px 8px; border-radius: 8px; box-shadow: none; white-space: nowrap; }
     .plain:hover { background: rgba(255,255,255,.12); }
-    .admin-nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 18px; background: #fff; border-bottom: 1px solid #e3e8f3; }
-    .admin-nav a { padding: 13px 12px; color: #4a5570; text-decoration: none; font-size: 14px; font-weight: 600; border-bottom: 2px solid transparent; }
-    .admin-nav a.on { color: #4634b8; border-bottom-color: #4634b8; }
+    .admin-nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 18px; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .admin-nav a { padding: 13px 12px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; border-bottom: 2px solid transparent; }
+    .admin-nav a.on { color: var(--brand); border-bottom-color: var(--brand); }
     .admin-body { padding: 22px; max-width: 1180px; margin: 0 auto; }
+    @media (max-width: 640px) {
+      .admin-bar { padding: 8px 12px; gap: 4px 6px; }
+      .tag { display: none; }
+      .plain { font-size: 13px; padding: 5px 6px; }
+      .admin-body { padding: 14px; }
+      .admin-nav { padding: 0 8px; }
+      .admin-nav a { padding: 11px 8px; font-size: 13px; }
+    }
     :host ::ng-deep h1 { font-size: 22px; margin: 0 0 16px; }
     :host ::ng-deep h2 { font-size: 16px; margin: 0 0 12px; }
     :host ::ng-deep .panel { background: #fff; border: 1px solid #e3e8f3; border-radius: 14px; padding: 18px; margin-bottom: 16px; }

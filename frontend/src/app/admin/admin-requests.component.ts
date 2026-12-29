@@ -57,7 +57,9 @@ import { NoticeComponent } from '../core/notice.component';
     .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 18px; margin: 10px 0; }
     .facts dt { color: var(--muted); font-size: .76rem; }
     .facts dd { margin: 2px 0 0; font-size: .9rem; }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .actions .action { width: auto; }
+    .actions .action.danger { background: transparent; color: var(--danger); border: 1px solid var(--line); box-shadow: none; }
     .badge.pending { background: var(--accent-soft); color: var(--accent); }
   `]
 })
