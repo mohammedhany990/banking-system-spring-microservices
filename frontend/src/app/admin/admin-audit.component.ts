@@ -36,7 +36,7 @@ import { NoticeComponent } from '../core/notice.component';
       <tbody>
         <tr *ngFor="let e of entries">
           <td><span class="date-cell">{{ e.occurredAt | localDate:'datetime' }}</span></td>
-          <td>{{ e.source }}</td>
+          <td>{{ e.source | label:'auditSource' }}</td>
           <td>{{ e.actorUsername }}</td>
           <td>{{ e.action | label:'audit' }}</td>
           <td>{{ detailsOf(e) }}</td>
@@ -80,7 +80,22 @@ export class AdminAuditComponent implements OnInit {
     if (!entry.detailsCode) {
       return entry.details;
     }
-    return this.translate.t(`auditDetail.${entry.detailsCode}`).replace('{0}', entry.detailsParam ?? '');
+    return this.translate.t(`auditDetail.${entry.detailsCode}`).replace('{0}', this.paramOf(entry.detailsParam));
+  }
+
+  /** A parameter that is one of the bank's own values is shown in the reader's language, not raw. */
+  private paramOf(param: string | null | undefined): string {
+    if (!param) {
+      return '';
+    }
+    for (const group of ['accountType', 'device']) {
+      const key = `${group}.${param.toLowerCase()}`;
+      const text = this.translate.t(key);
+      if (text !== key) {
+        return text;
+      }
+    }
+    return param;
   }
 
   ngOnInit() {
@@ -89,7 +104,9 @@ export class AdminAuditComponent implements OnInit {
 
   run(page: number) {
     this.error = '';
-    this.admin.audit({ eventType: this.eventType.trim(), actor: this.actor.trim(), page, size: 25 }).subscribe({
+    const typed = this.eventType.trim();
+    const action = typed ? (this.translate.keyForValue('audit', typed) ?? typed) : '';
+    this.admin.audit({ eventType: action, actor: this.actor.trim(), page, size: 25 }).subscribe({
       next: result => {
         this.entries = result.entries;
         this.page = result.number;

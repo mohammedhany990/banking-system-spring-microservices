@@ -29,6 +29,7 @@
   --accent: #0a9e6a;
   --accent-soft: #dcf5ea;
   --danger: #d92d20;
+  --danger-text: #b3261e;
   --danger-soft: #feeceb;
   /* The two colours above fill a chip; a word in them has to carry 4.5:1 on the page and on the
      soft chip as well, which the fill colour does not. These are the same hues, dark enough to read. */
@@ -76,6 +77,7 @@
   --accent: #34d399;
   --accent-soft: #0f3527;
   --danger: #f97066;
+  --danger-text: #f97066;
   --danger-soft: #3d1719;
   /* On the dark page the fill colours already read as text (9.1:1 and 6.4:1 on the surface), and
      the pale red needs dark ink on it rather than white. */
@@ -757,6 +759,7 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 [dir='rtl'] .account-type,
 [dir='rtl'] .tx-type,
 [dir='rtl'] .badge,
+[dir='rtl'] .tag { letter-spacing: 0; }
 [dir='rtl'] .bc-network,
 [dir='rtl'] .bc-demo,
 [dir='rtl'] .stat-label,

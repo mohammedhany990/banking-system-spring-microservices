@@ -1,44 +1,53 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, Account } from '../../core/banking.service';
+import { BankingService, Account, AccountApplication } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
-import { MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
-import { errorKey } from '../../core/api-error';
+import { MoneyPipe, AccountNumberPipe, LocalDatePipe } from '../../core/local-format.pipe';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 import { NoticeComponent } from '../../core/notice.component';
 
 @Component({
   selector: 'app-accounts',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, MoneyPipe,
+    AccountNumberPipe, LocalDatePipe, ProblemReferenceComponent],
   template: `
   <h1>{{ 'accounts.title' | t }}</h1>
 
   <div class="panel">
-    <h2>{{ 'accounts.new' | t }}</h2>
-    <div class="form-row">
-      <ng-container *ngIf="availableTypes.length > 0">
-        <label>{{ 'accounts.type' | t }}
-          <select [(ngModel)]="newType">
-            <option *ngFor="let type of availableTypes" [value]="type">{{ type | label:'accountType' }}</option>
-          </select>
-        </label>
-        <button class="inline-btn" (click)="create()" [disabled]="creating">{{ 'common.submit' | t }}</button>
-      </ng-container>
+    <div class="row-between">
+      <h2>{{ 'accounts.applications.title' | t }}</h2>
+      <a class="inline-btn" routerLink="/accounts/apply">{{ 'accounts.applications.apply' | t }}</a>
     </div>
-    <p class="muted small-text" *ngIf="heldTypes.length > 0">{{ 'accounts.youHold' | t }}:
-      <span *ngFor="let type of heldTypes; let last = last">{{ type | label:'accountType' }}{{ last ? '' : ' · ' }}</span>
-    </p>
-    <p class="muted small-text" *ngIf="availableTypes.length === 0">{{ 'accounts.allTypesHeld' | t }}</p>
-    <app-notice kind="success" *ngIf="created">{{ 'accounts.created' | t }}</app-notice>
-    <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
+    <p class="muted small-text">{{ 'accounts.applications.hint' | t }}</p>
+    <app-notice kind="success" *ngIf="applied">{{ 'accounts.applications.received' | t }}</app-notice>
+    <div class="application" *ngFor="let a of applications">
+      <div class="row-between">
+        <div>
+          <strong>{{ a.accountType | label:'accountType' }}</strong>
+          <span class="muted"> · {{ 'accounts.applications.submitted' | t }} {{ a.submittedAt | localDate }}</span>
+        </div>
+        <span class="badge" [class.off]="a.status === 'REJECTED'"
+              [class.pending]="a.status === 'SUBMITTED' || a.status === 'IN_REVIEW'">{{ a.status | label:'applicationStatus' }}</span>
+      </div>
+      <p class="muted small-text" *ngIf="a.status === 'IN_REVIEW'">{{ 'accounts.applications.inReview' | t }}</p>
+      <p class="muted small-text declined" *ngIf="a.status === 'REJECTED' && a.decisionReason">
+        {{ 'accounts.applications.reason' | t }}: {{ a.decisionReason }}
+      </p>
+      <p class="small-text" *ngIf="a.status === 'APPROVED' && a.accountNumber">
+        {{ 'accounts.applications.opened' | t }}
+        <a [routerLink]="['/accounts', a.accountId]" class="num">{{ a.accountNumber | acctNo }}</a>
+      </p>
+    </div>
+    <p class="muted" *ngIf="applications.length === 0">{{ 'accounts.applications.none' | t }}</p>
     <app-problem-reference></app-problem-reference>
   </div>
 
+  <h2 class="list-title">{{ 'accounts.list.title' | t }}</h2>
   <div class="panel" *ngFor="let a of accounts">
     <div class="row-between">
       <div>
@@ -47,8 +56,6 @@ import { NoticeComponent } from '../../core/notice.component';
         <div class="muted small-text" *ngIf="a.iban">{{ 'accounts.iban' | t }}: <span class="num">{{ a.iban | acctNo:true }}</span></div>
       </div>
       <div class="row-actions">
-        <span class="badge" *ngIf="a.openingStatus && a.openingStatus !== 'OPEN'"
-              [class.off]="a.openingStatus === 'REJECTED'">{{ a.openingStatus | label:'openingStatus' }}</span>
         <button type="button" class="state-toggle" [class.off]="!a.active" (click)="toggle(a)">
           <span class="dot" aria-hidden="true"></span>
           <span class="state">{{ (a.active ? 'accounts.active' : 'accounts.inactive') | t }}</span>
@@ -57,7 +64,7 @@ import { NoticeComponent } from '../../core/notice.component';
       </div>
     </div>
   </div>
-  <p class="muted" *ngIf="accounts.length === 0">{{ 'common.none' | t }}</p>`,
+  <p class="muted" *ngIf="accounts.length === 0">{{ 'accounts.list.none' | t }}</p>`,
   styles: [`
     .state-toggle {
       display: inline-flex; align-items: center; gap: 8px; width: auto;
@@ -69,57 +76,33 @@ import { NoticeComponent } from '../../core/notice.component';
     .state-toggle .action { color: var(--muted); font-weight: 600; }
     .state-toggle .action::before { content: '·'; margin-inline-end: 6px; }
     .state-toggle:hover { border-color: currentColor; }
+    .application { padding: 10px 0; border-top: 1px solid var(--border); }
+    .application:first-of-type { border-top: none; }
+    .application.declined { color: var(--danger); }
+    .badge.pending { background: var(--accent-soft); color: var(--accent-text); }
+    .list-title { margin: 22px 0 10px; font-size: 1.05rem; }
   `]
 })
 export class AccountsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
+  private route = inject(ActivatedRoute);
 
   accounts: Account[] = [];
-  newType = 'SAVINGS';
-
-  /** Every type the bank opens in this screen; a customer is offered the ones he does not hold. */
-  private static readonly OPENABLE = ['SAVINGS', 'CURRENT'];
-
-  get heldTypes(): string[] {
-    return Array.from(new Set(this.accounts.map(a => a.accountType)));
-  }
-
-  get availableTypes(): string[] {
-    return AccountsComponent.OPENABLE.filter(type => !this.heldTypes.includes(type));
-  }
-  creating = false;
-  created = false;
-  error = '';
+  applications: AccountApplication[] = [];
+  applied = false;
 
   ngOnInit() {
+    this.applied = this.route.snapshot.queryParamMap.get('applied') === '1';
     this.load();
   }
 
   load() {
     const cid = this.auth.customerId;
     if (cid) {
-      this.banking.getMyAccounts(cid).subscribe(a => {
-        this.accounts = a;
-        // The field opens on a type this customer can still open, never on one he already holds.
-        if (!this.availableTypes.includes(this.newType)) {
-          this.newType = this.availableTypes[0] ?? '';
-        }
-      });
+      this.banking.getMyAccounts(cid).subscribe(a => this.accounts = a);
     }
-  }
-
-  create() {
-    const cid = this.auth.customerId;
-    if (!cid || this.availableTypes.length === 0) { return; }
-    if (!this.availableTypes.includes(this.newType)) { this.newType = this.availableTypes[0]; }
-    this.creating = true;
-    this.created = false;
-    this.error = '';
-    this.banking.createAccount(cid, this.newType).subscribe({
-      next: () => { this.creating = false; this.created = true; this.load(); },
-      error: e => { this.creating = false; this.error = errorKey(e); }
-    });
+    this.banking.myApplications().subscribe(a => this.applications = a);
   }
 
   toggle(a: Account) {

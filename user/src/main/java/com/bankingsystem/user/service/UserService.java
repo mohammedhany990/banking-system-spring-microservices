@@ -162,7 +162,7 @@ public class UserService {
         DeviceSession session = sessionService.open(verified, device);
         signInHistory.record(verified.getEmail(), verified, true, null, device);
         auditService.record(verified, "LOGIN_SUCCESS", "Signed in from " + device.label(), "signed_in_from",
-                device.label());
+                device.auditCode());
         return issueTokens(verified, session);
     }
 
@@ -269,7 +269,8 @@ public class UserService {
         boolean newDevice = sessionService.isNewDevice(user.getId(), device);
         DeviceSession session = sessionService.open(user, device);
         signInHistory.record(identifier, user, true, null, device);
-        auditService.record(user, "LOGIN_SUCCESS", "Signed in from " + device.label(), "signed_in_from", device.label());
+        auditService.record(user, "LOGIN_SUCCESS", "Signed in from " + device.label(), "signed_in_from",
+                device.auditCode());
         if (newDevice) {
             securityNotice.newDevice(user, device.label(), device.roughLocation());
         }

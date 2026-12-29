@@ -66,13 +66,18 @@ class AdminEndpointsRefuseCustomerTokenTest {
     }
 
     @Test
-    void pendingAccountRequestsRefuseCustomerToken() throws Exception {
-        expectRefused(get("/api/v1/admin/account-requests"));
+    void accountApplicationsRefuseCustomerToken() throws Exception {
+        expectRefused(get("/api/v1/admin/account-applications"));
     }
 
     @Test
-    void accountDecisionRefusesCustomerToken() throws Exception {
-        expectRefused(json(post("/api/v1/admin/account-requests/1/decision"),
+    void accountApplicationReviewRefusesCustomerToken() throws Exception {
+        expectRefused(post("/api/v1/admin/account-applications/1/review"));
+    }
+
+    @Test
+    void accountApplicationDecisionRefusesCustomerToken() throws Exception {
+        expectRefused(json(post("/api/v1/admin/account-applications/1/decision"),
                 "{\"approved\":true,\"reason\":\"because\"}"));
     }
 

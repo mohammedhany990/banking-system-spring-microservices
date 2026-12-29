@@ -4,6 +4,8 @@
 c8a7611409aa159fd8dfc5173d69f04f0237b66439773a75a5db4dd3e33efac4  ./account/src/main/resources/db/migration/V5__account_opening_status.sql
 49ea0b5c1354d249429f62bbe8da8c9567d33c5c22bac9f45540124878bc5c0b  ./account/src/main/resources/db/migration/V6__account_audit_events.sql
 788aef39020130df13466d9e6b0e551e32a1f5a5c80a2a2b0a3a6bc60688c686  ./account/src/main/resources/db/migration/V7__drop_account_number_sequence.sql
+528ed2c828f92097dc9a62a92cb104a9f0be03a6fc878da04fbe228fb7c1a8c4  ./account/src/main/resources/db/migration/V8__account_applications.sql
+8fd2138c1b2e0b0551117b6dc4f8fdc569645f422f6dfcabde0b3d5c54c62286  ./account/src/main/resources/db/migration/V9__audit_detail_codes.sql
 ab2db040215e74c0ee17f4a3f1c1737be1819e683a65b446c9f10ce86c63199c  ./card/src/main/resources/db/migration/V1__baseline.sql
 deca2ef69712fc74116e011a30066ea3cdad0f27141acda8d16f75553f9bddc9  ./card/src/main/resources/db/migration/V2__card_controls.sql
 0bde904d787743814fd3dce69c204deeaf00eb08350764829c458034c153acb6  ./customer/src/main/resources/db/migration/V1__baseline.sql

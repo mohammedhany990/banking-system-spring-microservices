@@ -13,10 +13,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.bankingsystem.account.dto.AccountDecisionRequest;
+import com.bankingsystem.account.dto.AccountApplicationDto;
 import com.bankingsystem.account.dto.AccountDto;
+import com.bankingsystem.account.dto.ApplicationDecisionRequest;
 import com.bankingsystem.account.dto.AccountStateRequest;
 import com.bankingsystem.account.dto.AccountSummaryDto;
+import com.bankingsystem.account.service.AccountApplicationService;
 import com.bankingsystem.account.service.AccountAuditTrail;
 import com.bankingsystem.account.service.AdminAccountService;
 import com.bankingsystem.contract.ApiResponse;
@@ -38,26 +40,38 @@ import lombok.RequiredArgsConstructor;
 public class AdminAccountController {
 
     private final AdminAccountService adminAccountService;
+    private final AccountApplicationService accountApplicationService;
     private final AccountAuditTrail accountAuditTrail;
 
-    @GetMapping("/requests")
-    public ResponseEntity<ApiResponse<List<AccountDto>>> pendingRequests() {
-        CallerIdentity.requireBankWork();
-        return ResponseEntity.ok(ApiResponse.<List<AccountDto>>builder()
+    @GetMapping("/applications")
+    public ResponseEntity<ApiResponse<List<AccountApplicationDto>>> applications(
+            @RequestParam(required = false) String status) {
+        CallerIdentity.requireAdmin();
+        return ResponseEntity.ok(ApiResponse.<List<AccountApplicationDto>>builder()
                 .success(true)
-                .message("Account opening requests")
-                .data(adminAccountService.pendingOpenings())
+                .message("Account applications")
+                .data(accountApplicationService.queue(status))
                 .build());
     }
 
-    @PostMapping("/{accountId}/decision")
-    public ResponseEntity<ApiResponse<AccountDto>> decide(@PathVariable Long accountId,
-            @Valid @RequestBody AccountDecisionRequest request) {
-        CallerIdentity.requireBankWork();
-        return ResponseEntity.ok(ApiResponse.<AccountDto>builder()
+    @PostMapping("/applications/{applicationId}/review")
+    public ResponseEntity<ApiResponse<AccountApplicationDto>> startReview(@PathVariable Long applicationId) {
+        CallerIdentity.requireAdmin();
+        return ResponseEntity.ok(ApiResponse.<AccountApplicationDto>builder()
+                .success(true)
+                .message("Review started")
+                .data(accountApplicationService.startReview(applicationId))
+                .build());
+    }
+
+    @PostMapping("/applications/{applicationId}/decision")
+    public ResponseEntity<ApiResponse<AccountApplicationDto>> decide(@PathVariable Long applicationId,
+            @Valid @RequestBody ApplicationDecisionRequest request) {
+        CallerIdentity.requireAdmin();
+        return ResponseEntity.ok(ApiResponse.<AccountApplicationDto>builder()
                 .success(true)
                 .message("Decision recorded")
-                .data(adminAccountService.decideOpening(accountId, Boolean.TRUE.equals(request.getApproved()),
+                .data(accountApplicationService.decide(applicationId, Boolean.TRUE.equals(request.getApproved()),
                         request.getReason()))
                 .build());
     }

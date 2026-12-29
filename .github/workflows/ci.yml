@@ -120,6 +120,9 @@ jobs:
             LOGIN_PASSWORD_WINDOW=PT20S \
             EMAIL_VERIFICATION_CODE_LIFETIME=PT2M \
             EMAIL_VERIFICATION_RESEND_COOLDOWN=PT20S \
+            EMAIL_VERIFICATION_NETWORK_SENDS=300 \
+            EMAIL_VERIFICATION_NETWORK_ATTEMPTS=300 \
+            LOGIN_NETWORK_ATTEMPTS=300 \
             docker compose up -d
       - name: Prove the stack generated its own secrets
         run: |
@@ -198,6 +201,74 @@ jobs:
             echo "frontend attempt $i: HTTP $fcode"; sleep 5
           done
           [ "$fe" = "1" ]
+      - name: Prove the database itself refuses an account without an approved application
+        run: |
+          set -euo pipefail
+          DB() { docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-banking}" -d bankaccount -tAc "$1"; }
+
+          highest=$(DB "select max(version::int) from flyway_schema_history where success")
+          echo "highest applied migration in the account database: V$highest"
+          [ "$highest" = "9" ] || { echo "FAIL the account database is at V$highest, not V9"; exit 1; }
+          echo "ok   the account database has applied V9"
+
+          for check in \
+            "table:select count(*) from information_schema.tables where table_schema='public' and table_name='account_applications'" \
+            "status column:select count(*) from information_schema.columns where table_name='account_applications' and column_name='status'" \
+            "insert guard:select count(*) from pg_trigger where tgname='accounts_require_approved_application' and not tgisinternal" \
+            "one account per application:select count(*) from pg_indexes where indexname='accounts_application_id_idx'"; do
+            name=${check%%:*}; sql=${check#*:}
+            count=$(DB "$sql")
+            echo "$name -> $count"
+            [ "$count" = "1" ] || { echo "FAIL $name is missing from the database"; exit 1; }
+          done
+
+          echo "--- a row inserted straight into the table is refused ---"
+          set +e
+          out=$(docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-banking}" -d bankaccount -c \
+            "insert into accounts (customer_id, account_number, balance, account_type, active, opening_status) values (999999, '202600000999', 0, 'SAVINGS', true, 'OPEN')" 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          [ "$code" -ne 0 ] || { echo "FAIL the database accepted an account with no application"; exit 1; }
+          echo "$out" | grep -q 'approved application' || { echo "FAIL refused for a reason other than the missing approval"; exit 1; }
+          echo "ok   the database refused the row"
+
+          echo "--- the creation path is closed to a customer and to an operations session ---"
+          GW=http://localhost:8888
+          customer=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+            -d '{"email":"ci@example.com","password":"Passw0rd!123"}' \
+            | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('accessToken') or '')")
+          admin=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+            -d "{\"email\":\"admin@admin.com\",\"password\":\"${ADMIN_PASSWORD:-12345678}\"}" \
+            | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('accessToken') or '')")
+          [ -n "$customer" ] && [ -n "$admin" ] || { echo "FAIL sign-in for the proof"; exit 1; }
+
+          application=$(curl -s -X POST "$GW/account-service/api/v1/accounts/applications" \
+            -H "Authorization: Bearer $customer" -H "Content-Type: application/json" \
+            -d '{"fullName":"CI Unapproved","nationalId":"29001010001122","dateOfBirth":"1990-01-01","address":"1 CI Street","city":"Cairo","contactPhone":"01000000000","accountType":"CURRENT"}' \
+            | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('id') or '')")
+          [ -n "$application" ] || { echo "FAIL the application was not created"; exit 1; }
+
+          mine=$(curl -s -o mine.json -w "%{http_code}" -X POST "$GW/account-service/api/v1/accounts" \
+            -H "Authorization: Bearer $customer" -H "Content-Type: application/json" -d "{\"applicationId\":$application}")
+          echo "a customer naming their own unapproved application -> $mine $(cat mine.json)"
+          [ "$mine" = "403" ] || { echo "FAIL a customer opened an account on their own word: $mine"; exit 1; }
+          ! grep -q accountNumber mine.json
+
+          console=$(curl -s -o console.json -w "%{http_code}" -X POST "$GW/account-service/api/v1/accounts" \
+            -H "Authorization: Bearer $admin" -H "Content-Type: application/json" -d "{\"applicationId\":$application}")
+          echo "an operations session on the customer API -> $console $(cat console.json)"
+          [ "$console" = "403" ] || { echo "FAIL an operations session drove the customer API: $console"; exit 1; }
+          grep -q OPERATOR_SESSION_ON_CUSTOMER_API console.json
+
+          echo "--- and an application the bank has approved is still the only way in ---"
+          approved=$(curl -s -X POST "$GW/account-service/api/v1/admin/accounts/applications/$application/decision" \
+            -H "Authorization: Bearer $admin" -H "Content-Type: application/json" \
+            -d '{"approved":true,"reason":"Documents checked at the branch"}' \
+            | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('accountNumber') or '')")
+          echo "the approval opened account $approved"
+          [ -n "$approved" ] || { echo "FAIL the approval opened no account"; exit 1; }
+          echo "ok   nothing but an approved application opens an account"
       - name: Prove a new account gets no session until its email is confirmed
         run: |
           set -euo pipefail
@@ -330,18 +401,31 @@ jobs:
               -d "{\"fullName\":\"$1\",\"username\":\"$2\",\"email\":\"$2@example.com\",\"password\":\"Passw0rd!123\"}" || true
           }
 
+          # An account is opened by the bank, never by the customer: the customer applies, the
+          # administrator approves, and the approval is what creates the account and its number.
           open_account() {
-            local number=""
+            local token="$1" type="$2" national_id="$3" application="" number=""
             for attempt in $(seq 1 24); do
-              number=$(curl -s -X POST "$GW/account-service/api/v1/accounts" -H "Authorization: Bearer $1" \
-                -H "Content-Type: application/json" \
-                -d "{\"customerId\":$2,\"balance\":1000,\"accountType\":\"$3\"}" \
-                | python3 -c "import sys,json;body=json.load(sys.stdin);print((body.get('data') or {}).get('accountNumber') or '')" 2>/dev/null || true)
-              if [ -n "$number" ]; then echo "$number"; return 0; fi
+              application=$(curl -s -X POST "$GW/account-service/api/v1/accounts/applications" \
+                -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+                -d "{\"fullName\":\"CI Applicant\",\"nationalId\":\"$national_id\",\"dateOfBirth\":\"1990-01-01\",\"address\":\"1 CI Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"contactEmail\":\"ci@example.com\",\"accountType\":\"$type\"}" \
+                | python3 -c "import sys,json;body=json.load(sys.stdin);print((body.get('data') or {}).get('id') or '')" 2>/dev/null || true)
+              if [ -z "$application" ]; then
+                echo "the application was refused: $(curl -s -X POST "$GW/account-service/api/v1/accounts/applications" \
+                  -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+                  -d "{\"fullName\":\"CI Applicant\",\"nationalId\":\"$national_id\",\"dateOfBirth\":\"1990-01-01\",\"address\":\"1 CI Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"contactEmail\":\"ci@example.com\",\"accountType\":\"$type\"}")" >&2
+              fi
+              if [ -n "$application" ]; then
+                number=$(curl -s -X POST "$GW/account-service/api/v1/admin/accounts/applications/$application/decision" \
+                  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+                  -d '{"approved":true,"reason":"CI proof"}' \
+                  | python3 -c "import sys,json;body=json.load(sys.stdin);print((body.get('data') or {}).get('accountNumber') or '')" 2>/dev/null || true)
+                if [ -n "$number" ]; then echo "$number"; return 0; fi
+              fi
               echo "account service not answering yet (attempt $attempt)" >&2
               sleep 5
             done
-            echo "FAIL could not open an account for customer $2" >&2
+            echo "FAIL could not open an account for the applicant with national ID $national_id" >&2
             return 1
           }
 
@@ -359,8 +443,22 @@ jobs:
           payer_customer=$(customer_of "$payer_token")
           payee_token=$(token_of cipayee@example.com)
           payee_customer=$(customer_of "$payee_token")
-          payer_account=$(open_account "$payer_token" "$payer_customer" SAVINGS)
-          payee_account=$(open_account "$payee_token" "$payee_customer" SAVINGS)
+          admin_token_of() {
+            local body token
+            for attempt in $(seq 1 10); do
+              body=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+                -d "{\"email\":\"admin@admin.com\",\"password\":\"${ADMIN_PASSWORD:-12345678}\"}")
+              token=$(printf '%s' "$body" | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('accessToken') or '')" 2>/dev/null || true)
+              if [ -n "$token" ]; then echo "$token"; return 0; fi
+              echo "administrator sign-in not accepted yet (attempt $attempt): $body" >&2
+              sleep 3
+            done
+            return 1
+          }
+          ADMIN_TOKEN=$(admin_token_of)
+          export ADMIN_TOKEN
+          payer_account=$(open_account "$payer_token" SAVINGS 29001011234567)
+          payee_account=$(open_account "$payee_token" SAVINGS 29001019876543)
           echo "payer account $payer_account, payee account $payee_account"
           payer_account_id=$(curl -s -H "Authorization: Bearer $payer_token" \
             "$GW/account-service/api/v1/accounts/customer/$payer_customer" \

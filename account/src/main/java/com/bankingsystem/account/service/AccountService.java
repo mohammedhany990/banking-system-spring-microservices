@@ -4,13 +4,11 @@ import com.bankingsystem.account.client.CustomerClient;
 import com.bankingsystem.account.client.NotificationClient;
 import com.bankingsystem.account.dto.AccountDto;
 import com.bankingsystem.account.dto.AccountResolutionDto;
-import com.bankingsystem.account.dto.CreateAccountRequest;
 import com.bankingsystem.account.dto.CreateNotificationDto;
 import com.bankingsystem.account.dto.CustomerDto;
 import com.bankingsystem.account.entity.AccountOpeningStatus;
 import com.bankingsystem.account.entity.AccountType;
 import com.bankingsystem.account.entity.Account;
-import com.bankingsystem.account.exception.AccountAlreadyExistsException;
 import com.bankingsystem.account.exception.AccountNotFoundException;
 import com.bankingsystem.account.exception.AuthenticationRequiredException;
 import com.bankingsystem.account.exception.ForbiddenOperationException;
@@ -24,29 +22,20 @@ import com.bankingsystem.account.repository.AccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.text.MessageFormat;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class AccountService {
 
-    /** Off until the admin queue exists; the flag is what turns opening into a review. */
-    @Value("${banking.account-opening.requires-review:false}")
-    private boolean requiresReview;
-
-
     private static final String NOTIFICATION_ACCOUNT_CREATED =
             "Hello {0}, your account has been successfully created. Enjoy our services!\n\nYour Bank Account Number: {1}\nYour Balance: {2}";
-    private static final String NOTIFICATION_ACCOUNT_UNDER_REVIEW =
-            "Hello {0}, we received your request for a {1} account. A member of our team is reviewing it and you will be told as soon as there is a decision.";
     private static final String NOTIFICATION_ACCOUNT_UPDATED =
             "Hello {0}, your bank account with number {1} has been updated successfully.";
     private static final String NOTIFICATION_ACCOUNT_CLOSED =
@@ -55,80 +44,10 @@ public class AccountService {
             "Hello {0}, your bank account with number {1} has been {2} successfully.";
 
     private final AccountRepository bankAccountRepository;
-    private final AccountNumberAllocator accountNumberAllocator;
-    private final AccountNumberGenerator accountNumberGenerator;
     private final AccountLookupRateLimiter accountLookupRateLimiter;
     private final AccountMapper bankAccountMapper;
     private final CustomerClient customerClient;
     private final NotificationClient notificationClient;
-
-    @Transactional
-    public AccountDto createAccount(CreateAccountRequest dto) {
-        CallerIdentity.requireCustomerSelf(dto.getCustomerId());
-        return open(dto, requiresReview ? AccountOpeningStatus.PENDING_REVIEW : AccountOpeningStatus.OPEN);
-    }
-
-    /**
-     * A customer asking for another account. It always goes to a person: the bank decides, and
-     * until it does the account exists but cannot be used, because a decision that can be made
-     * after the money moved is not a decision.
-     */
-    @Transactional
-    public AccountDto requestOpening(CreateAccountRequest dto) {
-        return open(dto, AccountOpeningStatus.PENDING_REVIEW);
-    }
-
-    private AccountDto open(CreateAccountRequest dto, AccountOpeningStatus status) {
-        if (dto.getBalance().compareTo(BigDecimal.ZERO) < 0) {
-            throw new InvalidAccountOperationException("Initial balance cannot be negative");
-        }
-        if (dto.getCustomerId() == null || dto.getCustomerId() <= 0) {
-            throw new InvalidAccountOperationException("Invalid customer ID");
-        }
-        CallerIdentity.requireOwnership(dto.getCustomerId());
-
-        Optional<Account> existingAccount = bankAccountRepository.findByCustomerIdAndAccountType(
-                dto.getCustomerId(), dto.getAccountType());
-        if (existingAccount.isPresent()) {
-            throw new AccountAlreadyExistsException("Customer already has a " + dto.getAccountType() + " account.");
-        }
-
-        CustomerDto customer = getCustomerOrThrow(dto.getCustomerId());
-
-        Account bankAccount = bankAccountMapper.toEntity(dto);
-        // The opening balance is the bank's decision, not the caller's. A customer opens an empty
-        // account and the money arrives through the bank's own deposit flow; only the bank itself,
-        // or an administrator, may open an account with money already in it.
-        if (!CallerIdentity.isAdmin() && !CallerIdentity.isService()) {
-            bankAccount.setBalance(BigDecimal.ZERO);
-        }
-        bankAccount.setOpeningStatus(status);
-        bankAccount.setActive(status == AccountOpeningStatus.OPEN);
-        String accountNumber = accountNumberAllocator.allocate(dto.getAccountType());
-        bankAccount.setAccountNumber(accountNumber);
-        bankAccount.setIban(accountNumberGenerator.ibanFor(accountNumber));
-
-        Account savedAccount = bankAccountRepository.saveAndFlush(bankAccount);
-
-        if (status == AccountOpeningStatus.OPEN) {
-            java.util.Map<String, String> welcome = new java.util.HashMap<>();
-            welcome.put("name", customer.getUsername());
-            welcome.put("accountNumber", savedAccount.getAccountNumber());
-            welcome.put("balance", savedAccount.getBalance() == null ? "" : savedAccount.getBalance().toPlainString());
-            notify(customer, "Welcome to Hany Bank", MessageFormat.format(
-                    NOTIFICATION_ACCOUNT_CREATED,
-                    customer.getUsername(),
-                    savedAccount.getAccountNumber(),
-                    savedAccount.getBalance()), "WELCOME", welcome);
-        } else {
-            notify(customer, "Account request received", MessageFormat.format(
-                    NOTIFICATION_ACCOUNT_UNDER_REVIEW,
-                    customer.getUsername(),
-                    savedAccount.getAccountType()));
-        }
-
-        return bankAccountMapper.toDto(savedAccount);
-    }
 
     @Transactional(readOnly = true)
     public List<AccountDto> getAllAccounts() {

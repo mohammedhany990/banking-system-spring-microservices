@@ -55,6 +55,9 @@ public class Account {
     @Column(name = "decision_reason")
     private String decisionReason;
 
+    @Column(name = "application_id")
+    private Long applicationId;
+
     @Column(name = "decided_by")
     private String decidedBy;
 

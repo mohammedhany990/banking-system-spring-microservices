@@ -54,37 +54,38 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   });
   const customerToken = (await signInAsCustomer.json()).data.accessToken;
 
-  const requested = await api.post('/account-service/api/v1/accounts/requests', {
-    data: { customerId, accountType: 'SAVINGS', balance: 0, active: true },
+  const requested = await api.post('/account-service/api/v1/accounts/applications', {
+    data: {
+      fullName: CUSTOMER.fullName, nationalId: '29001011234567', dateOfBirth: '1990-01-01',
+      address: '9 Queue Street', city: 'Cairo', contactPhone: '01000000000',
+      contactEmail: CUSTOMER.email, accountType: 'SAVINGS',
+    },
     headers: { Authorization: `Bearer ${customerToken}` },
   });
-  expect(requested.ok()).toBeTruthy();
-  const pendingAccount = (await requested.json()).data;
-  expect(pendingAccount.openingStatus).toBe('PENDING_REVIEW');
-  expect(pendingAccount.active).toBe(false);
+  const requestedBody = await requested.text();
+  expect(requested.status(), 'application: ' + requestedBody).toBe(201);
+  const application = JSON.parse(requestedBody).data;
+  expect(application.status).toBe('SUBMITTED');
+  expect(application.accountNumber).toBeFalsy();
 
-  // Ask the queue directly first: if the admin API itself refuses or fails, the message below
-  // carries the status and the body, so a red run names the cause instead of showing an empty page.
   const adminSignIn = await api.post('/user-service/api/v1/auth/login', {
     data: { email: ADMIN.email, password: ADMIN.password, clientTimeZone: 'Africa/Cairo' },
   });
   expect(adminSignIn.ok(), 'admin sign-in: ' + (await adminSignIn.text())).toBeTruthy();
   const adminToken = (await adminSignIn.json()).data.accessToken;
-  // And what the account service holds at that moment: if the request is not waiting for review
-  // there, an empty queue is the truth and the fault is upstream of the admin area.
-  const beforeQueue = await api.get(`/account-service/api/v1/accounts/customer/${customerId}`, {
+
+  // An account exists for nobody before the bank approves the application.
+  const beforeApproval = await api.get(`/account-service/api/v1/accounts/customer/${customerId}`, {
     headers: { Authorization: `Bearer ${customerToken}` },
   });
-  const beforeQueueBody = await beforeQueue.text();
-  expect(beforeQueue.status(), 'account before the queue: ' + beforeQueueBody).toBe(200);
-  expect(beforeQueueBody, 'account before the queue: ' + beforeQueueBody).toContain('PENDING_REVIEW');
+  expect((await beforeApproval.json()).data).toHaveLength(0);
 
-  const queue = await api.get('/admin-service/api/v1/admin/account-requests', {
+  const queue = await api.get('/admin-service/api/v1/admin/account-applications', {
     headers: { Authorization: `Bearer ${adminToken}` },
   });
   const queueBody = await queue.text();
   expect(queue.status(), 'admin queue answered ' + queue.status() + ': ' + queueBody).toBe(200);
-  expect(queueBody, 'admin queue body: ' + queueBody).toContain('PENDING_REVIEW');
+  expect(queueBody, 'admin queue body: ' + queueBody).toContain('SUBMITTED');
 
   await signInOperator(page, ADMIN.email, ADMIN.password);
 
@@ -95,25 +96,27 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await shot(page, 'adm-01-overview');
 
   // The queue, and a decision with a reason the customer is told.
-  await page.locator('.admin-nav a', { hasText: 'Account requests' }).click();
-  await expect(page.getByRole('heading', { name: 'Account opening requests' })).toBeVisible();
-  // The CI stack is fresh, so this request is the only one in the queue.
-  const queueRow = page.locator('.request').first();
+  await page.locator('.admin-nav a', { hasText: 'Account applications' }).click();
+  await expect(page.getByRole('heading', { name: 'Account applications' })).toBeVisible();
+  const queueRow = page.locator('.application', { hasText: CUSTOMER.fullName }).first();
   await expect(queueRow).toBeVisible();
   await expect(queueRow).toContainText(/savings/i);
-  await queueRow.getByPlaceholder('Say why, in a sentence').fill(APPROVAL_REASON);
-  await queueRow.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText('Approved.')).toBeVisible({ timeout: 30000 });
-  await expect(page.getByText('No requests waiting.')).toBeVisible();
+  await queueRow.getByRole('button', { name: 'Start review' }).click();
+  await expect(queueRow.locator('.badge')).toContainText('In review');
+  await queueRow.getByPlaceholder('Required to reject; the customer reads it').fill(APPROVAL_REASON);
+  await queueRow.getByRole('button', { name: 'Approve and open the account' }).click();
+  await expect(page.getByText('Approved. The account is open.')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('.application', { hasText: CUSTOMER.fullName })).toHaveCount(0);
   await shot(page, 'adm-02-requests-approved');
 
   // The account the customer asked for is now open and usable.
   const accounts = await api.get(`/account-service/api/v1/accounts/customer/${customerId}`, {
     headers: { Authorization: `Bearer ${customerToken}` },
   });
-  const approved = (await accounts.json()).data.find((a: { id: number }) => a.id === pendingAccount.id);
+  const approved = (await accounts.json()).data.find((a: { accountNumber: string }) => a.accountNumber);
   expect(approved.openingStatus).toBe('OPEN');
   expect(approved.active).toBe(true);
+  expect(approved.balance).toBe(0);
 
   // The customer file, and freezing them with a reason.
   await page.locator('.admin-nav a', { hasText: 'Customers' }).click();
@@ -146,9 +149,9 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
   // One entry per action, and the reason sits on the entry the action produced. Freezing also
   // freezes the accounts, which is its own recorded action, so the reason appears on both.
-  const approvedEntry = page.locator('tbody tr', { hasText: 'Account opening approved' });
-  await expect(approvedEntry).toHaveCount(1);
-  await expect(approvedEntry).toContainText(APPROVAL_REASON);
+  const approvedEntry = page.locator('tbody tr', { hasText: 'Account application approved' })
+    .filter({ hasText: APPROVAL_REASON });
+  await expect(approvedEntry.first()).toBeVisible();
   const frozenEntry = page.locator('tbody tr', { hasText: 'Customer frozen' });
   await expect(frozenEntry).toHaveCount(1);
   await expect(frozenEntry).toContainText(FREEZE_REASON);

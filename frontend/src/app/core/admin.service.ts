@@ -35,6 +35,27 @@ export interface AdminAccount {
   decisionReason: string | null;
 }
 
+export interface AdminAccountApplication {
+  id: number;
+  customerId: number;
+  fullName: string;
+  nationalId: string;
+  dateOfBirth: string;
+  address: string;
+  city: string | null;
+  contactPhone: string;
+  contactEmail: string | null;
+  accountType: string;
+  status: string;
+  submittedAt: string;
+  reviewStartedAt: string | null;
+  reviewedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  accountId: number | null;
+  accountNumber: string | null;
+}
+
 export interface AdminCard {
   id: number;
   cardNumber: string;
@@ -213,12 +234,17 @@ export class AdminService {
     return this.api.post<AdminCustomer>(`${BASE}/customers/${customerId}/status`, { status, reason });
   }
 
-  accountRequests(): Observable<AdminAccount[]> {
-    return this.api.get<AdminAccount[]>(`${BASE}/account-requests`);
+  accountApplications(status = ''): Observable<AdminAccountApplication[]> {
+    return this.api.get<AdminAccountApplication[]>(`${BASE}/account-applications`, status ? { status } : undefined);
   }
 
-  decideAccountRequest(accountId: number, approved: boolean, reason: string): Observable<AdminAccount> {
-    return this.api.post<AdminAccount>(`${BASE}/account-requests/${accountId}/decision`, { approved, reason });
+  startApplicationReview(applicationId: number): Observable<AdminAccountApplication> {
+    return this.api.post<AdminAccountApplication>(`${BASE}/account-applications/${applicationId}/review`, {});
+  }
+
+  decideAccountApplication(applicationId: number, approved: boolean, reason: string): Observable<AdminAccountApplication> {
+    return this.api.post<AdminAccountApplication>(`${BASE}/account-applications/${applicationId}/decision`,
+      { approved, reason });
   }
 
   loans(status = 'PENDING'): Observable<AdminLoan[]> {
