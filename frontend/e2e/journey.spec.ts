@@ -1053,7 +1053,7 @@ test('complete banking journey', async ({ page }) => {
     { data: { address: 'Second address, held for a rejection' } });
   expect(secondChange.status()).toBe(201);
   const secondChangeId = (await secondChange.json()).data.id;
-  const rejectedChange = await adminApi.put('/customer-service/api/v1/details-changes/' + secondChangeId + '/reject');
+  const rejectedChange = await adminApi.put('/customer-service/api/v1/admin/details-changes/' + secondChangeId + '/reject');
   expect(rejectedChange.status()).toBe(200);
   expect((await rejectedChange.json()).data.decisionReason).toBe('REJECTED_BY_BANK');
   await page.reload();
@@ -1071,7 +1071,7 @@ test('complete banking journey', async ({ page }) => {
   // The bank answers a ticket without the customer reloading anything.
   const myTickets = await (await requestsApi.get('/customer-service/api/v1/tickets')).json();
   const ticketId = myTickets.data[0].id;
-  const bankReply = await adminApi.post('/customer-service/api/v1/tickets/' + ticketId + '/bank-replies',
+  const bankReply = await adminApi.post('/customer-service/api/v1/admin/support-tickets/' + ticketId + '/replies',
     { data: { body: 'We have reversed the payment this morning.' } });
   expect(bankReply.status()).toBe(200);
 
@@ -1085,7 +1085,7 @@ test('complete banking journey', async ({ page }) => {
   const afterCancel = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
   const arabicRequest = afterCancel.data.find((c: { status: string }) => c.status === 'SUBMITTED');
   const arabicApproval = await adminApi.put(
-    '/customer-service/api/v1/cheque-book-requests/' + arabicRequest.id + '/approve');
+    '/customer-service/api/v1/admin/cheque-book-requests/' + arabicRequest.id + '/approve');
   expect(arabicApproval.status()).toBe(200);
 
   await requestsApi.dispose();
