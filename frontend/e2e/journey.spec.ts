@@ -391,18 +391,16 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
   await shot(page, '02-dashboard');
 
-  // 2. Open two accounts
+  // 2. The bank opens two accounts, each from an application it has approved
   await page.goto('/accounts');
   console.log('customerId in storage: ' + await page.evaluate(() => localStorage.getItem('customerId')));
-  const [firstOpen] = await Promise.all([
-    page.waitForResponse(r => r.url().includes('/api/v1/accounts') && r.request().method() === 'POST'),
-    page.getByRole('button', { name: 'Submit' }).click(),
-  ]);
-  console.log('POST accounts -> ' + firstOpen.status() + ' ' + (await firstOpen.text()).slice(0, 400));
-  await shot(page, '03a-accounts-after-open');
-  await expect(page.getByText('Account opened successfully.')).toBeVisible();
-  await page.getByLabel('Type').selectOption('CURRENT');
-  await page.getByRole('button', { name: 'Submit' }).click();
+  const journeyApi = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
+  const journeyToken = await page.evaluate(() => localStorage.getItem('accessToken')) as string;
+  const journeyAdmin = await adminTokenFor(journeyApi);
+  await openAccount(journeyApi, journeyToken, 'SAVINGS', journeyAdmin);
+  await openAccount(journeyApi, journeyToken, 'CURRENT', journeyAdmin);
+  await journeyApi.dispose();
+  await page.goto('/accounts');
   await expect(page.locator('.acct-link')).toHaveCount(2);
   const secondAcctText = await page.locator('.acct-link').nth(1).innerText();
   const secondAcctNumber = secondAcctText.split('·')[1].trim();

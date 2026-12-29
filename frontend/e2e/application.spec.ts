@@ -12,8 +12,9 @@ const COMBOS = [
   { name: 'ar-dark-phone', lang: 'ar', theme: 'dark', width: 390, height: 844 },
 ];
 
-function nationalId(serial: string): string {
-  return `29${BIRTH_DATE.slice(2, 4)}${BIRTH_DATE.slice(5, 7)}${BIRTH_DATE.slice(8, 10)}01${serial}`;
+function nationalId(serial: number): string {
+  const four = String(serial).padStart(4, '0').slice(-4);
+  return `2${BIRTH_DATE.slice(2, 4)}${BIRTH_DATE.slice(5, 7)}${BIRTH_DATE.slice(8, 10)}01${four}`;
 }
 
 test('an application from the form to the opened account, in both languages and both themes', async ({ browser }) => {
@@ -34,7 +35,7 @@ test('an application from the form to the opened account, in both languages and 
     expect(signIn.ok(), 'customer sign-in: ' + (await signIn.text())).toBeTruthy();
     const session = (await signIn.json()).data;
 
-    const apply = async (accountType: string, serial: string) => {
+    const apply = async (accountType: string, serial: number) => {
       const response = await api.post('/account-service/api/v1/accounts/applications', {
         headers: { Authorization: `Bearer ${session.accessToken}` },
         data: {
@@ -48,8 +49,8 @@ test('an application from the form to the opened account, in both languages and 
       return JSON.parse(body).data;
     };
 
-    const refused = await apply('SAVINGS', `1${combo.width % 1000}1`);
-    const granted = await apply('CURRENT', `2${combo.width % 1000}2`);
+    const refused = await apply('SAVINGS', combo.width + 1);
+    const granted = await apply('CURRENT', combo.width + 2);
 
     const customerContext = await browser.newContext({ viewport: { width: combo.width, height: combo.height } });
     await customerContext.addInitScript(([access, refresh, customerId, lang, theme]) => {
@@ -65,7 +66,7 @@ test('an application from the form to the opened account, in both languages and 
     await customerPage.goto('/accounts/apply');
     await customerPage.waitForSelector('form');
     await customerPage.fill('input[name="fullName"]', 'Mona Adel');
-    await customerPage.fill('input[name="nationalId"]', nationalId(`1${combo.width % 1000}1`));
+    await customerPage.fill('input[name="nationalId"]', nationalId(combo.width + 1));
     await customerPage.fill('input[name="dateOfBirth"]', BIRTH_DATE);
     await customerPage.fill('input[name="contactPhone"]', '01001234567');
     await customerPage.fill('input[name="address"]', '14 Nile Street, Zamalek');

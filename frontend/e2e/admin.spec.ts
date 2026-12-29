@@ -96,7 +96,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await queueRow.getByPlaceholder('Required to reject; the customer reads it').fill(APPROVAL_REASON);
   await queueRow.getByRole('button', { name: 'Approve and open the account' }).click();
   await expect(page.getByText('Approved. The account is open.')).toBeVisible({ timeout: 30000 });
-  await expect(page.getByText('No application is waiting.')).toBeVisible();
+  await expect(page.locator('.application', { hasText: CUSTOMER.fullName })).toHaveCount(0);
   await shot(page, 'adm-02-requests-approved');
 
   // The account the customer asked for is now open and usable.
