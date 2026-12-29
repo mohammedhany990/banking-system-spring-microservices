@@ -1308,7 +1308,7 @@ test('complete banking journey', async ({ page }) => {
     baseURL: journeyBase,
     extraHTTPHeaders: { Authorization: 'Bearer ' + adminToken },
   });
-  const runDue = await adminRunApi.post('/transaction-service/api/v1/standing-orders/run-due');
+  const runDue = await adminRunApi.post('/transaction-service/api/v1/admin/standing-orders/run-due');
   expect(runDue.status()).toBe(200);
   await page.reload();
   const failingCard = page.locator('.panel', { hasText: 'Rent that cannot clear' });
