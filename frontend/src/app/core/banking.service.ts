@@ -192,8 +192,14 @@ export interface StandingOrder {
   lastFailureAt: string | null;
 }
 
+export interface BillerView {
+  code: string;
+  name: string;
+  nameAr: string;
+}
+
 export interface Billers {
-  billers: string[];
+  billers: BillerView[];
   maxAmount: number;
 }
 

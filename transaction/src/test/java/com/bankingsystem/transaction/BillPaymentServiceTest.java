@@ -1,6 +1,7 @@
 package com.bankingsystem.transaction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -158,10 +159,14 @@ class BillPaymentServiceTest {
     }
 
     @Test
-    void theBillerCatalogueIsCodesTheScreensTranslate() {
+    void theBillerCatalogueCarriesTheBankNameForEachLanguage() {
         BillersResponse catalogue = service.billers();
 
-        assertEquals(java.util.List.of("ELEC", "INTERNET", "MOBILE", "WATER"), catalogue.billers());
+        assertEquals(java.util.List.of("ELEC", "INTERNET", "MOBILE", "WATER"),
+                catalogue.billers().stream().map(com.bankingsystem.transaction.dto.BillerView::code).toList());
+        // Every biller has a name in both languages, so a screen never falls back to a code.
+        assertTrue(catalogue.billers().stream().allMatch(b ->
+                b.name() != null && !b.name().isBlank() && b.nameAr() != null && !b.nameAr().isBlank()));
         assertEquals(0, new BigDecimal("50000").compareTo(catalogue.maxAmount()));
     }
 }

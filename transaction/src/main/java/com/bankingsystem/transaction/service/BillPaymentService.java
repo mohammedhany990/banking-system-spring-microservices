@@ -2,7 +2,6 @@ package com.bankingsystem.transaction.service;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -10,6 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.bankingsystem.transaction.dto.AccountDto;
+import com.bankingsystem.transaction.dto.BillerView;
 import com.bankingsystem.transaction.dto.BillersResponse;
 import com.bankingsystem.transaction.entity.BillPayment;
 import com.bankingsystem.transaction.exception.BillAmountAboveLimitException;
@@ -31,14 +31,15 @@ import lombok.extern.slf4j.Slf4j;
 public class BillPaymentService {
 
     /**
-     * The biller catalogue. The codes are what the API and the screens exchange; the names are
-     * the bank's own wording and only appear in the English sentence written on the ledger.
+     * The biller catalogue. The codes are what the API and the screens exchange; the names are the
+     * bank's own wording, in each language, and are what the screen prints and what the sentence on
+     * the ledger is written from. This is the only copy of them.
      */
-    private static final Map<String, String> BILLERS = Map.of(
-            "ELEC", "Electricity Company",
-            "WATER", "Water Utility",
-            "INTERNET", "Home Internet",
-            "MOBILE", "Mobile Top-Up");
+    private static final List<BillerView> BILLERS = List.of(
+            new BillerView("ELEC", "Electricity Company", "شركة الكهرباء"),
+            new BillerView("WATER", "Water Utility", "شركة المياه"),
+            new BillerView("INTERNET", "Home Internet", "الإنترنت المنزلي"),
+            new BillerView("MOBILE", "Mobile Top-Up", "شحن رصيد الموبايل"));
 
     private final BillPaymentRepository billPaymentRepository;
     private final BillPaymentLedger billPaymentLedger;
@@ -49,13 +50,19 @@ public class BillPaymentService {
     private BigDecimal maxAmount;
 
     public BillersResponse billers() {
-        return new BillersResponse(BILLERS.keySet().stream().sorted().toList(), maxAmount);
+        return new BillersResponse(BILLERS.stream()
+                .sorted(java.util.Comparator.comparing(BillerView::code))
+                .toList(), maxAmount);
     }
 
     public BillPayment pay(Long accountId, String billerCode, String billReference, BigDecimal amount,
             String idempotencyKey) {
         String code = billerCode == null ? "" : billerCode.trim().toUpperCase();
-        String billerName = BILLERS.get(code);
+        String billerName = BILLERS.stream()
+                .filter(biller -> biller.code().equals(code))
+                .map(BillerView::name)
+                .findFirst()
+                .orElse(null);
         if (billerName == null) {
             throw new InvalidTransactionException("Unknown biller code: " + billerCode);
         }

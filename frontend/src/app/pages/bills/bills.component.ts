@@ -2,7 +2,8 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, Account, BillPayment } from '../../core/banking.service';
+import { BankingService, Account, BillPayment, BillerView } from '../../core/banking.service';
+import { TranslateService } from '../../core/translate.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
@@ -23,7 +24,7 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
       <label>{{ 'bills.biller' | t }}
         <select [(ngModel)]="billerCode" (ngModelChange)="reset()" [disabled]="billersState !== 'ready'">
           <option *ngIf="billersState !== 'ready'" [ngValue]="null" disabled>{{ providerHint }}</option>
-          <option *ngFor="let code of billers" [ngValue]="code">{{ code | label:'biller' }}</option>
+          <option *ngFor="let b of billers" [ngValue]="b.code">{{ name(b.code) }}</option>
         </select>
       </label>
       <label>{{ 'common.account' | t }}
@@ -50,9 +51,10 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
     <app-notice kind="error" *ngIf="overLimit">{{ 'bills.overLimit' | t }}</app-notice>
     <div class="confirm-row" *ngIf="pending">
       <span class="small-text">{{ 'bills.confirmAsk' | t }}</span>
-      <strong>{{ billerCode | label:'biller' }}</strong>
+      <strong>{{ billerCode ? name(billerCode) : '' }}</strong>
       <strong>{{ billReference }}</strong>
       <strong>{{ amount | money }}</strong>
+      <strong *ngIf="chosenAccount">{{ chosenAccount.accountType | label:'accountType' }} · {{ chosenAccount.accountNumber }}</strong>
       <button class="inline-btn" (click)="pay()" [disabled]="busy">{{ 'common.confirm' | t }}</button>
       <button class="link" (click)="pending = false">{{ 'common.cancel' | t }}</button>
     </div>
@@ -70,7 +72,7 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
       <tbody>
         <tr *ngFor="let p of payments">
           <td>{{ p.paidAt | localDate:'datetime' }}</td>
-          <td>{{ p.billerCode | label:'biller' }}</td>
+          <td>{{ name(p.billerCode) }}</td>
           <td>{{ p.billReference }}</td>
           <td>{{ p.amount | money }}</td>
           <td><span class="badge" [class.off]="p.status !== 'COMPLETED' && p.status !== 'PENDING'" [class.muted]="p.status === 'PENDING'">{{ p.status | label:'billStatus' }}</span></td>
@@ -88,9 +90,10 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
 export class BillsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
+  private translate = inject(TranslateService);
 
   accounts: Account[] = [];
-  billers: string[] = [];
+  billers: BillerView[] = [];
   payments: BillPayment[] = [];
   maxAmount = 0;
   billerCode = '';
@@ -117,6 +120,23 @@ export class BillsComponent implements OnInit {
 
   get accountHint(): string {
     return this.accountsState === 'failed' ? 'bills.accountsFailed' : 'section.loading';
+  }
+
+  /**
+   * A biller's name as the bank writes it in the language on screen. The catalogue carries both, so
+   * this prints the one it is given rather than translating anything here.
+   */
+  name(code: string): string {
+    const biller = this.billers.find(b => b.code === code);
+    if (!biller) {
+      return code;
+    }
+    return this.translate.lang === 'ar' && biller.nameAr ? biller.nameAr : biller.name;
+  }
+
+  /** The account the money leaves, so the confirmation can name it instead of pointing back up the form. */
+  get chosenAccount(): Account | null {
+    return this.activeAccounts.find(a => a.id === this.accountId) ?? null;
   }
 
   get valid(): boolean {
@@ -165,7 +185,7 @@ export class BillsComponent implements OnInit {
         this.maxAmount = b.maxAmount;
         this.billersState = this.billers.length > 0 ? 'ready' : 'empty';
         if (!this.billerCode && this.billers.length) {
-          this.billerCode = this.billers[0];
+          this.billerCode = this.billers[0].code;
         }
       },
       error: () => {
