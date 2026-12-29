@@ -284,9 +284,19 @@ public final class StatementPdfRenderer {
         return numbers.format(amount) + " " + labels.currency;
     }
 
+    /**
+     * The signed amount. A debit is written in brackets, the way a ledger has always written one: brackets
+     * are symmetric, so there is nothing in "(15,679.50)" for a right-to-left line to reorder, and the cell
+     * reads the same in both languages. A sign in front of the digits was the one thing here that could not
+     * be held in place - a minus is a separator to the bidi algorithm and moves to the other end of the
+     * number in Arabic, whatever isolate or mark is put around it.
+     */
     private String signed(BigDecimal value) {
         BigDecimal amount = value == null ? BigDecimal.ZERO : value;
-        return (amount.signum() < 0 ? "-" : "+") + numbers.format(amount.abs()) + " " + labels.currency;
+        String digits = numbers.format(amount.abs());
+        return amount.signum() < 0
+                ? "(" + digits + ") " + labels.currency
+                : digits + " " + labels.currency;
     }
 
     /** The same widths read from the other edge, so the labels sit against the margin they start from. */

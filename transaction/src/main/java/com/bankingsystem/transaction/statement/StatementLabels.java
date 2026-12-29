@@ -139,7 +139,7 @@ final class StatementLabels {
             return new StatementLabels("بنك هاني", "كشف حساب", "العميل", "الحساب", "الفترة",
                     "كل المعاملات حتى تاريخه", "الحركات", "رصيد بداية الفترة", "رصيد نهاية الفترة",
                     "صدر في", "صفحة", "من", "التاريخ", "الاتجاه", "النوع", "الحالة", "المرجع",
-                    "المبلغ", "المبلغ بالإشارة \u2066(+/-)\u2069", "الرصيد", "وارد", "صادر", "ج.م",
+                    "المبلغ", "المبلغ بالإشارة", "الرصيد", "وارد", "صادر", "ج.م",
                     "لا توجد حركات في هذه الفترة.",
                     "هذه الفترة بها {total} حركة ويعرض الجدول أول {shown} منها، ورصيد بداية الفترة "
                             + "ورصيد نهايتها يخصان الفترة كاملة.",
@@ -148,7 +148,7 @@ final class StatementLabels {
         return new StatementLabels("Hany Bank", "Account statement", "Customer", "Account", "Period",
                 "All transactions to date", "Transactions", "Opening balance", "Closing balance",
                 "Generated", "Page", "of", "Date", "Direction", "Type", "Status", "Reference",
-                "Amount", "Signed amount (+/-)", "Running balance", "In", "Out", "EGP",
+                "Amount", "Signed amount", "Running balance", "In", "Out", "EGP",
                 "No transactions in this period.",
                 "This period holds {total} transactions and the table lists the first {shown}. "
                         + "The opening and closing balances cover the whole period.",
