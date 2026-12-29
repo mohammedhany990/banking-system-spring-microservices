@@ -1,7 +1,7 @@
 package com.bankingsystem.transaction.service;
 
+import com.bankingsystem.contract.MoneyText;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -72,8 +72,8 @@ public class FailedScheduledTransferNotifier {
      * its own from here. A dated transfer is sent once, so the sentence must not promise a retry.
      */
     private String sentence(BigDecimal amount, String destination, LocalDate dueOn) {
-        return "Your scheduled transfer of " + amount.setScale(2, RoundingMode.HALF_UP).toPlainString()
-                + " to " + destination + " did not go out on " + dueOn.format(DAY)
+        return "Your scheduled transfer of " + MoneyText.amount(amount)
+                + " EGP to " + destination + " did not go out on " + dueOn.format(DAY)
                 + ". It has not been sent and will not be retried; set it up again when you are ready.";
     }
 

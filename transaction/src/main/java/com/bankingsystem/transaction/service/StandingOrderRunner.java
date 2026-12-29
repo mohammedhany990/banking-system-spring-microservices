@@ -1,5 +1,6 @@
 package com.bankingsystem.transaction.service;
 
+import com.bankingsystem.contract.MoneyText;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -99,11 +100,11 @@ public class StandingOrderRunner {
             String destination = order.getToAccountName() != null ? order.getToAccountName()
                     : "account " + order.getToAccountNumber();
             String message = order.isActive()
-                    ? "Your standing order of " + order.getAmount() + " to " + destination
+                    ? "Your standing order of " + MoneyText.amount(order.getAmount()) + " EGP to " + destination
                             + " did not go through: " + order.getLastFailureReason()
                             + ". It will be tried again on the next run, and it stops after "
                             + StandingOrderService.MAX_FAILED_ATTEMPTS + " failed attempts."
-                    : "Your standing order of " + order.getAmount() + " to " + destination
+                    : "Your standing order of " + MoneyText.amount(order.getAmount()) + " EGP to " + destination
                             + " was stopped after " + order.getFailureCount() + " failed attempts. Last reason: "
                             + order.getLastFailureReason() + ".";
             notificationClient.createNotification(CreateNotificationDto.builder()
