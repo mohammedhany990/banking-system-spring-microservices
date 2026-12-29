@@ -233,7 +233,7 @@ jobs:
           echo "$out" | grep -q 'approved application' || { echo "FAIL refused for a reason other than the missing approval"; exit 1; }
           echo "ok   the database refused the row"
 
-          echo "--- the endpoint refuses a missing application and an unapproved one ---"
+          echo "--- the creation path is closed to a customer and to an operations session ---"
           GW=http://localhost:8888
           customer=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
             -d '{"email":"ci@example.com","password":"Passw0rd!123"}' \
@@ -243,20 +243,31 @@ jobs:
             | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('accessToken') or '')")
           [ -n "$customer" ] && [ -n "$admin" ] || { echo "FAIL sign-in for the proof"; exit 1; }
 
-          none=$(curl -s -o none.json -w "%{http_code}" -X POST "$GW/account-service/api/v1/accounts" \
-            -H "Authorization: Bearer $admin" -H "Content-Type: application/json" -d '{}')
-          echo "no application -> $none $(cat none.json)"
-          [ "$none" = "409" ] || { echo "FAIL a missing application answered $none"; exit 1; }
-
           application=$(curl -s -X POST "$GW/account-service/api/v1/accounts/applications" \
             -H "Authorization: Bearer $customer" -H "Content-Type: application/json" \
             -d '{"fullName":"CI Unapproved","nationalId":"29001010001122","dateOfBirth":"1990-01-01","address":"1 CI Street","city":"Cairo","contactPhone":"01000000000","accountType":"CURRENT"}' \
             | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('id') or '')")
           [ -n "$application" ] || { echo "FAIL the application was not created"; exit 1; }
-          unapproved=$(curl -s -o unapproved.json -w "%{http_code}" -X POST "$GW/account-service/api/v1/accounts" \
+
+          mine=$(curl -s -o mine.json -w "%{http_code}" -X POST "$GW/account-service/api/v1/accounts" \
+            -H "Authorization: Bearer $customer" -H "Content-Type: application/json" -d "{\"applicationId\":$application}")
+          echo "a customer naming their own unapproved application -> $mine $(cat mine.json)"
+          [ "$mine" = "403" ] || { echo "FAIL a customer opened an account on their own word: $mine"; exit 1; }
+          ! grep -q accountNumber mine.json
+
+          console=$(curl -s -o console.json -w "%{http_code}" -X POST "$GW/account-service/api/v1/accounts" \
             -H "Authorization: Bearer $admin" -H "Content-Type: application/json" -d "{\"applicationId\":$application}")
-          echo "unapproved application -> $unapproved $(cat unapproved.json)"
-          [ "$unapproved" = "409" ] || { echo "FAIL an unapproved application answered $unapproved"; exit 1; }
+          echo "an operations session on the customer API -> $console $(cat console.json)"
+          [ "$console" = "403" ] || { echo "FAIL an operations session drove the customer API: $console"; exit 1; }
+          grep -q OPERATOR_SESSION_ON_CUSTOMER_API console.json
+
+          echo "--- and an application the bank has approved is still the only way in ---"
+          approved=$(curl -s -X POST "$GW/account-service/api/v1/admin/accounts/applications/$application/decision" \
+            -H "Authorization: Bearer $admin" -H "Content-Type: application/json" \
+            -d '{"approved":true,"reason":"Documents checked at the branch"}' \
+            | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('accountNumber') or '')")
+          echo "the approval opened account $approved"
+          [ -n "$approved" ] || { echo "FAIL the approval opened no account"; exit 1; }
           echo "ok   nothing but an approved application opens an account"
       - name: Prove a new account gets no session until its email is confirmed
         run: |
