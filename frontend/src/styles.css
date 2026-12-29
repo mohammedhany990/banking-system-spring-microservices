@@ -721,6 +721,7 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 
 /* ---------- RTL ---------- */
 [dir='rtl'] body { letter-spacing: 0; }
+[dir='rtl'] h1, [dir='rtl'] h2 { letter-spacing: 0; }
 [dir='rtl'] .table th { text-align: right; letter-spacing: 0; }
 [dir='rtl'] .account-type,
 [dir='rtl'] .tx-type,

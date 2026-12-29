@@ -23,7 +23,7 @@ interface RecentRow extends TransactionItem {
   imports: [NoticeComponent, SectionStateComponent, CommonModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
   template: `
   <div *ngIf="profile">
-    <h1>{{ 'dashboard.welcome' | t }}, <span class="num">{{ firstName }}</span></h1>
+    <h1>{{ 'dashboard.welcome' | t }} <span class="num">{{ firstName }}</span></h1>
     <p class="muted">{{ 'dashboard.subtitle' | t }}</p>
 
     <div class="stat-row">
