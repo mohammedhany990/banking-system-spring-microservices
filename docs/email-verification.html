@@ -170,7 +170,7 @@ cd frontend &amp;&amp; npx playwright test e2e/email-verification.spec.ts</pre>
   <tr><td><code>user/.../service/EmailVerificationService.java</code></td><td>Issuing, consuming, hashing, the limits and the resend cooldown</td></tr>
   <tr><td><code>user/.../service/UserService.java</code></td><td>Registration without a session, the session the confirmation issues, sign-in refusing an unconfirmed account</td></tr>
   <tr><td><code>user/.../controller/AuthController.java</code></td><td><code>/verify-email</code> and <code>/verify-email/resend</code></td></tr>
-  <tr><td><code>user/src/main/resources/db/migration/V4__email_verification.sql</code></td><td><code>email_verified</code>, and every existing account marked confirmed</td></tr>
+  <tr><td><code>user/src/main/resources/db/migration/V5__email_verification.sql</code></td><td><code>email_verified</code>, and every existing account marked confirmed</td></tr>
   <tr><td><code>notification/.../email/EmailMessage.java</code></td><td>The confirmation message in English and Arabic</td></tr>
   <tr><td><code>frontend/src/app/pages/verify-email/</code></td><td>The confirmation screen, its countdown and its messages</td></tr>
   <tr><td><code>frontend/e2e/email-verification.spec.ts</code></td><td>The browser proof and the screenshots</td></tr>
