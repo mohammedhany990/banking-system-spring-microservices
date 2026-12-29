@@ -36,7 +36,10 @@ import { NoticeComponent } from '../core/notice.component';
     <p class="muted" *ngIf="requests.length === 0">{{ 'adm.noPendingRequests' | t }}</p>
     <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
     <app-notice kind="success" *ngIf="decided">{{ decided | t }}</app-notice>
-  </div>`
+  </div>`,
+  styles: [`
+    :host { display: block; }
+  `]
 })
 export class AdminRequestsComponent implements OnInit {
   private admin = inject(AdminService);

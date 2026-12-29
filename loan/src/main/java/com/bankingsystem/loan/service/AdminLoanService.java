@@ -25,19 +25,19 @@ public class AdminLoanService {
 
     @Transactional(readOnly = true)
     public List<LoanDto> applications(String status) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return loanService.getLoansByStatus(status == null || status.isBlank() ? "PENDING" : status);
     }
 
     @Transactional(readOnly = true)
     public List<LoanDto> ofCustomer(Long customerId) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return loanService.getLoansOfCustomerForStaff(customerId);
     }
 
     @Transactional
     public LoanDto decide(Long loanId, boolean approved, String reason) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         String recordedReason = reason == null || reason.isBlank() ? null : reason.trim();
         LoanDto loan = approved ? loanService.approveLoan(loanId) : loanService.rejectLoan(loanId);
         loanAuditTrail.record(loanId, loan.getCustomerId(),

@@ -24,7 +24,7 @@ public class AdminCardController {
 
     @GetMapping("/account/{accountId}")
     public ResponseEntity<ApiResponse<List<CardDto>>> cardsOfAccount(@PathVariable Long accountId) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return ResponseEntity.ok(ApiResponse.ok(cardService.getCardsOfAccountForStaff(accountId)));
     }
 }

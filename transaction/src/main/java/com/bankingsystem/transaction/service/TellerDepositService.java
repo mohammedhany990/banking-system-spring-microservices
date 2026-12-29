@@ -52,7 +52,7 @@ public class TellerDepositService {
     private final NotificationClient notificationClient;
 
     public TellerDepositView deposit(TellerDepositRequest request, String idempotencyKey) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new InvalidTransactionException("A teller deposit carries an Idempotency-Key");
         }
@@ -142,7 +142,7 @@ public class TellerDepositService {
     }
 
     public TellerDepositView reverse(Long transactionId, TellerDepositReversalRequest request) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         String reason = request == null || request.getReason() == null ? "" : request.getReason().trim();
         if (reason.isEmpty()) {
             throw new InvalidTransactionException("A reversal needs a reason the customer is told");
@@ -221,7 +221,7 @@ public class TellerDepositService {
     }
 
     public PageResponse<TellerDepositView> deposits(Long accountId, int page, int size) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         PageRequest request = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
         Page<Transaction> found = accountId == null
                 ? transactionRepository.findByTypeInOrderByIdDesc(TELLER_TYPES, request)
@@ -235,7 +235,7 @@ public class TellerDepositService {
     }
 
     public TreasurySnapshot treasury() {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return new TreasurySnapshot(ledgerService.treasuryPositions(), ledgerService.customerLiability());
     }
 

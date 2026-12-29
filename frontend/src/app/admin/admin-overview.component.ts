@@ -72,7 +72,10 @@ import { NoticeComponent } from '../core/notice.component';
     </table>
     <p class="muted" *ngIf="audit.length === 0">{{ 'common.none' | t }}</p>
     <a class="action" routerLink="/admin/audit">{{ 'adm.openAudit' | t }}</a>
-  </div>`
+  </div>`,
+  styles: [`
+    :host { display: block; }
+  `]
 })
 export class AdminOverviewComponent implements OnInit {
   private admin = inject(AdminService);

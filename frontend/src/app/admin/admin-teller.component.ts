@@ -164,6 +164,7 @@ import { NoticeComponent } from '../core/notice.component';
     <p class="success" *ngIf="reversed">{{ reversed | t }}</p>
   </div>`,
   styles: [`
+    :host { display: block; }
     .picked { background: var(--brand-soft); }
     .table-scroll { overflow-x: auto; }
     .receipt { margin-top: 14px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 14px 16px; background: var(--surface-2); }

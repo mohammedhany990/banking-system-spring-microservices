@@ -97,7 +97,7 @@ public class PersonalDetailsChangeService {
     }
 
     public PersonalDetailsChangeDto approve(Long id) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         PersonalDetailsChange change = findOrThrow(id);
         if (change.getStatus() != ChangeStatus.PENDING) {
             throw new RequestStateException("Only a request under review can be approved");
@@ -135,7 +135,7 @@ public class PersonalDetailsChangeService {
     }
 
     public PersonalDetailsChangeDto reject(Long id, String reason) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         PersonalDetailsChange change = findOrThrow(id);
         if (change.getStatus() != ChangeStatus.PENDING) {
             throw new RequestStateException("Only a request under review can be rejected");

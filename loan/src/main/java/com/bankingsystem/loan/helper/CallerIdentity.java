@@ -3,6 +3,7 @@ package com.bankingsystem.loan.helper;
 import com.bankingsystem.loan.exception.ForbiddenOperationException;
 import com.bankingsystem.security.AuthenticatedCaller;
 import com.bankingsystem.security.CallerContext;
+import com.bankingsystem.security.InternalCall;
 
 /**
  * Who is acting, read from the token this service verified. Nothing here reads a request
@@ -23,6 +24,11 @@ public final class CallerIdentity {
         return caller == null ? null : caller.username();
     }
 
+    public static boolean isService() {
+        AuthenticatedCaller caller = CallerContext.current();
+        return caller != null && InternalCall.ROLE.equals(caller.role());
+    }
+
     public static boolean isAdmin() {
         AuthenticatedCaller caller = CallerContext.current();
         return caller != null && "ADMIN".equals(caller.role());
@@ -38,6 +44,13 @@ public final class CallerIdentity {
     public static void requireAdmin() {
         if (!isAdmin()) {
             throw new ForbiddenOperationException("Only administrators can do this");
+        }
+    }
+
+    /** The bank's own work: a service acting for itself, or an operator working the console. */
+    public static void requireBankWork() {
+        if (!isService() && !isAdmin()) {
+            throw new ForbiddenOperationException("This is the bank's own work, not something a customer can do");
         }
     }
 }

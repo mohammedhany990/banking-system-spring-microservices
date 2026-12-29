@@ -96,7 +96,7 @@ public class SupportTicketService {
     }
 
     public TicketDetailDto addBankReply(Long id, AddReplyRequest request) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         SupportTicket ticket = findOrThrow(id);
         if (ticket.getStatus() == TicketStatus.CLOSED) {
             throw new RequestStateException("This ticket is closed");
@@ -111,7 +111,7 @@ public class SupportTicketService {
     }
 
     public SupportTicketDto resolve(Long id) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         SupportTicket ticket = findOrThrow(id);
         if (ticket.getStatus() == TicketStatus.CLOSED) {
             throw new RequestStateException("This ticket is closed");
@@ -126,7 +126,7 @@ public class SupportTicketService {
     }
 
     public SupportTicketDto close(Long id) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         SupportTicket ticket = findOrThrow(id);
         ticket.setStatus(TicketStatus.CLOSED);
         ticket.setUpdatedAt(Instant.now());

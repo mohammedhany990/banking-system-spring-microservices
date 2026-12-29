@@ -109,7 +109,7 @@ public class LoanService {
 
     @Transactional
     public LoanDto approveLoan(Long loanId) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         Loan loan = requireLoan(loanId);
         if (loan.getStatus() != LoanStatus.PENDING) {
             throw new LoanValidationException("Loan " + loanId + " is " + loan.getStatus()
@@ -133,7 +133,7 @@ public class LoanService {
 
     @Transactional
     public LoanDto rejectLoan(Long loanId) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         Loan loan = requireLoan(loanId);
         if (loan.getStatus() != LoanStatus.PENDING) {
             throw new LoanValidationException("Loan " + loanId + " is " + loan.getStatus()
@@ -217,18 +217,18 @@ public class LoanService {
 
     @Transactional
     public List<LoanDto> getAllLoans() {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return withSchedules(loanRepository.findAll());
     }
 
     @Transactional
     public List<LoanDto> getLoansOfCustomerForStaff(Long customerId) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return withSchedules(loanRepository.findByCustomerId(customerId));
     }
 
     public List<LoanDto> getLoansByStatus(String status) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         LoanStatus loanStatus;
         try {
             loanStatus = LoanStatus.valueOf(status.toUpperCase());

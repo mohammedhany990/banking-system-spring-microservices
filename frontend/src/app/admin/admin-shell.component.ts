@@ -45,6 +45,7 @@ import { ThemeService } from '../core/theme.service';
     </main>
   </div>`,
   styles: [`
+    :host { display: block; }
     .admin { min-height: 100vh; background: var(--bg); color: var(--text); }
     .admin-bar { display: flex; align-items: center; gap: 10px; padding: 12px 22px; background: var(--ink); color: #fff; }
     .mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: var(--brand); flex: 0 0 auto; }
@@ -61,6 +62,7 @@ import { ThemeService } from '../core/theme.service';
     .admin-nav a { padding: 13px 12px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; border-bottom: 2px solid transparent; }
     .admin-nav a.on { color: var(--brand); border-bottom-color: var(--brand); }
     .admin-body { padding: 22px; max-width: 1180px; margin: 0 auto; min-width: 0; }
+    :host ::ng-deep .admin-body { overflow-x: auto; }
     :host ::ng-deep .admin-body .panel { overflow-x: auto; }
     :host ::ng-deep .admin-body .table { width: max-content; min-width: 100%; }
     :host ::ng-deep .admin-body .table td:first-child, :host ::ng-deep .admin-body .table th:first-child { white-space: nowrap; }
@@ -90,6 +92,8 @@ import { ThemeService } from '../core/theme.service';
     :host ::ng-deep .pager { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
     :host ::ng-deep .pager button { width: auto; padding: 7px 14px; font-size: 13px; }
     @media (max-width: 720px) {
+      :host ::ng-deep .admin-body { box-shadow: inset -16px 0 14px -14px rgba(15, 23, 42, .45); }
+      :host-context([dir='rtl']) ::ng-deep .admin-body { box-shadow: inset 16px 0 14px -14px rgba(15, 23, 42, .45); }
       .tag { display: none; }
       .operator-name { display: none; }
       .customer-site { display: none; }

@@ -27,7 +27,7 @@ public class AdminTransactionController {
             @PathVariable Long accountId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return ResponseEntity.ok(ApiResponse.<PageResponse<TransactionResponse>>builder()
                 .success(true)
                 .message("Account movements")

@@ -158,6 +158,42 @@ test('a customer never reaches an operations screen', async ({ page }) => {
   }
 });
 
+test('the wide operations screens render on a phone in Arabic', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/admin/login');
+  await page.getByLabel('Email').fill(OPERATOR.email);
+  await page.getByLabel('Password', { exact: true }).fill(OPERATOR.password);
+  await page.getByRole('button', { name: 'Sign in to operations' }).click();
+  await expect(page.getByRole('heading', { name: /Administration|الإدارة/ })).toBeVisible({ timeout: 60000 });
+
+  for (const lang of ['ar', 'en'] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      await look(page, lang, theme);
+      for (const path of ['/admin/audit', '/admin/users']) {
+        await page.goto(path);
+        await expect(page.locator('h1')).toBeVisible();
+        const measured = await page.evaluate(() => {
+          const body = document.querySelector('.admin-body') as HTMLElement | null;
+          const firstRow = document.querySelector('.admin-body table tbody tr') as HTMLElement | null;
+          return {
+            pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+            bodyWidth: body ? Math.round(body.getBoundingClientRect().width) : -1,
+            bodyLeft: body ? Math.round(body.getBoundingClientRect().left) : -1,
+            rows: document.querySelectorAll('.admin-body table tbody tr').length,
+            firstRowWidth: firstRow ? Math.round(firstRow.getBoundingClientRect().width) : -1,
+          };
+        });
+        const where = lang + '/' + theme + path + ' ' + JSON.stringify(measured);
+        expect(measured.rows, 'the screen has content: ' + where).toBeGreaterThan(0);
+        expect(measured.bodyWidth, 'the console body keeps its width: ' + where).toBeGreaterThan(0);
+        expect(measured.bodyLeft, 'the console body starts on screen: ' + where).toBeGreaterThanOrEqual(0);
+        expect(measured.pageOverflow, 'the page itself does not scroll sideways: ' + where).toBeLessThanOrEqual(1);
+        await shot(page, 'sep-operator-' + lang + '-' + theme + '-phone-' + path.split('/').pop());
+      }
+    }
+  }
+});
+
 test('an operator sees only the operations console', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto('/admin/login');

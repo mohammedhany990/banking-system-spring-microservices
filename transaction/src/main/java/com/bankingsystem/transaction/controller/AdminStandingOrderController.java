@@ -20,7 +20,7 @@ public class AdminStandingOrderController {
 
     @PostMapping("/run-due")
     public ResponseEntity<ApiResponse<Integer>> runDue() {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return ResponseEntity.ok(ApiResponse.<Integer>builder()
                 .success(true)
                 .message("Due standing orders run")

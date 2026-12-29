@@ -1,34 +1,33 @@
 package com.bankingsystem.admin.config;
 
-import java.util.List;
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
+
+import com.bankingsystem.security.InternalCall;
+import com.bankingsystem.security.InternalCallToken;
 
 import feign.RequestInterceptor;
 
 /**
- * The administrator's own token goes with every call this service makes. Each service it calls
- * verifies that token and checks the role itself, so nothing here is trusted by being forwarded.
+ * The console's own calls leave this service as the bank, never as the operator who pressed the
+ * button. The operator's authority is checked here, at the console's gate, and written to the
+ * audit trail here; the services behind only ever see the bank's credential, so no staff action
+ * travels on a person's token and none of them can land on a customer endpoint as a customer.
  */
 @Configuration
 public class FeignHeaderPropagationConfig {
 
-    private static final List<String> FORWARDED = List.of("Authorization");
+    private final String internalToken;
+
+    public FeignHeaderPropagationConfig(InternalCallToken internalCallToken) {
+        this.internalToken = internalCallToken.value();
+    }
 
     @Bean
     public RequestInterceptor forwardedIdentityHeaders() {
         return template -> {
-            var attributes = RequestContextHolder.getRequestAttributes();
-            if (attributes instanceof ServletRequestAttributes servlet) {
-                for (String header : FORWARDED) {
-                    String value = servlet.getRequest().getHeader(header);
-                    if (value != null) {
-                        template.header(header, value);
-                    }
-                }
+            if (!internalToken.isBlank()) {
+                template.header(InternalCall.HEADER, internalToken);
             }
         };
     }

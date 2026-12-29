@@ -47,7 +47,10 @@ import { NoticeComponent } from '../core/notice.component';
     <label>{{ 'adm.reason' | t }}<input [(ngModel)]="reason" name="reason" [placeholder]="'adm.reasonHint' | t"></label>
     <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
     <app-notice kind="success" *ngIf="done">{{ done | t }}</app-notice>
-  </div>`
+  </div>`,
+  styles: [`
+    :host { display: block; }
+  `]
 })
 export class AdminUsersComponent implements OnInit {
   private admin = inject(AdminService);
