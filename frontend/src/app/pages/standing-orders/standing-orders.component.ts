@@ -9,11 +9,12 @@ import { AccountNumberPipe, LocalDatePipe, MoneyPipe } from '../../core/local-fo
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 import { NoticeComponent } from '../../core/notice.component';
+import { DateFieldComponent } from '../../core/date-field.component';
 
 @Component({
   selector: 'app-standing-orders',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, AccountNumberPipe, LocalDatePipe, MoneyPipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, AccountNumberPipe, LocalDatePipe, MoneyPipe, DateFieldComponent, ProblemReferenceComponent],
   template: `
   <h1>{{ 'so.title' | t }}</h1>
 
@@ -44,7 +45,8 @@ import { NoticeComponent } from '../../core/notice.component';
           <option value="MONTHLY">{{ 'so.monthly' | t }}</option>
         </select>
       </label>
-      <label>{{ 'so.firstDate' | t }}<input type="date" [(ngModel)]="firstDate"></label>
+      <label>{{ 'so.firstDate' | t }}<app-date-field [value]="firstDate" (valueChange)="firstDate = $event"
+        [placeholder]="'common.dateFormat' | t"></app-date-field></label>
     </div>
     <label>{{ 'common.description' | t }}<input [(ngModel)]="description"></label>
     <button (click)="create()" [disabled]="!valid">{{ 'common.submit' | t }}</button>

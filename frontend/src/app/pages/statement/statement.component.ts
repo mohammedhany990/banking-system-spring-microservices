@@ -39,7 +39,7 @@ interface StatementPage {
     <button class="inline-btn" (click)="downloadPdf()" [disabled]="downloading">
       {{ (downloading ? 'statements.preparingPdf' : 'statements.downloadPdf') | t }}
     </button>
-    <button class="inline-btn" (click)="print()">{{ 'statements.printSave' | t }}</button>
+    <button class="ghost" (click)="print()">{{ 'statements.printSave' | t }}</button>
   </div>
 
   <app-section-state class="no-print" [state]="loadState" message="statement.loadFailed"
@@ -90,8 +90,8 @@ interface StatementPage {
           </td>
           <td class="num">{{ row.reference | acctNo }}</td>
           <td class="num" [class.neg]="row.signedAmount < 0">{{ row.amount | money:(row.signedAmount < 0 ? '-' : '+') }}</td>
-          <td class="num">{{ row.balance | money }}</td>
-          <td>{{ row.status | label:'txnStatus' }}</td>
+          <td class="num balance-cell"><span class="cell-label">{{ 'statements.runningBalance' | t }}</span>{{ row.balance | money }}</td>
+          <td class="status-cell">{{ row.status | label:'txnStatus' }}</td>
         </tr>
       </tbody>
     </table>

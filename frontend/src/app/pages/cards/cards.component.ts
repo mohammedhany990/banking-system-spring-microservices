@@ -166,7 +166,7 @@ type PendingAction = 'block' | 'cancel' | 'replace';
             {{ a.amountInEgp | money }}
           </td>
           <td>
-            <span class="badge" [class.off]="a.outcome !== 'APPROVED'">
+            <span class="badge" [class.off]="a.outcome === 'DECLINED'" [class.muted]="a.outcome === 'PENDING'">
               {{ (a.outcome === 'APPROVED' ? 'cards.approved'
                   : a.outcome === 'PENDING' ? 'cards.pending' : 'cards.declined') | t }}
             </span>

@@ -68,6 +68,12 @@ let payeeAccountNumber = '';
 // the same way, or a first execution date picked as today is already yesterday at the bank.
 const BANK_ZONE = process.env.BANK_ZONE || 'Africa/Cairo';
 
+/** A date as the page shows it: the box takes dd/mm/yyyy, whatever the browser's own locale says. */
+function shownDate(iso: string): string {
+  const [year, month, day] = iso.split('-');
+  return `${day}/${month}/${year}`;
+}
+
 function bankDate(offsetDays = 0): string {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: BANK_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -608,9 +614,12 @@ test('complete banking journey', async ({ page }) => {
   const allRows = await page.locator('.table tbody tr').count();
   await page.getByLabel('Type').selectOption('DEPOSIT');
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(page.locator('.table tbody tr').first()).toBeVisible();
+  // The rows come back from the server, so the count is what changes, not the first row: waiting on
+  // a visible row would read the table before the filter landed and count the unfiltered rows.
+  await expect.poll(async () => page.locator('.table tbody tr').count(), { timeout: 15000 })
+    .toBeLessThan(allRows);
   const depositRows = await page.locator('.table tbody tr').count();
-  expect(depositRows).toBeLessThanOrEqual(allRows);
+  expect(depositRows, 'the filter narrowed the table from ' + allRows + ' rows').toBeLessThan(allRows);
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(page.locator('.table tbody tr')).toHaveCount(allRows);
 
@@ -668,7 +677,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Amount').fill('75');
   await page.getByLabel('Description').fill('Rent share');
   await page.getByLabel('Send later').check();
-  await page.getByLabel('Date').fill(laterDate);
+  await page.getByLabel('Date').fill(shownDate(laterDate));
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Transfer scheduled for that date.')).toBeVisible();
   await expect(page.getByText('Rent share')).toBeVisible();
@@ -743,7 +752,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
   await page.getByLabel('Amount').fill('25');
   await page.getByLabel('Send later').check();
-  await page.getByLabel('Date').fill(laterDate);
+  await page.getByLabel('Date').fill(shownDate(laterDate));
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('A dated transfer cannot carry the code this one needs. Send it now instead.')).toBeVisible();
 
@@ -1330,7 +1339,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Amount').fill('10000');
   await page.getByLabel('Description').fill('Rent beyond the balance');
   await page.getByLabel('Send later').check();
-  await page.getByLabel('Date').fill(rentDate);
+  await page.getByLabel('Date').fill(shownDate(rentDate));
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Transfer scheduled for that date.')).toBeVisible();
   const rentRow = () => page.locator('.row-between', { hasText: 'Rent beyond the balance' });
@@ -1394,7 +1403,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
   await page.getByLabel('Amount').fill('25');
   await page.getByLabel('Frequency').selectOption('WEEKLY');
-  await page.getByLabel('First execution date').fill(tomorrow);
+  await page.getByLabel('First execution date').fill(shownDate(tomorrow));
   await page.getByLabel('Description').fill('Rent to landlord');
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Standing order created.')).toBeVisible();
@@ -1422,7 +1431,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
   await page.getByLabel('Amount').fill('1000');
   await page.getByLabel('Frequency').selectOption('MONTHLY');
-  await page.getByLabel('First execution date').fill(today);
+  await page.getByLabel('First execution date').fill(shownDate(today));
   await page.getByLabel('Description').fill('Rent that cannot clear');
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Standing order created.')).toBeVisible();
@@ -1437,9 +1446,15 @@ test('complete banking journey', async ({ page }) => {
   await expect(failingCard.locator('.so-failure')).toContainText('Last run failed');
   await expect(failingCard.locator('.so-failure')).toContainText('not enough money');
   await expect(failingCard.locator('.badge', { hasText: 'Active' })).toBeVisible();
-  const failureNotices = await (await standingApi.get(
-    '/notification-service/api/v1/notifications/customer/' + detailsCustomerId)).json();
-  expect(failureNotices.data.some((n: { title: string }) => n.title === 'Standing order did not go through')).toBe(true);
+  // The notice is written by the notification service after the run is posted, so it is polled for
+  // rather than read once: a single read races the consumer and fails at random.
+  const failureNotice = async () => {
+    const res = await standingApi.get('/notification-service/api/v1/notifications/customer/' + detailsCustomerId);
+    const body = await res.json();
+    return (body.data ?? []) as { title: string }[];
+  };
+  await expect.poll(async () => (await failureNotice()).some(n => n.title === 'Standing order did not go through'),
+    { timeout: 30000, message: 'the standing order failure reached the customer as a notification' }).toBe(true);
   await shot(page, '10-standing-orders');
   await shot(page, '10b-standing-order-failed');
   await page.getByRole('button', { name: 'Cancel' }).first().click();

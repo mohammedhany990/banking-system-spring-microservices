@@ -7,7 +7,8 @@ import { BankingService, Account } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { TranslateService } from '../../core/translate.service';
 import { LabelPipe } from '../../core/label.pipe';
-import { AccountNumberPipe } from '../../core/local-format.pipe';
+import { AccountNumberPipe, LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
+import { DateFieldComponent } from '../../core/date-field.component';
 import { errorKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 import { NoticeComponent } from '../../core/notice.component';
@@ -15,7 +16,7 @@ import { NoticeComponent } from '../../core/notice.component';
 @Component({
   selector: 'app-statements',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, AccountNumberPipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, AccountNumberPipe, LocalDatePipe, MoneyPipe, DateFieldComponent, ProblemReferenceComponent],
   template: `
   <h1>{{ 'statements.title' | t }}</h1>
   <div class="panel">
@@ -25,14 +26,30 @@ import { NoticeComponent } from '../../core/notice.component';
           <option *ngFor="let a of accounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · <span class="num">{{ a.accountNumber | acctNo }}</span></option>
         </select>
       </label>
-      <label>{{ 'statements.start' | t }}<input type="date" [(ngModel)]="from"></label>
-      <label>{{ 'statements.end' | t }}<input type="date" [(ngModel)]="to"></label>
-      <button class="inline-btn" (click)="download()" [disabled]="!accountId">{{ 'statements.downloadCsv' | t }}</button>
+      <label>{{ 'statements.start' | t }}<app-date-field [value]="from" (valueChange)="from = $event"
+        [placeholder]="'common.dateFormat' | t"></app-date-field></label>
+      <label>{{ 'statements.end' | t }}<app-date-field [value]="to" (valueChange)="to = $event"
+        [placeholder]="'common.dateFormat' | t"></app-date-field></label>
+    </div>
+    <div class="row-actions">
       <button class="inline-btn" (click)="downloadPdf()" [disabled]="!accountId || downloading">
         {{ (downloading ? 'statements.preparingPdf' : 'statements.downloadPdf') | t }}
       </button>
+      <button class="ghost" (click)="download()" [disabled]="!accountId">{{ 'statements.downloadCsv' | t }}</button>
+      <span class="spacer"></span>
+      <a class="link" *ngIf="accountId" [routerLink]="['/accounts', accountId, 'statement']">{{ 'statements.openSheet' | t }} →</a>
     </div>
-    <p class="muted">{{ 'accountDetail.history' | t }}: <a *ngIf="accountId" [routerLink]="['/accounts', accountId]">{{ 'accountDetail.statement' | t }} →</a></p>
+    <div class="preview" *ngIf="selected">
+      <div>
+        <div class="stat-label">{{ 'accounts.balance' | t }}</div>
+        <div class="stat-value small">{{ selected.balance | money }}</div>
+      </div>
+      <div class="small-text muted">
+        <div>{{ selected.accountType | label:'accountType' }} · <span class="num">{{ selected.accountNumber | acctNo }}</span></div>
+        <div *ngIf="selected.iban">IBAN: <span class="num">{{ selected.iban | acctNo:true }}</span></div>
+        <div *ngIf="from || to">{{ 'statements.period' | t }}: {{ (from || '…') | localDate }} — {{ (to || '…') | localDate }}</div>
+      </div>
+    </div>
     <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
     <app-notice kind="error" *ngIf="pdfError">{{ pdfError | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
@@ -45,6 +62,11 @@ export class StatementsComponent implements OnInit {
 
   accounts: Account[] = [];
   accountId: number | null = null;
+
+  /** The account the page is about, so the sheet it is about to download is not a guess. */
+  get selected(): Account | null {
+    return this.accounts.find(a => a.id === this.accountId) ?? null;
+  }
   from = '';
   to = '';
   error = '';
