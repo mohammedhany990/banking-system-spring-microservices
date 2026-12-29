@@ -77,7 +77,8 @@ class AccountApplicationFlowTest {
         assertEquals("SUBMITTED", answer.getStatus());
         assertNull(answer.getAccountNumber());
         verify(accounts, never()).saveAndFlush(any());
-        verify(auditTrail).record(null, 7L, "ACCOUNT_APPLICATION_SUBMITTED", "Applied for a SAVINGS account", null);
+        verify(auditTrail).record(null, 7L, "ACCOUNT_APPLICATION_SUBMITTED", "Applied for a SAVINGS account",
+                "account_application_submitted", "SAVINGS", null);
     }
 
     @Test
@@ -119,7 +120,7 @@ class AccountApplicationFlowTest {
                         && account.getCustomerId().equals(7L)));
         verify(auditTrail).record(42L, 7L, "ACCOUNT_APPLICATION_APPROVED",
                 "Approved the SAVINGS account application and opened account " + ACCOUNT_NUMBER,
-                "Documents checked at the branch");
+                "account_application_approved", "SAVINGS", "Documents checked at the branch");
     }
 
     @Test
@@ -138,7 +139,8 @@ class AccountApplicationFlowTest {
         assertNull(answer.getAccountNumber());
         verify(accounts, never()).saveAndFlush(any());
         verify(auditTrail).record(null, 7L, "ACCOUNT_APPLICATION_REJECTED",
-                "Rejected the SAVINGS account application", "The national ID copy is not legible");
+                "Rejected the SAVINGS account application",
+                "account_application_rejected", "SAVINGS", "The national ID copy is not legible");
     }
 
     @Test
