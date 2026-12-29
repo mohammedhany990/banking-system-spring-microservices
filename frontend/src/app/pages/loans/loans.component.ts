@@ -86,7 +86,7 @@ import { NoticeComponent } from '../../core/notice.component';
     <div class="row-between">
       <div>
         <strong>{{ l.amount | money }}</strong>
-        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ productLabel(l.productCode, l.productName) }}</span>
+        <span class="muted"> · {{ l.termInMonths }}{{ 'loans.monthsShort' | t }} · {{ l.interestRate }}% · {{ productLabel(l.productCode, l.productName) }}</span>
         <div class="muted" *ngIf="l.disbursedAt">{{ 'loans.paidOut' | t }} {{ l.disbursedAt | localDate }}</div>
       </div>
       <div class="row-actions">
