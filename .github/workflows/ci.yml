@@ -802,14 +802,19 @@ jobs:
           docker compose restart transaction loan
           bash scripts/wait-for-stack.sh
           for svc in transaction loan; do
+            app=$(echo "$svc" | tr '[:lower:]' '[:upper:]')-SERVICE
             live=0
             for i in $(seq 1 40); do
-              live=$(curl -fsS -m 3 "http://localhost:8761/eureka/apps/$svc" 2>/dev/null | grep -c "<instance>" || true)
+              live=$(curl -fsS -m 3 "http://localhost:8761/eureka/apps/$app" 2>/dev/null | grep -c "<instance>" || true)
               [ "${live:-0}" = "1" ] && break
-              echo "waiting for $svc to hold one instance in the registry, saw ${live:-0}"; sleep 5
+              echo "waiting for $app to hold one instance in the registry, saw ${live:-0}"; sleep 5
             done
-            [ "${live:-0}" = "1" ] || { echo "FAIL $svc still has ${live:-0} instances registered"; exit 1; }
-            echo "ok   $svc is registered once, so the edge can no longer reach a stopped instance"
+            if [ "${live:-0}" != "1" ]; then
+              echo "FAIL $app still has ${live:-0} instances registered"
+              curl -s -m 5 "http://localhost:8761/eureka/apps" | grep -o "<name>[A-Z0-9-]*</name>" | sed 's/<[^>]*>//g' | sort -u || true
+              exit 1
+            fi
+            echo "ok   $app is registered once, so the edge can no longer reach a stopped instance"
           done
           docker compose logs --tail=60 transaction loan | grep -E "Successfully validated|Schema .* is up to date|Migrating schema" || true
           echo "ok   both services started again against a database that already holds their history"
