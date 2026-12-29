@@ -1,0 +1,386 @@
+import { Component, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { AdminService, AdminAccount, AdminCustomer, TellerDeposit, TreasurySnapshot } from '../core/admin.service';
+import { TranslatePipe } from '../core/translate.pipe';
+import { LabelPipe } from '../core/label.pipe';
+import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
+import { errorKey } from '../core/api-error';
+import { NoticeComponent } from '../core/notice.component';
+
+@Component({
+  selector: 'app-admin-teller',
+  standalone: true,
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
+  template: `
+  <h1>{{ 'adm.teller.title' | t }}</h1>
+  <p class="muted">{{ 'adm.teller.hint' | t }}</p>
+
+  <div class="panel">
+    <h2>{{ 'adm.teller.find' | t }}</h2>
+    <div class="grid">
+      <label>{{ 'adm.teller.accountNumber' | t }}
+        <input [(ngModel)]="accountNumber" (keyup.enter)="findAccount()" [placeholder]="'adm.teller.accountNumberHint' | t">
+      </label>
+      <label>{{ 'adm.teller.customerSearch' | t }}
+        <input [(ngModel)]="customerSearch" (keyup.enter)="searchCustomers()" [placeholder]="'adm.searchHint' | t">
+      </label>
+    </div>
+    <div>
+      <button class="action" (click)="findAccount()" [disabled]="finding || !accountNumber.trim()">{{ 'adm.teller.openAccount' | t }}</button>
+      <button class="action" (click)="searchCustomers()" [disabled]="finding || !customerSearch.trim()">{{ 'adm.search' | t }}</button>
+    </div>
+    <p class="error" *ngIf="findError">{{ findError | t }}</p>
+
+    <table class="table" *ngIf="customers.length > 0">
+      <thead><tr>
+        <th>{{ 'adm.name' | t }}</th><th>{{ 'adm.email' | t }}</th><th>{{ 'adm.teller.accounts' | t }}</th>
+      </tr></thead>
+      <tbody>
+        <tr *ngFor="let c of customers">
+          <td>{{ c.firstName }} {{ c.lastName }}<div class="muted">{{ c.username }}</div></td>
+          <td>{{ c.email }}</td>
+          <td><button class="action" (click)="openCustomer(c)">{{ 'adm.teller.showAccounts' | t }}</button></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div *ngIf="customerAccounts.length > 0">
+      <h2>{{ 'adm.teller.accountsOf' | t }} {{ selectedCustomer }}</h2>
+      <table class="table">
+        <thead><tr>
+          <th>{{ 'adm.number' | t }}</th><th>{{ 'adm.type' | t }}</th><th>{{ 'adm.balance' | t }}</th><th></th>
+        </tr></thead>
+        <tbody>
+          <tr *ngFor="let a of customerAccounts" [class.picked]="account && account.id === a.id">
+            <td class="num">{{ a.accountNumber | acctNo }}</td>
+            <td>{{ a.accountType | label:'accountType' }}</td>
+            <td class="num">{{ a.balance | money }}</td>
+            <td><button class="action" (click)="chooseAccount(a)">{{ 'adm.teller.choose' | t }}</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel" *ngIf="account">
+    <h2>{{ 'adm.teller.post' | t }}</h2>
+    <p class="muted" *ngIf="selectedCustomer">{{ 'adm.teller.postingInto' | t }}: {{ selectedCustomer }} · <span class="num">{{ account.accountNumber | acctNo }}</span> · {{ account.balance | money }}</p>
+    <div class="grid">
+      <label>{{ 'adm.teller.source' | t }}
+        <select [(ngModel)]="source" (ngModelChange)="formChanged()">
+          <option value="CASH">{{ 'txnSource.cash' | t }}</option>
+          <option value="CHEQUE">{{ 'txnSource.cheque' | t }}</option>
+          <option value="INCOMING_TRANSFER">{{ 'txnSource.incoming_transfer' | t }}</option>
+        </select>
+      </label>
+      <label>{{ 'adm.amount' | t }}
+        <input type="number" min="0.01" step="0.01" [(ngModel)]="amount" (ngModelChange)="formChanged()">
+      </label>
+      <label>{{ 'adm.teller.reference' | t }}
+        <input [(ngModel)]="reference" (ngModelChange)="formChanged()" [placeholder]="'adm.teller.referenceHint' | t">
+      </label>
+      <label>{{ 'adm.teller.narration' | t }}
+        <input [(ngModel)]="narration" (ngModelChange)="formChanged()">
+      </label>
+    </div>
+    <button class="action" (click)="post()" [disabled]="posting || !valid">{{ 'adm.teller.postAction' | t }}</button>
+    <p class="error" *ngIf="postError">{{ postError | t }}</p>
+    <p class="error" *ngIf="postErrorText">{{ postErrorText }}</p>
+
+    <div class="receipt" *ngIf="receipt">
+      <div class="receipt-head">
+        <strong>{{ 'adm.teller.posted' | t }}</strong>
+        <span class="badge ok">{{ receipt.status | label:'txnStatus' }}</span>
+      </div>
+      <dl>
+        <dt>{{ 'adm.teller.entry' | t }}</dt><dd class="num">{{ receipt.entryNumber }}</dd>
+        <dt>{{ 'adm.teller.reference' | t }}</dt><dd class="num">{{ receipt.reference }}</dd>
+        <dt>{{ 'adm.teller.source' | t }}</dt><dd>{{ receipt.source | label:'txnSource' }}</dd>
+        <dt>{{ 'adm.amount' | t }}</dt><dd class="num">{{ receipt.amount | money }}</dd>
+        <dt>{{ 'adm.teller.debit' | t }}</dt><dd class="num">{{ debitLeg }}</dd>
+        <dt>{{ 'adm.teller.credit' | t }}</dt><dd class="num">{{ creditLeg }}</dd>
+        <dt>{{ 'adm.teller.newBalance' | t }}</dt><dd class="num">{{ receipt.balanceAfter | money }}</dd>
+        <dt>{{ 'adm.actor' | t }}</dt><dd>{{ receipt.operator }}</dd>
+        <dt>{{ 'common.date' | t }}</dt><dd class="num">{{ receipt.postedAt | localDate:'datetime' }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="panel" *ngIf="treasury">
+    <h2>{{ 'adm.teller.treasury' | t }}</h2>
+    <p class="muted">{{ 'adm.teller.treasuryHint' | t }}</p>
+    <table class="table">
+      <thead><tr>
+        <th>{{ 'adm.teller.treasuryAccount' | t }}</th><th>{{ 'adm.teller.debits' | t }}</th>
+        <th>{{ 'adm.teller.credits' | t }}</th><th>{{ 'adm.balance' | t }}</th>
+      </tr></thead>
+      <tbody>
+        <tr *ngFor="let p of treasury.accounts">
+          <td class="num">{{ p.code }}</td>
+          <td class="num">{{ p.debits | money }}</td>
+          <td class="num">{{ p.credits | money }}</td>
+          <td class="num">{{ p.balance | money }}</td>
+        </tr>
+        <tr>
+          <td><strong>{{ 'adm.teller.customerLiability' | t }}</strong></td>
+          <td></td><td></td>
+          <td class="num"><strong>{{ treasury.customerLiability | money }}</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel" *ngIf="account">
+    <h2>{{ 'adm.teller.postings' | t }}</h2>
+    <table class="table" *ngIf="deposits.length > 0">
+      <thead><tr>
+        <th>{{ 'common.date' | t }}</th><th>{{ 'adm.teller.source' | t }}</th><th>{{ 'adm.teller.reference' | t }}</th>
+        <th>{{ 'adm.amount' | t }}</th><th>{{ 'adm.status' | t }}</th><th>{{ 'adm.actor' | t }}</th>
+        <th>{{ 'adm.teller.entry' | t }}</th><th></th>
+      </tr></thead>
+      <tbody>
+        <tr *ngFor="let d of deposits">
+          <td>{{ d.postedAt | localDate:'datetime' }}</td>
+          <td>{{ d.source | label:'txnSource' }}</td>
+          <td class="num">{{ d.reference }}</td>
+          <td class="num">{{ d.amount | money }}</td>
+          <td><span class="badge" [class.off]="d.status !== 'COMPLETED'">{{ d.status | label:'txnStatus' }}</span></td>
+          <td>{{ d.operator }}</td>
+          <td class="num">{{ d.entryNumber }}</td>
+          <td>
+            <ng-container *ngIf="d.status === 'COMPLETED' && !d.reversalOf">
+              <input [(ngModel)]="reasons[d.transactionId]" [name]="'reason' + d.transactionId"
+                     [placeholder]="'adm.reasonHint' | t">
+              <button class="action danger" (click)="reverse(d)" [disabled]="reversing">{{ 'adm.teller.reverse' | t }}</button>
+            </ng-container>
+            <span class="muted" *ngIf="d.reversalOf">{{ 'adm.teller.reversalOf' | t }} {{ d.reversalOf }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted" *ngIf="deposits.length === 0">{{ 'adm.teller.noPostings' | t }}</p>
+    <p class="error" *ngIf="reverseError">{{ reverseError | t }}</p>
+    <p class="success" *ngIf="reversed">{{ reversed | t }}</p>
+  </div>`,
+  styles: [`
+    .picked { background: var(--brand-soft); }
+    .receipt { margin-top: 14px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 14px 16px; background: var(--surface-2); }
+    .receipt-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .receipt dl { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
+    .receipt dt { color: var(--muted); }
+    .receipt dd { margin: 0; }
+  `]
+})
+export class AdminTellerComponent implements OnInit {
+  private admin = inject(AdminService);
+
+  accountNumber = '';
+  customerSearch = '';
+  customers: AdminCustomer[] = [];
+  customerAccounts: AdminAccount[] = [];
+  selectedCustomer = '';
+  account: AdminAccount | null = null;
+  finding = false;
+  findError = '';
+
+  source = 'CASH';
+  amount: number | null = null;
+  reference = '';
+  narration = '';
+  posting = false;
+  postError = '';
+  postErrorText = '';
+  receipt: TellerDeposit | null = null;
+  private idempotencyKey = '';
+
+  treasury: TreasurySnapshot | null = null;
+  deposits: TellerDeposit[] = [];
+  reasons: Record<string, string> = {};
+  reversing = false;
+  reverseError = '';
+  reversed = '';
+
+  ngOnInit() {
+    this.loadTreasury();
+  }
+
+  get valid(): boolean {
+    return !!this.account && !!this.amount && this.amount > 0 && this.reference.trim().length > 0;
+  }
+
+  get debitLeg(): string {
+    if (!this.receipt) {
+      return '';
+    }
+    return this.receipt.source === 'CHEQUE'
+      ? 'CHEQUE-CLEARING'
+      : this.receipt.source === 'INCOMING_TRANSFER' ? 'INCOMING-TRANSFER-CLEARING' : 'CASH-AT-BRANCH';
+  }
+
+  get creditLeg(): string {
+    return this.receipt?.accountNumber ? this.receipt.accountNumber : '';
+  }
+
+  findAccount() {
+    const number = this.accountNumber.trim();
+    if (!number || this.finding) {
+      return;
+    }
+    this.finding = true;
+    this.findError = '';
+    this.customers = [];
+    this.admin.tellerAccount(number).subscribe({
+      next: account => {
+        this.finding = false;
+        this.customerAccounts = [account];
+        this.selectedCustomer = '';
+        this.chooseAccount(account);
+      },
+      error: e => {
+        this.finding = false;
+        this.findError = errorKey(e);
+      }
+    });
+  }
+
+  searchCustomers() {
+    const search = this.customerSearch.trim();
+    if (!search || this.finding) {
+      return;
+    }
+    this.finding = true;
+    this.findError = '';
+    this.admin.customers(search).subscribe({
+      next: page => {
+        this.finding = false;
+        this.customers = page.content;
+        if (this.customers.length === 0) {
+          this.findError = 'adm.teller.noCustomer';
+        }
+      },
+      error: e => {
+        this.finding = false;
+        this.findError = errorKey(e);
+      }
+    });
+  }
+
+  openCustomer(customer: AdminCustomer) {
+    this.findError = '';
+    this.admin.customerFile(customer.id).subscribe({
+      next: file => {
+        this.selectedCustomer = `${customer.firstName} ${customer.lastName}`;
+        this.customerAccounts = file.accounts;
+        this.account = null;
+        this.receipt = null;
+      },
+      error: e => this.findError = errorKey(e)
+    });
+  }
+
+  chooseAccount(account: AdminAccount) {
+    this.account = account;
+    this.receipt = null;
+    this.postError = '';
+    this.postErrorText = '';
+    this.idempotencyKey = '';
+    this.reversed = '';
+    this.loadDeposits();
+  }
+
+  formChanged() {
+    this.idempotencyKey = '';
+  }
+
+  post() {
+    if (!this.valid || this.posting || !this.account) {
+      return;
+    }
+    this.posting = true;
+    this.postError = '';
+    this.postErrorText = '';
+    if (!this.idempotencyKey) {
+      this.idempotencyKey = crypto.randomUUID();
+    }
+    this.admin.postTellerDeposit({
+      accountId: this.account.id,
+      amount: Number(this.amount),
+      source: this.source,
+      reference: this.reference.trim(),
+      narration: this.narration.trim()
+    }, this.idempotencyKey).subscribe({
+      next: posted => {
+        this.posting = false;
+        this.receipt = posted;
+        this.amount = null;
+        this.reference = '';
+        this.narration = '';
+        this.idempotencyKey = '';
+        this.reloadAccount();
+        this.loadDeposits();
+        this.loadTreasury();
+      },
+      error: e => {
+        this.posting = false;
+        this.postError = errorKey(e);
+        this.postErrorText = (e && e.error && e.error.message) ? e.error.message : '';
+      }
+    });
+  }
+
+  reverse(deposit: TellerDeposit) {
+    const reason = (this.reasons[deposit.transactionId] || '').trim();
+    this.reverseError = '';
+    this.reversed = '';
+    if (!reason) {
+      this.reverseError = 'adm.reasonRequired';
+      return;
+    }
+    this.reversing = true;
+    this.admin.reverseTellerDeposit(deposit.transactionId, reason).subscribe({
+      next: () => {
+        this.reversing = false;
+        this.reversed = 'adm.teller.reversed';
+        this.reasons[deposit.transactionId] = '';
+        this.reloadAccount();
+        this.loadDeposits();
+        this.loadTreasury();
+      },
+      error: e => {
+        this.reversing = false;
+        this.reverseError = errorKey(e);
+      }
+    });
+  }
+
+  private reloadAccount() {
+    if (!this.account) {
+      return;
+    }
+    this.admin.tellerAccount(this.account.accountNumber).subscribe({
+      next: account => {
+        this.account = account;
+        this.customerAccounts = this.customerAccounts.map(a => a.id === account.id ? account : a);
+      },
+      error: () => undefined
+    });
+  }
+
+  private loadDeposits() {
+    if (!this.account) {
+      return;
+    }
+    this.admin.tellerDeposits(this.account.id).subscribe({
+      next: page => this.deposits = page.content,
+      error: e => this.reverseError = errorKey(e)
+    });
+  }
+
+  private loadTreasury() {
+    this.admin.treasury().subscribe({
+      next: snapshot => this.treasury = snapshot,
+      error: () => this.treasury = null
+    });
+  }
+}

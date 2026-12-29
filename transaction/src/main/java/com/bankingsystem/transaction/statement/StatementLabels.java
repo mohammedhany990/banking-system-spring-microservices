@@ -11,15 +11,31 @@ final class StatementLabels {
 
     private static final Map<String, String> TYPES_EN = Map.of(
             "DEPOSIT", "Deposit",
+            "DEPOSIT_REVERSAL", "Deposit reversal",
             "WITHDRAWAL", "Withdrawal",
             "TRANSFER", "Transfer",
-            "BILL_PAYMENT", "Bill payment");
+            "BILL_PAYMENT", "Bill payment",
+            "LOAN_DISBURSEMENT", "Loan paid out",
+            "LOAN_REPAYMENT", "Loan repayment");
 
     private static final Map<String, String> TYPES_AR = Map.of(
             "DEPOSIT", "إيداع",
+            "DEPOSIT_REVERSAL", "عكس إيداع",
             "WITHDRAWAL", "سحب",
             "TRANSFER", "تحويل",
-            "BILL_PAYMENT", "سداد فاتورة");
+            "BILL_PAYMENT", "سداد فاتورة",
+            "LOAN_DISBURSEMENT", "صرف قرض",
+            "LOAN_REPAYMENT", "سداد قرض");
+
+    private static final Map<String, String> SOURCES_EN = Map.of(
+            "CASH", "Cash at branch",
+            "CHEQUE", "Cheque",
+            "INCOMING_TRANSFER", "Incoming transfer");
+
+    private static final Map<String, String> SOURCES_AR = Map.of(
+            "CASH", "نقدا بالفرع",
+            "CHEQUE", "شيك",
+            "INCOMING_TRANSFER", "تحويل وارد");
 
     private static final Map<String, String> STATUSES_EN = Map.of(
             "PENDING", "Pending",
@@ -119,6 +135,14 @@ final class StatementLabels {
 
     String type(String value) {
         return value == null ? "" : types.getOrDefault(value, value);
+    }
+
+    static String source(StatementLanguage language, String value) {
+        if (value == null) {
+            return "";
+        }
+        Map<String, String> sources = language.isArabic() ? SOURCES_AR : SOURCES_EN;
+        return sources.getOrDefault(value, value);
     }
 
     String status(String value) {

@@ -95,6 +95,20 @@ public class AdminAccountService {
     }
 
     @Transactional(readOnly = true)
+    public AccountDto byNumber(String accountNumber) {
+        CallerIdentity.requireAdmin();
+        if (accountNumber == null || accountNumber.isBlank()) {
+            throw new InvalidAccountOperationException("An account number is required");
+        }
+        String wanted = accountNumber.trim();
+        List<Account> found = accountRepository.findByAccountNumberOrLegacyAccountNumber(wanted, wanted);
+        if (found.isEmpty()) {
+            throw new AccountNotFoundException("No account matches that number");
+        }
+        return accountMapper.toDto(found.get(0));
+    }
+
+    @Transactional(readOnly = true)
     public List<AccountDto> accountsOfCustomer(Long customerId) {
         CallerIdentity.requireAdmin();
         return accountRepository.findByCustomerId(customerId).stream().map(accountMapper::toDto).toList();

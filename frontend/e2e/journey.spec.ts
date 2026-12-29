@@ -363,14 +363,55 @@ test('complete banking journey', async ({ page }) => {
   const secondAcctNumber = secondAcctText.split('·')[1].trim();
   await shot(page, '03-accounts');
 
-  // 3. Deposit into the first account
+  // 3. Money enters through the teller. The customer has no way to credit his own balance, so
+  // an operator posts the deposit from the admin area and the customer then reads it.
+  const firstAcctText = await page.locator('.acct-link').nth(0).innerText();
+  const firstAcctNumber = firstAcctText.split('·')[1].trim();
+  const firstAcctHref = await page.locator('.acct-link').nth(0).getAttribute('href');
+
+  const adminContext = await page.context().browser()!.newContext({
+    baseURL: process.env.BASE_URL || 'http://localhost:4200',
+  });
+  const tellerPage = await adminContext.newPage();
+  await tellerPage.goto('/login');
+  await signIn(tellerPage, ADMIN.email, ADMIN.password);
+  await tellerPage.goto('/admin/teller');
+  await expect(tellerPage.getByRole('heading', { name: 'Teller operations' })).toBeVisible();
+  await tellerPage.getByLabel('Account number').fill(firstAcctNumber);
+  await tellerPage.getByRole('button', { name: 'Open the account' }).click();
+  await expect(tellerPage.getByRole('heading', { name: 'Post a deposit' })).toBeVisible();
+  await tellerPage.getByLabel('Where the money came from').selectOption('CASH');
+  await tellerPage.getByLabel('Amount').fill('500');
+  await tellerPage.getByLabel('Reference').fill('BR-0001');
+  await tellerPage.getByLabel('Narration').fill('Opening deposit at the branch');
+  await tellerPage.getByRole('button', { name: 'Post the deposit' }).click();
+  const receipt = tellerPage.locator('.receipt');
+  await expect(receipt).toBeVisible({ timeout: 30000 });
+  await expect(receipt).toContainText('CASH-AT-BRANCH');
+  await expect(receipt).toContainText('BR-0001');
+  await shot(tellerPage, '04-teller-deposit');
+  await tellerPage.getByLabel('Switch theme').click();
+  await expect(tellerPage.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await settle(tellerPage);
+  await tellerPage.screenshot({ path: 'e2e/screenshots/04b-teller-dark.png', fullPage: true });
+  await tellerPage.getByLabel('Switch theme').click();
+  await expect(tellerPage.locator('html')).toHaveAttribute('data-theme', 'light');
+  await tellerPage.setViewportSize({ width: 375, height: 812 });
+  await settle(tellerPage);
+  await tellerPage.screenshot({ path: 'e2e/screenshots/04c-teller-phone.png', fullPage: true });
+  const phoneOverflow = await tellerPage.evaluate(() =>
+    document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  expect(phoneOverflow).toBe(false);
+  await adminContext.close();
+
+  // The customer reads the same deposit: the balance moved and the row says where the money
+  // came from and against which reference.
+  await page.goto(firstAcctHref!);
+  await expect(page.locator('.stat-value')).toContainText('500');
+  await expect(page.getByText('Cash at branch')).toBeVisible();
+  await expect(page.getByText('BR-0001')).toBeVisible();
+  await shot(page, '04d-statement-source');
   await page.goto('/transfer');
-  await page.getByRole('button', { name: 'Deposit' }).click();
-  await page.getByLabel('Amount').fill('500');
-  await page.getByLabel('Description').fill('Initial deposit');
-  await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByText('Done.')).toBeVisible();
-  await shot(page, '04-deposit');
 
   // 4. Save a beneficiary and transfer to it
   await page.getByLabel('Nickname').fill('Ahmed');
