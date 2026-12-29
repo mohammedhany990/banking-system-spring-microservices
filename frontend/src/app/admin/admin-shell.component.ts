@@ -63,27 +63,27 @@ import { TranslateService } from '../core/translate.service';
     }
     :host ::ng-deep h1 { font-size: 22px; margin: 0 0 16px; }
     :host ::ng-deep h2 { font-size: 16px; margin: 0 0 12px; }
-    :host ::ng-deep .panel { background: #fff; border: 1px solid #e3e8f3; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
-    :host ::ng-deep .muted { color: #6b7590; }
-    :host ::ng-deep .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eef1f8; }
+    :host ::ng-deep .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+    :host ::ng-deep .muted { color: var(--muted); }
+    :host ::ng-deep .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
     :host ::ng-deep .table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    :host ::ng-deep .table th { text-align: start; color: #6b7590; font-weight: 600; padding: 8px 6px; border-bottom: 1px solid #e3e8f3; }
-    :host ::ng-deep .table td { padding: 9px 6px; border-bottom: 1px solid #f1f4fa; vertical-align: top; }
-    :host ::ng-deep .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e9edfb; color: #3b3f8f; font-size: 12px; font-weight: 600; }
-    :host ::ng-deep .badge.off { background: #fdeaea; color: #a33; }
-    :host ::ng-deep .badge.ok { background: #e7f6ee; color: #1c7a4a; }
-    :host ::ng-deep button.action { border: 1px solid #cfd6ea; background: #fff; color: #2b3350; border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; box-shadow: none; }
+    :host ::ng-deep .table th { text-align: start; color: var(--muted); font-weight: 600; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    :host ::ng-deep .table td { padding: 9px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    :host ::ng-deep .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-strong); font-size: 12px; font-weight: 600; }
+    :host ::ng-deep .badge.off { background: var(--danger-soft); color: var(--danger); }
+    :host ::ng-deep .badge.ok { background: var(--accent-soft); color: var(--accent); }
+    :host ::ng-deep button.action { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; box-shadow: none; }
     :host ::ng-deep button.action:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
     :host ::ng-deep button.action.primary { border-color: var(--brand); background: var(--brand); color: #fff; }
     :host ::ng-deep button.action.primary:hover:not(:disabled) { border-color: var(--brand-strong); background: var(--brand-strong); color: #fff; }
-    :host ::ng-deep button.action.danger { border-color: #f0c9c6; background: transparent; color: #b3261e; }
-    :host ::ng-deep button.action.danger:hover:not(:disabled) { border-color: #b3261e; color: #b3261e; }
-    :host ::ng-deep label { display: block; margin: 8px 0; font-size: 13px; color: #4a5570; }
-    :host ::ng-deep input, :host ::ng-deep select { width: 100%; padding: 9px 10px; border: 1px solid #cfd6ea; border-radius: 9px; font: inherit; background: #fff; }
-    :host ::ng-deep .error { color: #b3261e; font-size: 13px; margin-top: 8px; }
-    :host ::ng-deep .success { color: #1c7a4a; font-size: 13px; margin-top: 8px; }
+    :host ::ng-deep button.action.danger { border-color: var(--border-strong); background: transparent; color: var(--danger); }
+    :host ::ng-deep button.action.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+    :host ::ng-deep label { display: block; margin: 8px 0; font-size: 13px; color: var(--muted); }
+    :host ::ng-deep input, :host ::ng-deep select { width: 100%; padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: 9px; font: inherit; background: var(--surface); color: var(--text); }
+    :host ::ng-deep .error { color: var(--danger); font-size: 13px; margin-top: 8px; }
+    :host ::ng-deep .success { color: var(--accent); font-size: 13px; margin-top: 8px; }
     :host ::ng-deep .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-    :host ::ng-deep .figure { background: #fff; border: 1px solid #e3e8f3; border-radius: 14px; padding: 16px; }
+    :host ::ng-deep .figure { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
     :host ::ng-deep .figure .num { font-size: 22px; font-weight: 700; display: block; margin-top: 6px; }
   `]
 })
