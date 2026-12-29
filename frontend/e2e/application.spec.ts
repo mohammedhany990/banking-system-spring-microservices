@@ -94,6 +94,10 @@ test('an application from the form to the opened account, in both languages and 
     await adminPage.waitForTimeout(500);
     await adminPage.screenshot({ path: `e2e/screenshots/appl-02-review-${combo.name}.png`, fullPage: true });
 
+    const stamp = adminPage.locator('.application .stamp').first();
+    expect((await stamp.innerText()).trim(), 'the submitted stamp reads date then time').toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+    expect(await stamp.evaluate((el) => getComputedStyle(el).direction), 'the stamp keeps its own order in Arabic').toBe('ltr');
+
     const customerIdShown = (await adminPage.locator('.application .num').first().innerText()).trim();
     expect(customerIdShown, 'the operator can see which customer the request belongs to').toMatch(/^\d+$/);
 

@@ -460,8 +460,13 @@ select {
 
 /* Latin digits inside a right-to-left page: keep the number intact without putting
    invisible direction marks in the text, which would be copied along with it. */
+/* Latin digits inside a right-to-left page keep their own order, and a number with a leading sign
+   keeps the sign in front of the digits instead of after them. */
 .num, .amount-cell, .stat-value { direction: ltr; unicode-bidi: isolate; }
 .bc-number, .bc-meta span { unicode-bidi: isolate; }
+/* A timestamp is a Latin sequence and keeps its own order in either direction: date, then time.
+   Isolated on the value, never on the row that carries it. */
+.stamp { direction: ltr; unicode-bidi: isolate; }
 .form-row label { flex: 1; min-width: 160px; margin-top: 6px; }
 .table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .9rem; }
 .table th {
@@ -783,7 +788,6 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 [dir='rtl'] .demo-panel .demo-tag,
 [dir='rtl'] .stat-card.total .stat-label { letter-spacing: 0; }
 .tx-amount, .amount-cell { direction: ltr; unicode-bidi: isolate; display: inline-block; }
-.date-cell { direction: ltr; unicode-bidi: isolate; display: inline-block; white-space: nowrap; }
 
 /* Statement sheet: a page you can hand to someone, printed or saved as PDF by the browser. */
 /* It is paper, so it keeps its white page and its own light ink in both themes. Without this the
