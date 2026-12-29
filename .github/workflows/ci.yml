@@ -620,9 +620,12 @@ jobs:
           python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-160) < 0.001, (before, after); print('ok   the cash account moved by exactly the same 160')" "$cash_before" "$cash_after"
 
           echo "--- the migration that carries the rules is the one that ran ---"
-          version=$(tx_sql "select version from flyway_schema_history where success order by installed_rank desc limit 1")
-          echo "highest applied migration: V$version"
-          [ "$version" = "11" ] || { echo "FAIL the ledger migration is not the one that ran"; exit 1; }
+          # What matters is that V11 ran, not that it is the newest one: a later additive migration
+          # (V12 adds the statement's description codes) does not take the ledger rules away, and
+          # asking for the highest version made every future migration fail this proof.
+          applied=$(tx_sql "select count(*) from flyway_schema_history where success and version = '11'")
+          [ "$applied" = "1" ] || { echo "FAIL the ledger migration V11 is not in the applied history"; exit 1; }
+          echo "ok   the ledger migration V11 was applied (highest is V$(tx_sql "select max(version::int) from flyway_schema_history where success"))"
           triggers=$(tx_sql "select count(*) from pg_trigger where tgname in ('ledger_entries_balance', 'ledger_postings_guard')")
           [ "$triggers" = "2" ] || { echo "FAIL the ledger triggers are not on the database"; exit 1; }
           echo "ok   both ledger triggers exist on the running database"
