@@ -233,12 +233,24 @@ async function open(page: Page, path: string) {
 }
 
 /**
- * Waits for the two frames a CSS transition needs to finish, instead of sleeping a guessed number
- * of milliseconds and hoping. A screenshot taken inside a transition catches the page half moved.
+ * Waits for the page to stop moving before a screenshot: two frames for the shell to draw, then
+ * every running animation and CSS transition to finish. A transition lasts its own duration, so two
+ * frames alone catch a control mid-fade - which is how a dark-theme shot once showed every button
+ * half way between the light and the dark palette.
  */
 async function settle(page: Page) {
   await page.evaluate(() => new Promise<void>(resolve =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.evaluate(async () => {
+    const running = document.getAnimations().filter(a => {
+      const timing = a.effect ? a.effect.getComputedTiming() : null;
+      return !timing || timing.iterations !== Infinity;
+    });
+    await Promise.race([
+      Promise.all(running.map(a => a.finished.catch(() => undefined))),
+      new Promise<void>(resolve => setTimeout(resolve, 2000)),
+    ]);
+  });
 }
 
 /**

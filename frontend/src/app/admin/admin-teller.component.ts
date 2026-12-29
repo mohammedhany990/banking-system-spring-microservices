@@ -133,7 +133,7 @@ import { NoticeComponent } from '../core/notice.component';
 
   <div class="panel" *ngIf="account">
     <h2>{{ 'adm.teller.postings' | t }}</h2>
-    <div class="table-scroll" *ngIf="deposits.length > 0"><table class="table">
+    <div class="table-scroll" *ngIf="deposits.length > 0"><table class="table postings">
       <thead><tr>
         <th>{{ 'common.date' | t }}</th><th>{{ 'adm.teller.source' | t }}</th><th>{{ 'adm.teller.reference' | t }}</th>
         <th>{{ 'adm.amount' | t }}</th><th>{{ 'adm.status' | t }}</th><th>{{ 'adm.actor' | t }}</th>
@@ -141,7 +141,7 @@ import { NoticeComponent } from '../core/notice.component';
       </tr></thead>
       <tbody>
         <tr *ngFor="let d of deposits">
-          <td>{{ d.postedAt | localDate:'datetime' }}</td>
+          <td class="num">{{ d.postedAt | localDate:'datetime' }}</td>
           <td>{{ d.source | label:'txnSource' }}</td>
           <td class="num">{{ d.reference }}</td>
           <td class="num">{{ d.amount | money }}</td>
@@ -175,6 +175,7 @@ import { NoticeComponent } from '../core/notice.component';
       .receipt dd { margin: 0 0 6px; }
     }
     .receipt dd { margin: 0; }
+    .postings td.num { white-space: nowrap; }
   `]
 })
 export class AdminTellerComponent implements OnInit {
