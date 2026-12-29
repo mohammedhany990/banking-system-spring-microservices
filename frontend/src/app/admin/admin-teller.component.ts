@@ -150,9 +150,11 @@ import { NoticeComponent } from '../core/notice.component';
           <td class="num">{{ d.entryNumber }}</td>
           <td>
             <ng-container *ngIf="d.status === 'COMPLETED' && !d.reversalOf">
-              <input [(ngModel)]="reasons[d.transactionId]" [name]="'reason' + d.transactionId"
-                     [placeholder]="'adm.reasonHint' | t">
-              <button class="action danger" (click)="askReverse(d)" [disabled]="reversing">{{ 'adm.teller.reverse' | t }}</button>
+              <div class="note-cell">
+                <textarea [(ngModel)]="reasons[d.transactionId]" [name]="'reason' + d.transactionId" rows="2"
+                          [placeholder]="'adm.reasonHint' | t" [title]="reasons[d.transactionId] || ''"></textarea>
+                <button class="action danger" (click)="askReverse(d)" [disabled]="reversing">{{ 'adm.teller.reverse' | t }}</button>
+              </div>
             </ng-container>
             <span class="muted" *ngIf="d.reversalOf">{{ 'adm.teller.reversalOf' | t }} {{ d.reversalOf }}</span>
           </td>
@@ -192,8 +194,12 @@ import { NoticeComponent } from '../core/notice.component';
     }
     .receipt dd { margin: 0; }
     .postings td.num { white-space: nowrap; }
-    /* A teller reads back what he typed before confirming it, so the reason is not clipped. */
-    .postings input { width: 220px; max-width: 100%; }
+    /* The note is free text of any length: it wraps instead of being cut, and the whole of it stays
+       with the button that acts on it, on whichever side the row starts. */
+    .note-cell { display: flex; gap: 8px; align-items: flex-start; justify-content: flex-start; flex-wrap: wrap; }
+    .note-cell textarea { width: 168px; max-width: 100%; font: inherit; line-height: 1.35; padding: 6px 8px;
+      border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: inherit;
+      resize: vertical; overflow-wrap: anywhere; }
     /* Clear of the row above it: this is a decision, not part of the postings table. */
     .confirm { margin-top: 20px; border: 1px solid var(--danger, #b42318); border-radius: 12px; padding: 12px 16px; background: var(--surface-2); width: fit-content; max-width: 100%; }
     /* A label and its value are read as one line, so they sit together and the pair starts at the edge. */
