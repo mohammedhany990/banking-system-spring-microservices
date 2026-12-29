@@ -32,7 +32,7 @@ import { NoticeComponent } from '../core/notice.component';
     </div>
     <p class="error" *ngIf="findError">{{ findError | t }}</p>
 
-    <table class="table" *ngIf="customers.length > 0">
+    <div class="table-scroll" *ngIf="customers.length > 0"><table class="table">
       <thead><tr>
         <th>{{ 'adm.name' | t }}</th><th>{{ 'adm.email' | t }}</th><th>{{ 'adm.teller.accounts' | t }}</th>
       </tr></thead>
@@ -43,11 +43,11 @@ import { NoticeComponent } from '../core/notice.component';
           <td><button class="action" (click)="openCustomer(c)">{{ 'adm.teller.showAccounts' | t }}</button></td>
         </tr>
       </tbody>
-    </table>
+    </table></div>
 
     <div *ngIf="customerAccounts.length > 0">
       <h2>{{ 'adm.teller.accountsOf' | t }} {{ selectedCustomer }}</h2>
-      <table class="table">
+      <div class="table-scroll"><table class="table">
         <thead><tr>
           <th>{{ 'adm.number' | t }}</th><th>{{ 'adm.type' | t }}</th><th>{{ 'adm.balance' | t }}</th><th></th>
         </tr></thead>
@@ -59,7 +59,7 @@ import { NoticeComponent } from '../core/notice.component';
             <td><button class="action" (click)="chooseAccount(a)">{{ 'adm.teller.choose' | t }}</button></td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
   </div>
 
@@ -110,7 +110,7 @@ import { NoticeComponent } from '../core/notice.component';
   <div class="panel" *ngIf="treasury">
     <h2>{{ 'adm.teller.treasury' | t }}</h2>
     <p class="muted">{{ 'adm.teller.treasuryHint' | t }}</p>
-    <table class="table">
+    <div class="table-scroll"><table class="table">
       <thead><tr>
         <th>{{ 'adm.teller.treasuryAccount' | t }}</th><th>{{ 'adm.teller.debits' | t }}</th>
         <th>{{ 'adm.teller.credits' | t }}</th><th>{{ 'adm.balance' | t }}</th>
@@ -128,12 +128,12 @@ import { NoticeComponent } from '../core/notice.component';
           <td class="num"><strong>{{ treasury.customerLiability | money }}</strong></td>
         </tr>
       </tbody>
-    </table>
+    </table></div>
   </div>
 
   <div class="panel" *ngIf="account">
     <h2>{{ 'adm.teller.postings' | t }}</h2>
-    <table class="table" *ngIf="deposits.length > 0">
+    <div class="table-scroll" *ngIf="deposits.length > 0"><table class="table">
       <thead><tr>
         <th>{{ 'common.date' | t }}</th><th>{{ 'adm.teller.source' | t }}</th><th>{{ 'adm.teller.reference' | t }}</th>
         <th>{{ 'adm.amount' | t }}</th><th>{{ 'adm.status' | t }}</th><th>{{ 'adm.actor' | t }}</th>
@@ -158,13 +158,14 @@ import { NoticeComponent } from '../core/notice.component';
           </td>
         </tr>
       </tbody>
-    </table>
+    </table></div>
     <p class="muted" *ngIf="deposits.length === 0">{{ 'adm.teller.noPostings' | t }}</p>
     <p class="error" *ngIf="reverseError">{{ reverseError | t }}</p>
     <p class="success" *ngIf="reversed">{{ reversed | t }}</p>
   </div>`,
   styles: [`
     .picked { background: var(--brand-soft); }
+    .table-scroll { overflow-x: auto; }
     .receipt { margin-top: 14px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 14px 16px; background: var(--surface-2); }
     .receipt-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
     .receipt dl { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }

@@ -153,6 +153,16 @@ async function shot(page: Page, name: string) {
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 }
 
+/** The admin area has its own frame: no customer sidebar, so the language switch sits in its bar. */
+async function adminShot(page: Page, name: string) {
+  await page.screenshot({ path: `e2e/screenshots/${name}.png`, fullPage: true });
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.screenshot({ path: `e2e/screenshots/${name}-ar.png`, fullPage: true });
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+}
+
 async function apiAs(page: Page) {
   const base = process.env.BASE_URL || 'http://localhost:4200';
   const token = await page.evaluate(() => localStorage.getItem('accessToken'));
@@ -389,7 +399,7 @@ test('complete banking journey', async ({ page }) => {
   await expect(receipt).toBeVisible({ timeout: 30000 });
   await expect(receipt).toContainText('CASH-AT-BRANCH');
   await expect(receipt).toContainText('BR-0001');
-  await shot(tellerPage, '04-teller-deposit');
+  await adminShot(tellerPage, '04-teller-deposit');
   await tellerPage.getByLabel('Switch theme').click();
   await expect(tellerPage.locator('html')).toHaveAttribute('data-theme', 'dark');
   await settle(tellerPage);
