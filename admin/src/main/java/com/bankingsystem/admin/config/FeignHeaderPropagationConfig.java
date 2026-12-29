@@ -36,9 +36,8 @@ public class FeignHeaderPropagationConfig {
     @Bean
     public RequestInterceptor forwardedIdentityHeaders() {
         return template -> {
-            boolean bankOnly = template.path().contains("/teller");
             var attributes = RequestContextHolder.getRequestAttributes();
-            if (!bankOnly && attributes instanceof ServletRequestAttributes servlet) {
+            if (attributes instanceof ServletRequestAttributes servlet) {
                 for (String header : FORWARDED) {
                     String value = servlet.getRequest().getHeader(header);
                     if (value != null) {

@@ -15,7 +15,7 @@ import com.bankingsystem.admin.dto.TellerReversalRequest;
 import com.bankingsystem.admin.dto.TreasurySnapshot;
 import com.bankingsystem.contract.ApiResponse;
 
-@FeignClient(name = "transaction-service", contextId = "tellerClient", path = "/api/v1/teller")
+@FeignClient(name = "transaction-service", contextId = "tellerClient", path = "/api/v1/admin/teller")
 public interface TellerClient {
 
     @PostMapping("/deposits")

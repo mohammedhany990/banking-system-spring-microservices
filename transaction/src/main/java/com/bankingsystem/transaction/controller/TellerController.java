@@ -24,7 +24,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/api/v1/teller")
+@RequestMapping("/api/v1/admin/teller")
 @RequiredArgsConstructor
 public class TellerController {
 
