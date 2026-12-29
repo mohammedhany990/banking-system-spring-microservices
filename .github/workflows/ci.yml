@@ -273,7 +273,19 @@ jobs:
           payer_customer=$(customer_of "$payer_token")
           payee_token=$(token_of cipayee@example.com)
           payee_customer=$(customer_of "$payee_token")
-          ADMIN_TOKEN=$(token_of admin@admin.com)
+          admin_token_of() {
+            local body token
+            for attempt in $(seq 1 10); do
+              body=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+                -d "{\"email\":\"admin@admin.com\",\"password\":\"${ADMIN_PASSWORD:-12345678}\"}")
+              token=$(printf '%s' "$body" | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('accessToken') or '')" 2>/dev/null || true)
+              if [ -n "$token" ]; then echo "$token"; return 0; fi
+              echo "administrator sign-in not accepted yet (attempt $attempt): $body" >&2
+              sleep 3
+            done
+            return 1
+          }
+          ADMIN_TOKEN=$(admin_token_of)
           export ADMIN_TOKEN
           payer_account=$(open_account "$payer_token" SAVINGS 29001011234567)
           payee_account=$(open_account "$payee_token" SAVINGS 29001019876543)
