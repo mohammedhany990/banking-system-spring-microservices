@@ -9,6 +9,7 @@ import { MoneyPipe, AccountNumberPipe, LocalDatePipe } from '../../core/local-fo
 import { errorKey, failureReasonKey } from '../../core/api-error';
 import { ProblemReferenceComponent } from '../../core/problem-reference.component';
 import { NoticeComponent } from '../../core/notice.component';
+import { DateFieldComponent } from '../../core/date-field.component';
 
 /** How many rows the transfer history asks for at a time. */
 const TRANSFER_PAGE_SIZE = 10;
@@ -18,7 +19,7 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
 @Component({
   selector: 'app-transfer',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe, LocalDatePipe, ProblemReferenceComponent],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LabelPipe, MoneyPipe, AccountNumberPipe, LocalDatePipe, DateFieldComponent, ProblemReferenceComponent],
   template: `
   <h1>{{ 'transfer.title' | t }}</h1>
 
@@ -56,7 +57,8 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
       <input type="checkbox" [(ngModel)]="sendLater"> {{ 'scheduled.sendLater' | t }}
     </label>
     <label *ngIf="sendLater && (mode === 'transfer' || mode === 'toAccount')">{{ 'scheduled.when' | t }}
-      <input type="date" [(ngModel)]="laterDate">
+      <app-date-field [value]="laterDate" (valueChange)="laterDate = $event"
+        [placeholder]="'common.dateFormat' | t"></app-date-field>
     </label>
     <label *ngIf="confirmation">{{ 'transfer.code' | t }}
       <input inputmode="numeric" autocomplete="one-time-code" [(ngModel)]="transferCode">
@@ -100,7 +102,7 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
         <span class="muted" *ngIf="s.status === 'FAILED'"> · {{ 'scheduled.failedBecause' | t }} {{ reasonKey(s.failureReason) | t }}</span>
       </span>
       <span>
-        <span class="badge" [class.off]="s.status !== 'EXECUTED'">{{ s.status | label:'scheduledStatus' }}</span>
+        <span class="badge" [class.off]="s.status !== 'EXECUTED' && s.status !== 'PENDING'" [class.muted]="s.status === 'PENDING'">{{ s.status | label:'scheduledStatus' }}</span>
         <button class="link" *ngIf="s.status === 'SCHEDULED'" (click)="cancelScheduled(s.id)">{{ 'scheduled.cancel' | t }}</button>
       </span>
     </div>

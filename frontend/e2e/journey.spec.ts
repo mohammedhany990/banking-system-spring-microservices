@@ -113,6 +113,12 @@ let payeeAccountNumber = '';
 // the same way, or a first execution date picked as today is already yesterday at the bank.
 const BANK_ZONE = process.env.BANK_ZONE || 'Africa/Cairo';
 
+/** A date as the page shows it: the box takes dd/mm/yyyy, whatever the browser's own locale says. */
+function shownDate(iso: string): string {
+  const [year, month, day] = iso.split('-');
+  return `${day}/${month}/${year}`;
+}
+
 function bankDate(offsetDays = 0): string {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: BANK_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -711,7 +717,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Amount').fill('75');
   await page.getByLabel('Description').fill('Rent share');
   await page.getByLabel('Send later').check();
-  await page.getByLabel('Date').fill(laterDate);
+  await page.getByLabel('Date').fill(shownDate(laterDate));
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Transfer scheduled for that date.')).toBeVisible();
   await expect(page.getByText('Rent share')).toBeVisible();
@@ -786,7 +792,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
   await page.getByLabel('Amount').fill('25');
   await page.getByLabel('Send later').check();
-  await page.getByLabel('Date').fill(laterDate);
+  await page.getByLabel('Date').fill(shownDate(laterDate));
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('A dated transfer cannot carry the code this one needs. Send it now instead.')).toBeVisible();
 
@@ -1366,7 +1372,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Amount').fill('10000');
   await page.getByLabel('Description').fill('Rent beyond the balance');
   await page.getByLabel('Send later').check();
-  await page.getByLabel('Date').fill(rentDate);
+  await page.getByLabel('Date').fill(shownDate(rentDate));
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Transfer scheduled for that date.')).toBeVisible();
   const rentRow = () => page.locator('.row-between', { hasText: 'Rent beyond the balance' });
@@ -1429,7 +1435,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
   await page.getByLabel('Amount').fill('25');
   await page.getByLabel('Frequency').selectOption('WEEKLY');
-  await page.getByLabel('First execution date').fill(tomorrow);
+  await page.getByLabel('First execution date').fill(shownDate(tomorrow));
   await page.getByLabel('Description').fill('Rent to landlord');
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Standing order created.')).toBeVisible();
@@ -1457,7 +1463,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
   await page.getByLabel('Amount').fill('1000');
   await page.getByLabel('Frequency').selectOption('MONTHLY');
-  await page.getByLabel('First execution date').fill(today);
+  await page.getByLabel('First execution date').fill(shownDate(today));
   await page.getByLabel('Description').fill('Rent that cannot clear');
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Standing order created.')).toBeVisible();
