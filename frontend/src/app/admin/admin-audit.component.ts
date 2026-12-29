@@ -5,7 +5,6 @@ import { AdminService, AdminAuditEntry } from '../core/admin.service';
 import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
-import { AuditDetailPipe } from '../core/audit-detail.pipe';
 import { errorKey } from '../core/api-error';
 import { TranslateService } from '../core/translate.service';
 import { NoticeComponent } from '../core/notice.component';
@@ -14,7 +13,7 @@ import { NoticeComponent } from '../core/notice.component';
 @Component({
   selector: 'app-admin-audit',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LocalDatePipe, LabelPipe, AuditDetailPipe],
+  imports: [NoticeComponent, CommonModule, FormsModule, TranslatePipe, LocalDatePipe, LabelPipe],
   template: `
   <h1>{{ 'adm.audit.title' | t }}</h1>
   <div class="panel">
