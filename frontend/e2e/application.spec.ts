@@ -1,0 +1,123 @@
+import { test, expect, request } from '@playwright/test';
+
+const RUN = Date.now().toString(36);
+const ADMIN = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
+const PASSWORD = 'Apply!2345';
+const BIRTH_DATE = '1992-03-14';
+
+const COMBOS = [
+  { name: 'en-light-desktop', lang: 'en', theme: 'light', width: 1280, height: 900 },
+  { name: 'en-dark-desktop', lang: 'en', theme: 'dark', width: 1280, height: 900 },
+  { name: 'ar-light-phone', lang: 'ar', theme: 'light', width: 390, height: 844 },
+  { name: 'ar-dark-phone', lang: 'ar', theme: 'dark', width: 390, height: 844 },
+];
+
+function nationalId(serial: string): string {
+  return `29${BIRTH_DATE.slice(2, 4)}${BIRTH_DATE.slice(5, 7)}${BIRTH_DATE.slice(8, 10)}01${serial}`;
+}
+
+test('an application from the form to the opened account, in both languages and both themes', async ({ browser }) => {
+  test.setTimeout(300000);
+  const api = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
+
+  const adminSignIn = await api.post('/user-service/api/v1/auth/login', { data: ADMIN });
+  expect(adminSignIn.ok(), 'administrator sign-in: ' + (await adminSignIn.text())).toBeTruthy();
+  const adminToken: string = (await adminSignIn.json()).data.accessToken;
+
+  for (const combo of COMBOS) {
+    const email = `apply${RUN}${combo.lang}${combo.theme}@example.com`;
+    const registered = await api.post('/user-service/api/v1/auth/register',
+      { data: { fullName: 'Mona Adel', email, password: PASSWORD } });
+    expect(registered.ok(), 'registration: ' + (await registered.text())).toBeTruthy();
+
+    const signIn = await api.post('/user-service/api/v1/auth/login', { data: { email, password: PASSWORD } });
+    expect(signIn.ok(), 'customer sign-in: ' + (await signIn.text())).toBeTruthy();
+    const session = (await signIn.json()).data;
+
+    const apply = async (accountType: string, serial: string) => {
+      const response = await api.post('/account-service/api/v1/accounts/applications', {
+        headers: { Authorization: `Bearer ${session.accessToken}` },
+        data: {
+          fullName: 'Mona Adel', nationalId: nationalId(serial), dateOfBirth: BIRTH_DATE,
+          address: '14 Nile Street, Zamalek', city: 'Cairo', contactPhone: '01001234567',
+          contactEmail: email, accountType,
+        },
+      });
+      const body = await response.text();
+      expect(response.status(), 'application: ' + body).toBe(201);
+      return JSON.parse(body).data;
+    };
+
+    const refused = await apply('SAVINGS', `1${combo.width % 1000}1`);
+    const granted = await apply('CURRENT', `2${combo.width % 1000}2`);
+
+    const customerContext = await browser.newContext({ viewport: { width: combo.width, height: combo.height } });
+    await customerContext.addInitScript(([access, refresh, customerId, lang, theme]) => {
+      localStorage.setItem('accessToken', access);
+      localStorage.setItem('refreshToken', refresh || '');
+      localStorage.setItem('role', 'CUSTOMER');
+      localStorage.setItem('customerId', String(customerId));
+      localStorage.setItem('lang', lang);
+      localStorage.setItem('hb-theme', theme);
+    }, [session.accessToken, session.refreshToken, session.customerId, combo.lang, combo.theme]);
+    const customerPage = await customerContext.newPage();
+
+    await customerPage.goto('/accounts/apply');
+    await customerPage.waitForSelector('form');
+    await customerPage.fill('input[name="fullName"]', 'Mona Adel');
+    await customerPage.fill('input[name="nationalId"]', nationalId(`1${combo.width % 1000}1`));
+    await customerPage.fill('input[name="dateOfBirth"]', BIRTH_DATE);
+    await customerPage.fill('input[name="contactPhone"]', '01001234567');
+    await customerPage.fill('input[name="address"]', '14 Nile Street, Zamalek');
+    await customerPage.fill('input[name="city"]', 'Cairo');
+    await customerPage.fill('input[name="contactEmail"]', email);
+    await customerPage.waitForTimeout(500);
+    await customerPage.screenshot({ path: `e2e/screenshots/appl-01-form-${combo.name}.png`, fullPage: true });
+
+    const adminContext = await browser.newContext({ viewport: { width: combo.width, height: combo.height } });
+    await adminContext.addInitScript(([access, lang, theme]) => {
+      localStorage.setItem('accessToken', access);
+      localStorage.setItem('role', 'ADMIN');
+      localStorage.setItem('lang', lang);
+      localStorage.setItem('hb-theme', theme);
+    }, [adminToken, combo.lang, combo.theme]);
+    const adminPage = await adminContext.newPage();
+    await adminPage.goto('/admin/requests');
+    await expect(adminPage.locator('.application', { hasText: 'Mona Adel' }).first()).toBeVisible();
+    await adminPage.waitForTimeout(500);
+    await adminPage.screenshot({ path: `e2e/screenshots/appl-02-review-${combo.name}.png`, fullPage: true });
+
+    const reviewed = await api.post(
+      `/account-service/api/v1/admin/accounts/applications/${refused.id}/review`, { headers: { Authorization: `Bearer ${adminToken}` } });
+    expect(reviewed.ok(), 'review: ' + (await reviewed.text())).toBeTruthy();
+
+    const rejection = await api.post(
+      `/account-service/api/v1/admin/accounts/applications/${refused.id}/decision`,
+      { headers: { Authorization: `Bearer ${adminToken}` },
+        data: { approved: false, reason: 'The national ID copy is not legible. Bring the original to a branch.' } });
+    expect(rejection.ok(), 'rejection: ' + (await rejection.text())).toBeTruthy();
+
+    await customerPage.goto('/accounts');
+    await expect(customerPage.getByText('The national ID copy is not legible')).toBeVisible();
+    await customerPage.waitForTimeout(500);
+    await customerPage.screenshot({ path: `e2e/screenshots/appl-03-rejection-${combo.name}.png`, fullPage: true });
+
+    const approval = await api.post(
+      `/account-service/api/v1/admin/accounts/applications/${granted.id}/decision`,
+      { headers: { Authorization: `Bearer ${adminToken}` },
+        data: { approved: true, reason: 'Documents checked at the branch' } });
+    const approvalBody = await approval.text();
+    expect(approval.ok(), 'approval: ' + approvalBody).toBeTruthy();
+    const accountNumber = JSON.parse(approvalBody).data.accountNumber as string;
+
+    await customerPage.goto('/accounts');
+    await expect(customerPage.getByText(accountNumber, { exact: false }).first()).toBeVisible();
+    await customerPage.waitForTimeout(500);
+    await customerPage.screenshot({ path: `e2e/screenshots/appl-04-opened-${combo.name}.png`, fullPage: true });
+
+    await customerContext.close();
+    await adminContext.close();
+  }
+
+  await api.dispose();
+});
