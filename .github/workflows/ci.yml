@@ -467,15 +467,21 @@ jobs:
           [ "$code" = "404" ] || { echo "FAIL the customer deposit endpoint still answers"; exit 1; }
           echo "ok   the customer deposit endpoint is gone"
 
-          for path in transaction-service/api/v1/teller/deposits admin-service/api/v1/admin/teller/deposits; do
-            code=$(curl -s -o deposit.json -w "%{http_code}" -X POST "$GW/$path" \
-              -H "Authorization: Bearer $payee_token" -H "Content-Type: application/json" \
-              -H "Idempotency-Key: customer-trying-$payee_customer" \
-              -d "{\"accountId\":$payee_account_id,\"amount\":50,\"source\":\"CASH\",\"reference\":\"MINE\"}")
-            echo "a customer at $path -> HTTP $code"
-            [ "$code" = "403" ] || { echo "FAIL a customer token reached the teller"; exit 1; }
-          done
-          echo "ok   a customer token is refused at both teller doors"
+          code=$(curl -s -o deposit.json -w "%{http_code}" -X POST "$GW/transaction-service/api/v1/teller/deposits" \
+            -H "Authorization: Bearer $payee_token" -H "Content-Type: application/json" \
+            -H "Idempotency-Key: customer-trying-$payee_customer" \
+            -d "{\"accountId\":$payee_account_id,\"amount\":50,\"source\":\"CASH\",\"reference\":\"MINE\"}")
+          echo "a customer at the customer path -> HTTP $code"
+          [ "$code" = "404" ] || { echo "FAIL the teller still answers on a customer path"; exit 1; }
+          echo "ok   the teller has no customer door: it lives with the operations API"
+
+          code=$(curl -s -o deposit.json -w "%{http_code}" -X POST "$GW/admin-service/api/v1/admin/teller/deposits" \
+            -H "Authorization: Bearer $payee_token" -H "Content-Type: application/json" \
+            -H "Idempotency-Key: customer-trying-$payee_customer" \
+            -d "{\"accountId\":$payee_account_id,\"amount\":50,\"source\":\"CASH\",\"reference\":\"MINE\"}")
+          echo "a customer at the operations teller -> HTTP $code"
+          [ "$code" = "403" ] || { echo "FAIL a customer token reached the teller"; exit 1; }
+          echo "ok   a customer token is refused at the operations teller"
 
           echo "--- an operator posts a cheque, and the answer names the entry ---"
           before=$(balance_of "$payee_token" "$payee_customer")
