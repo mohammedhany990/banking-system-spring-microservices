@@ -152,11 +152,11 @@ public class TellerDepositService {
         if (original.getType() != TransactionType.DEPOSIT || original.getDepositSource() == null) {
             throw new InvalidTransactionException("Only a teller deposit is reversed here");
         }
-        if (original.getStatus() != TransactionStatus.COMPLETED) {
-            throw new InvalidTransactionException("That deposit is not posted, so there is nothing to reverse");
-        }
         if (transactionRepository.existsByReversalOfId(transactionId)) {
             throw new InvalidTransactionException("That deposit has already been reversed");
+        }
+        if (original.getStatus() != TransactionStatus.COMPLETED) {
+            throw new InvalidTransactionException("That deposit is not posted, so there is nothing to reverse");
         }
 
         com.bankingsystem.transaction.dto.AccountDto account = bankMoney.account(original.getAccountId());
