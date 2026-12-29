@@ -24,14 +24,14 @@ import { NoticeComponent } from '../../core/notice.component';
       <ng-container *ngIf="availableTypes.length > 0">
         <label>{{ 'accounts.type' | t }}
           <select [(ngModel)]="newType">
-            <option *ngFor="let type of availableTypes" [value]="type">{{ typeKey(type) | t }}</option>
+            <option *ngFor="let type of availableTypes" [value]="type">{{ type | label:'accountType' }}</option>
           </select>
         </label>
         <button class="inline-btn" (click)="create()" [disabled]="creating">{{ 'common.submit' | t }}</button>
       </ng-container>
     </div>
     <p class="muted small-text" *ngIf="heldTypes.length > 0">{{ 'accounts.youHold' | t }}:
-      <span *ngFor="let type of heldTypes; let last = last">{{ typeKey(type) | t }}{{ last ? '' : ' · ' }}</span>
+      <span *ngFor="let type of heldTypes; let last = last">{{ type | label:'accountType' }}{{ last ? '' : ' · ' }}</span>
     </p>
     <p class="muted small-text" *ngIf="availableTypes.length === 0">{{ 'accounts.allTypesHeld' | t }}</p>
     <app-notice kind="success" *ngIf="created">{{ 'accounts.created' | t }}</app-notice>
@@ -61,10 +61,10 @@ import { NoticeComponent } from '../../core/notice.component';
   styles: [`
     .state-toggle {
       display: inline-flex; align-items: center; gap: 8px; width: auto;
-      background: var(--accent-soft); color: var(--accent); border: 1px solid transparent;
+      background: var(--accent-soft); color: var(--accent-text); border: 1px solid transparent;
       border-radius: 999px; padding: 5px 12px; font-size: .78rem; font-weight: 650; cursor: pointer;
     }
-    .state-toggle.off { background: var(--danger-soft); color: var(--danger); }
+    .state-toggle.off { background: var(--danger-soft); color: var(--danger-text); }
     .state-toggle .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
     .state-toggle .action { color: var(--muted); font-weight: 600; }
     .state-toggle .action::before { content: '·'; margin-inline-end: 6px; }
@@ -87,10 +87,6 @@ export class AccountsComponent implements OnInit {
 
   get availableTypes(): string[] {
     return AccountsComponent.OPENABLE.filter(type => !this.heldTypes.includes(type));
-  }
-
-  typeKey(type: string): string {
-    return `accounts.${type.toLowerCase()}`;
   }
   creating = false;
   created = false;
