@@ -163,6 +163,27 @@ test('an operator sees only the operations console', async ({ page }) => {
         await look(page, lang, theme);
         await expect(page.getByRole('heading', { name: /Administration|الإدارة/ })).toBeVisible();
         const operatorOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (operatorOverflow > 1) {
+          const widest = await page.evaluate(() => {
+            const vw = window.innerWidth;
+            const rows = Array.from(document.querySelectorAll('body *'))
+              .map(el => {
+                const box = el.getBoundingClientRect();
+                return {
+                  tag: el.tagName,
+                  cls: String(el.className || '').slice(0, 70),
+                  right: Math.round(box.right),
+                  width: Math.round(box.width),
+                  text: (el.textContent || '').trim().slice(0, 40),
+                };
+              })
+              .filter(row => row.right > vw + 1)
+              .sort((a, b) => b.right - a.right)
+              .slice(0, 6);
+            return { vw, scroll: document.documentElement.scrollWidth, rows };
+          });
+          console.log('operator overflow ' + lang + '/' + theme + '/' + size.name + ': ' + JSON.stringify(widest));
+        }
         expect(operatorOverflow, 'the console must not scroll sideways').toBeLessThanOrEqual(1);
         if (lang === 'ar') {
           const text = await page.locator('.admin-body').innerText();

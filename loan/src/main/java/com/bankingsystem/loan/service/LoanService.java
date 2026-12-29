@@ -6,12 +6,16 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.security.AuthenticatedCaller;
+import com.bankingsystem.security.CallerContext;
+import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.loan.client.AccountClient;
 import com.bankingsystem.loan.client.CustomerClient;
 import com.bankingsystem.loan.client.TransactionClient;
@@ -111,13 +115,13 @@ public class LoanService {
             throw new LoanValidationException("Loan " + loanId + " is " + loan.getStatus()
                     + ", so it cannot be approved");
         }
-        AccountDto account = requireAccount(loan.getAccountId(), loan.getCustomerId());
+        AccountDto account = asBank(() -> requireAccount(loan.getAccountId(), loan.getCustomerId()));
         if (!account.isActive()) {
             throw new LoanValidationException("Account " + account.getAccountNumber()
                     + " is closed, so the loan cannot be paid into it");
         }
 
-        LoanTransactionReceipt receipt = disburse(loan);
+        LoanTransactionReceipt receipt = asBank(() -> disburse(loan));
         loan.setStatus(LoanStatus.ACTIVE);
         loan.setDisbursedAt(LocalDate.now());
         loan.setDisbursedAmount(loan.getAmount());
@@ -454,6 +458,24 @@ public class LoanService {
         }
         if (loanRequest.getTermInMonths() == null || loanRequest.getTermInMonths() <= 0) {
             throw new LoanValidationException("Loan term must be greater than zero months");
+        }
+    }
+
+    /**
+     * The payout and the account it lands in are the bank's own work, so the calls behind them
+     * carry the bank's identity and no person's token, even when an operator started them.
+     */
+    private <T> T asBank(Supplier<T> work) {
+        AuthenticatedCaller person = CallerContext.current();
+        CallerContext.set(new AuthenticatedCaller("service", null, null, InternalCall.ROLE));
+        try {
+            return work.get();
+        } finally {
+            if (person == null) {
+                CallerContext.clear();
+            } else {
+                CallerContext.set(person);
+            }
         }
     }
 

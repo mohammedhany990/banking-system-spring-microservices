@@ -30,6 +30,9 @@ public final class CallerIdentity {
     }
 
     public static void requireOwnership(Long ownerCustomerId) {
+        if (isService()) {
+            return;
+        }
         Long caller = customerId();
         if (caller == null || !caller.equals(ownerCustomerId)) {
             throw new ForbiddenOperationException("You do not have access to this account");
