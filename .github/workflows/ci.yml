@@ -89,6 +89,11 @@ jobs:
             echo "$name: $size characters"
             [ "$size" -ge 32 ] || { echo "FAIL $name is too short to be a secret"; exit 1; }
           done
+          operator_password=$(docker run --rm -v "$volume:/secrets:ro" alpine:3.20 sh -c "cat /secrets/admin_password")
+          echo "the operator password the stack kept is ${#operator_password} characters"
+          [ "${#operator_password}" -ge 12 ] || { echo "FAIL the operator password is too short"; exit 1; }
+          [ "$operator_password" != "12345678" ] || { echo "FAIL the published password was used"; exit 1; }
+          [ "$operator_password" = "$ADMIN_PASSWORD" ] || { echo "FAIL the stack did not keep the password it was given"; exit 1; }
       - name: Prove a secret this repository publishes is refused
         run: |
           set +e
