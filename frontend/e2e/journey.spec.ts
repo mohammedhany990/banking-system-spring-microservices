@@ -444,9 +444,9 @@ test('complete banking journey', async ({ page }) => {
   const transferApi = await apiAs(page);
   const savedBeneficiaries = await (await transferApi.get('/transaction-service/api/v1/beneficiaries')).json();
   console.log('beneficiaries: ' + JSON.stringify(savedBeneficiaries.data));
-  const myAccounts = await (await transferApi.get(
+  const sourceAccounts = await (await transferApi.get(
     '/account-service/api/v1/accounts/customer/' + await page.evaluate(() => localStorage.getItem('customerId')))).json();
-  console.log('accounts: ' + JSON.stringify(myAccounts.data.map((a: { id: number; accountNumber: string; active: boolean }) =>
+  console.log('accounts: ' + JSON.stringify(sourceAccounts.data.map((a: { id: number; accountNumber: string; active: boolean }) =>
     ({ id: a.id, number: a.accountNumber, active: a.active }))));
   const [transferResponse] = await Promise.all([
     page.waitForResponse(r => r.url().includes('/transactions/transfer') && r.request().method() === 'POST'),
