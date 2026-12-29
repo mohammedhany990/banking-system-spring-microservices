@@ -31,7 +31,7 @@ import { NoticeComponent } from '../core/notice.component';
       <dl class="facts">
         <div><dt>{{ 'adm.applications.nationalId' | t }}</dt><dd class="num" dir="ltr">{{ a.nationalId }}</dd></div>
         <div><dt>{{ 'adm.applications.dateOfBirth' | t }}</dt><dd class="num">{{ a.dateOfBirth | localDate }}</dd></div>
-        <div><dt>{{ 'adm.applications.address' | t }}</dt><dd>{{ a.address }}<span *ngIf="a.city"> · {{ a.city }}</span></dd></div>
+        <div><dt>{{ 'adm.applications.address' | t }}</dt><dd dir="auto">{{ a.address }}<span *ngIf="a.city"> · {{ a.city }}</span></dd></div>
         <div><dt>{{ 'adm.applications.contact' | t }}</dt><dd class="num" dir="ltr">{{ a.contactPhone }}<span *ngIf="a.contactEmail"> · {{ a.contactEmail }}</span></dd></div>
         <div><dt>{{ 'adm.applications.submitted' | t }}</dt><dd>{{ a.submittedAt | localDate:'datetime' }}</dd></div>
         <div *ngIf="a.reviewedBy"><dt>{{ 'adm.applications.reviewedBy' | t }}</dt><dd>{{ a.reviewedBy }}</dd></div>
