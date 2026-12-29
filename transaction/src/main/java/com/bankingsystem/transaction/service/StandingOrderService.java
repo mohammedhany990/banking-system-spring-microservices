@@ -5,6 +5,9 @@ import java.net.InetAddress;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.bankingsystem.security.AuthenticatedCaller;
+import com.bankingsystem.security.CallerContext;
+import com.bankingsystem.security.InternalCall;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -96,6 +99,20 @@ public class StandingOrderService {
      * Runs every standing order that is due. Each order is claimed before it is paid, so a second
      * instance of the scheduler, or a second run of this method, cannot pay the same order twice.
      */
+    public int executeDueAsBank() {
+        AuthenticatedCaller previous = CallerContext.current();
+        CallerContext.set(new AuthenticatedCaller("service", null, null, InternalCall.ROLE));
+        try {
+            return executeDue();
+        } finally {
+            if (previous == null) {
+                CallerContext.clear();
+            } else {
+                CallerContext.set(previous);
+            }
+        }
+    }
+
     public int executeDue() {
         List<StandingOrder> due = standingOrderRepository
                 .findByActiveTrueAndNextExecutionDateLessThanEqual(bankClock.today());

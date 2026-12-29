@@ -24,7 +24,7 @@ public class AdminStandingOrderController {
         return ResponseEntity.ok(ApiResponse.<Integer>builder()
                 .success(true)
                 .message("Due standing orders run")
-                .data(standingOrderService.executeDue())
+                .data(standingOrderService.executeDueAsBank())
                 .build());
     }
 }
