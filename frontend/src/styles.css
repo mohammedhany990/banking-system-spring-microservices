@@ -397,8 +397,9 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   position: sticky; top: 0; z-index: 20;
 }
 .topbar .muted { color: var(--muted); }
+.topbar .link { white-space: nowrap; }
 .spacer { flex: 1; }
-.topbar-brand { display: none; align-items: center; gap: 10px; font-weight: 750; font-size: 1rem; }
+.topbar-brand { display: none; align-items: center; gap: 10px; font-weight: 750; font-size: 1rem; white-space: nowrap; }
 .topbar-brand .logo-mark { width: 28px; height: 28px; border-radius: 8px; }
 .user-chip { display: flex; align-items: center; gap: 10px; }
 .avatar {
@@ -711,6 +712,11 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
   .panel { padding: 16px; }
   .tx-msg { white-space: normal; }
   .user-name { display: none; }
+  .topbar { gap: 8px; padding: 8px 12px; }
+  .topbar-brand { font-size: .9rem; gap: 8px; }
+  .topbar-brand .logo-mark { width: 24px; height: 24px; border-radius: 7px; }
+  .topbar .link { font-size: .8rem; padding: 6px 8px; }
+  .topbar .avatar { width: 30px; height: 30px; font-size: .74rem; }
 }
 
 /* ---------- RTL ---------- */
