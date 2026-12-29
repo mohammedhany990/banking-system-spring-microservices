@@ -137,7 +137,7 @@ import { NoticeComponent } from '../core/notice.component';
       <thead><tr>
         <th>{{ 'common.date' | t }}</th><th>{{ 'adm.teller.source' | t }}</th><th>{{ 'adm.teller.reference' | t }}</th>
         <th>{{ 'adm.amount' | t }}</th><th>{{ 'adm.status' | t }}</th><th>{{ 'adm.actor' | t }}</th>
-        <th>{{ 'adm.teller.entry' | t }}</th><th></th>
+        <th>{{ 'adm.teller.entry' | t }}</th><th>{{ 'adm.teller.note' | t }}</th>
       </tr></thead>
       <tbody>
         <tr *ngFor="let d of deposits">
@@ -170,8 +170,10 @@ import { NoticeComponent } from '../core/notice.component';
         <dt>{{ 'adm.reason' | t }}</dt><dd>{{ pendingReason }}</dd>
       </dl>
       <p class="muted">{{ 'adm.teller.confirmReverseHint' | t }}</p>
-      <button class="action danger" (click)="reverse(pendingReversal)" [disabled]="reversing">{{ 'common.confirm' | t }}</button>
-      <button class="action" (click)="cancelReverse()" [disabled]="reversing">{{ 'common.cancel' | t }}</button>
+      <div class="actions">
+        <button class="action danger" (click)="reverse(pendingReversal)" [disabled]="reversing">{{ 'common.confirm' | t }}</button>
+        <button class="action" (click)="cancelReverse()" [disabled]="reversing">{{ 'common.cancel' | t }}</button>
+      </div>
     </div>
     <p class="error" *ngIf="reverseError">{{ reverseError | t }}</p>
     <p class="success" *ngIf="reversed">{{ reversed | t }}</p>
@@ -190,10 +192,16 @@ import { NoticeComponent } from '../core/notice.component';
     }
     .receipt dd { margin: 0; }
     .postings td.num { white-space: nowrap; }
-    .confirm { margin-top: 14px; border: 1px solid var(--danger, #b42318); border-radius: 12px; padding: 12px 16px; background: var(--surface-2); }
-    .confirm dl { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 6px 16px; margin: 8px 0; font-size: 14px; }
+    /* A teller reads back what he typed before confirming it, so the reason is not clipped. */
+    .postings input { width: 220px; max-width: 100%; }
+    /* Clear of the row above it: this is a decision, not part of the postings table. */
+    .confirm { margin-top: 20px; border: 1px solid var(--danger, #b42318); border-radius: 12px; padding: 12px 16px; background: var(--surface-2); width: fit-content; max-width: 100%; }
+    /* A label and its value are read as one line, so they sit together and the pair starts at the edge. */
+    .confirm dl { display: grid; grid-template-columns: max-content max-content; gap: 4px 10px; margin: 8px 0; font-size: 14px; justify-content: start; }
     .confirm dt { color: var(--muted); }
     .confirm dd { margin: 0; }
+    .confirm p { margin: 8px 0; max-width: 46ch; }
+    .confirm .actions { display: flex; gap: 8px; flex-wrap: wrap; }
   `]
 })
 export class AdminTellerComponent implements OnInit {
