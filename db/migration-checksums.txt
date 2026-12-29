@@ -1,0 +1,38 @@
+# The checksum of every migration as it was released. A migration is frozen once
+# it has been applied anywhere: editing it changes this number, and Flyway refuses
+# to start against every database that ran the old bytes. Add new migrations below
+# with `python3 db/migration-checksums.py --write`; never edit a line by hand.
+account/src/main/resources/db/migration/V1__baseline.sql 466304427
+account/src/main/resources/db/migration/V3__account_number_and_iban.sql -804591086
+account/src/main/resources/db/migration/V4__rename_bank_accounts_table.sql -256424663
+account/src/main/resources/db/migration/V5__account_opening_status.sql 833677001
+account/src/main/resources/db/migration/V6__account_audit_events.sql -1191575903
+account/src/main/resources/db/migration/V7__drop_account_number_sequence.sql -1352385232
+card/src/main/resources/db/migration/V1__baseline.sql 1356965115
+card/src/main/resources/db/migration/V2__card_controls.sql -1800653130
+customer/src/main/resources/db/migration/V1__baseline.sql 1118646287
+customer/src/main/resources/db/migration/V2__service_requests.sql 873149778
+customer/src/main/resources/db/migration/V3__customer_status.sql 234810009
+customer/src/main/resources/db/migration/V4__service_request_language.sql -1555350725
+customer/src/main/resources/db/migration/V5__customer_language.sql -1862498295
+loan/src/main/resources/db/migration/V1__baseline.sql 221307256
+loan/src/main/resources/db/migration/V2__separate_loan_repayments.sql 1566171405
+loan/src/main/resources/db/migration/V3__rename_loan_account_column.sql 1338982844
+loan/src/main/resources/db/migration/V4__loan_audit_events.sql -1847425373
+loan/src/main/resources/db/migration/V5__loan_products_and_payout.sql 776325659
+notification/src/main/resources/db/migration/V1__baseline.sql 1052292544
+notification/src/main/resources/db/migration/V2__notification_message_text.sql -1932665000
+notification/src/main/resources/db/migration/V3__notification_reason_code.sql 2034680375
+transaction/src/main/resources/db/migration/V10__idempotency_key_per_customer.sql 541155236
+transaction/src/main/resources/db/migration/V11__teller_deposits_and_double_entry_ledger.sql -743488911
+transaction/src/main/resources/db/migration/V1__baseline.sql 1179207022
+transaction/src/main/resources/db/migration/V2__beneficiary_unique_constraint.sql -364068329
+transaction/src/main/resources/db/migration/V3__rename_transaction_status_values.sql 2019861066
+transaction/src/main/resources/db/migration/V4__transfer_limits.sql -1439431606
+transaction/src/main/resources/db/migration/V5__scheduled_transfers.sql 130595852
+transaction/src/main/resources/db/migration/V6__transfer_counterparty.sql -733183932
+transaction/src/main/resources/db/migration/V7__transfer_confirmation.sql -144349614
+transaction/src/main/resources/db/migration/V8__scheduled_transfer_claim.sql 406619496
+transaction/src/main/resources/db/migration/V9__standing_order_destination_and_claim.sql -1896594483
+user/src/main/resources/db/migration/V1__baseline.sql -1725376628
+user/src/main/resources/db/migration/V2__device_sessions_and_sign_in_history.sql 965542140

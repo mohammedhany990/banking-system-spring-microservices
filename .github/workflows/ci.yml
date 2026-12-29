@@ -426,6 +426,16 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Prove the migrations adopted existing data
         run: bash db/migration-proof-assert.sh
+      - name: Prove no applied migration was ever edited in place
+        run: |
+          set -euo pipefail
+          python3 db/migration-checksums.py
+          echo "--- restarting the two services whose migrations rewrite stored words ---"
+          docker compose restart transaction loan
+          bash scripts/wait-for-stack.sh
+          docker compose logs --tail=60 transaction loan | grep -E "Successfully validated|Schema .* is up to date|Migrating schema" || true
+          echo "ok   both services started again against a database that already holds their history"
+
       - name: Prove the developer endpoints are closed at the edge
         run: |
           expect() {
