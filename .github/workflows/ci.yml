@@ -358,6 +358,14 @@ jobs:
           cash_after=$(tx_sql "select coalesce(sum(case when side='DEBIT' then amount else -amount end),0) from ledger_postings where treasury_account='CASH_AT_BRANCH'")
           python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-160) < 0.001, (before, after); print('ok   the cash account moved by exactly the same 160')" "$cash_before" "$cash_after"
 
+          echo "--- the migration that carries the rules is the one that ran ---"
+          version=$(tx_sql "select version from flyway_schema_history where success order by installed_rank desc limit 1")
+          echo "highest applied migration: V$version"
+          [ "$version" = "11" ] || { echo "FAIL the ledger migration is not the one that ran"; exit 1; }
+          triggers=$(tx_sql "select count(*) from pg_trigger where tgname in ('ledger_entries_balance', 'ledger_postings_guard')")
+          [ "$triggers" = "2" ] || { echo "FAIL the ledger triggers are not on the database"; exit 1; }
+          echo "ok   both ledger triggers exist on the running database"
+
           echo "--- every entry carries two legs of the same amount ---"
           bad=$(tx_sql "select count(*) from ledger_entries e where (select count(*) from ledger_postings p where p.entry_id = e.id) <> 2")
           [ "$bad" = "0" ] || { echo "FAIL $bad entries do not carry exactly two legs"; exit 1; }
