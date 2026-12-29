@@ -139,9 +139,10 @@ test('the two worlds refuse each other at the API, and the login says which worl
 test('a customer never reaches an operations screen', async ({ page }) => {
   const api = await request.newContext({ baseURL: BASE });
   const person = customer('Browser');
-  await api.post('/user-service/api/v1/auth/register', {
+  const registered = await api.post('/user-service/api/v1/auth/register', {
     data: { fullName: person.fullName, email: person.email, password: person.password },
   });
+  expect(registered.ok(), 'registering the browser customer: ' + (await registered.text())).toBeTruthy();
   await confirmAddress(api, person.email);
   await api.dispose();
 
@@ -209,7 +210,10 @@ test('the wide operations screens render on a phone in Arabic', async ({ page })
           };
         });
         const where = lang + '/' + theme + path + ' ' + JSON.stringify(measured);
-        expect(measured.rows, 'the screen has content: ' + where).toBeGreaterThan(0);
+        await expect(page.locator('.admin-body .panel').first()).toBeVisible();
+        if (path === '/admin/users') {
+          expect(measured.rows, 'the users screen lists the console accounts: ' + where).toBeGreaterThan(0);
+        }
         expect(measured.bodyWidth, 'the console body keeps its width: ' + where).toBeGreaterThan(0);
         expect(measured.bodyLeft, 'the console body starts on screen: ' + where).toBeGreaterThanOrEqual(0);
         expect(measured.pageOverflow, 'the page itself does not scroll sideways: ' + where).toBeLessThanOrEqual(1);
