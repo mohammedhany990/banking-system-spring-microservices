@@ -33,3 +33,4 @@ e40922444b453c6ff710e227414b25de2a7439a98391b500b3205ec8ea9c5f01  ./transaction/
 6b547702ed3b1a9ba5eecdde9d58c0b29cfcd76e035e72b0925474f40913cc52  ./user/src/main/resources/db/migration/V2__device_sessions_and_sign_in_history.sql
 37d1c52b1391320fca19fa92733f7a6ffa753d2d8255ebaa760c22ee435dba3f  ./user/src/main/resources/db/migration/V3__refresh_tokens_replaced_by_id.sql
 232dd7416e7ef0a2e1677a12e271620b6eabbc4d0450904a0e73c98e552a5840  ./user/src/main/resources/db/migration/V4__audit_details_code.sql
+62662a6891829c49df5d07478f6509e22b2e377126ab8a59ccc46989018fa253  ./user/src/main/resources/db/migration/V5__email_verification.sql
