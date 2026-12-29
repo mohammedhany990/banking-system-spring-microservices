@@ -92,12 +92,14 @@ import { ThemeService } from '../core/theme.service';
     :host ::ng-deep .pager { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
     :host ::ng-deep .pager button { width: auto; padding: 7px 14px; font-size: 13px; }
     @media (max-width: 720px) {
-      :host ::ng-deep .admin-body { box-shadow: inset -16px 0 14px -14px rgba(15, 23, 42, .45); }
-      :host-context([dir='rtl']) ::ng-deep .admin-body { box-shadow: inset 16px 0 14px -14px rgba(15, 23, 42, .45); }
+      :host ::ng-deep .admin-body .panel { box-shadow: inset -18px 0 16px -16px rgba(15, 23, 42, .5); }
+      :host-context([dir='rtl']) ::ng-deep .admin-body .panel { box-shadow: inset 18px 0 16px -16px rgba(15, 23, 42, .5); }
       .tag { display: none; }
       .operator-name { display: none; }
       .customer-site { display: none; }
       .name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .admin-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+      .admin-nav a { white-space: nowrap; flex: 0 0 auto; }
       .admin-bar { padding: 10px 12px; gap: 2px; }
       .bar-btn { padding: 7px 8px; }
       .admin-body { padding: 14px; }

@@ -732,6 +732,7 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 [dir='rtl'] .tx-type,
 [dir='rtl'] .badge { letter-spacing: 0; }
 .tx-amount, .amount-cell { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.date-cell { direction: ltr; unicode-bidi: isolate; display: inline-block; white-space: nowrap; }
 
 /* Statement sheet: a page you can hand to someone, printed or saved as PDF by the browser. */
 .statement-page { background: #fff; color: #16183a; border-radius: 14px; padding: 34px 38px; box-shadow: var(--shadow); margin-bottom: 18px; }

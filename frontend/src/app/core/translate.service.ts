@@ -1542,7 +1542,7 @@ const AR: Record<string, string> = {
   'adm.loans.none': 'لا توجد طلبات في هذه الحالة.',
   'adm.audit.title': 'سجل التدقيق',
   'adm.audit.action': 'الإجراء',
-  'adm.audit.actionHint': 'مثل LOAN_APPROVED',
+  'adm.audit.actionHint': 'مثل تسجيل دخول',
   'adm.audit.actor': 'من قام به',
   'adm.audit.actorHint': 'اسم المستخدم',
   'adm.audit.apply': 'تطبيق',

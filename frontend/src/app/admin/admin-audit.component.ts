@@ -35,7 +35,7 @@ import { NoticeComponent } from '../core/notice.component';
       </tr></thead>
       <tbody>
         <tr *ngFor="let e of entries">
-          <td>{{ e.occurredAt | localDate:'datetime' }}</td>
+          <td><span class="date-cell">{{ e.occurredAt | localDate:'datetime' }}</span></td>
           <td>{{ e.source }}</td>
           <td>{{ e.actorUsername }}</td>
           <td>{{ e.action | label:'audit' }}</td>
