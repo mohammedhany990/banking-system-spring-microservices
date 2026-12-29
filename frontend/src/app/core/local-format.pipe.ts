@@ -21,7 +21,11 @@ export class LocalDatePipe implements PipeTransform {
       return `${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
     }
     if (style === 'datetime') {
-      return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      // The date and the time are two runs of digits, and in a right-to-left sentence the space
+      // between them lets the line place the time first: a customer reading Arabic saw
+      // "10:15 26/12/2026" and had to work out which half was which. The isolate marks keep the
+      // whole stamp in the order it was written, whichever way the line runs.
+      return `\u2066${day} ${pad(date.getHours())}:${pad(date.getMinutes())}\u2069`;
     }
     return day;
   }
