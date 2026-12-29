@@ -534,8 +534,9 @@ test('complete banking journey', async ({ page }) => {
 
   const customerApi = await apiAs(page);
   const accountNow = await (await customerApi.get('/account-service/api/v1/accounts/' + acctId)).json();
+  // /statement is the CSV the customer downloads; /statement-detail is the page's own figures.
   const statementNow = await (await customerApi.get(
-    '/transaction-service/api/v1/transactions/account/' + acctId + '/statement')).json();
+    '/transaction-service/api/v1/transactions/account/' + acctId + '/statement-detail')).json();
   expect(statementNow?.data?.closingBalance,
     'the statement closes on the balance the account actually holds')
     .toBeCloseTo(Number(accountNow?.data?.balance), 2);
