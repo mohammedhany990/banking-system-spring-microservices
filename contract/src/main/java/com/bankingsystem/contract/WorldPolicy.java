@@ -16,6 +16,7 @@ public final class WorldPolicy {
     private static final String API_ROOT = "/api/v1/";
     private static final String ADMIN_ROOT = "/api/v1/admin";
     private static final String AUTH_ROOT = "/api/v1/auth";
+    private static final String INTERNAL_ROOT = "/api/v1/internal";
 
     private static final String OPERATOR_ON_CUSTOMER_API =
             "This is the customer API. An operations session works through the operations console, not here.";
@@ -53,11 +54,22 @@ public final class WorldPolicy {
         return api != null && (api.equals(AUTH_ROOT) || api.startsWith(AUTH_ROOT + "/"));
     }
 
+    public static boolean isInternalPath(String path) {
+        String api = apiPath(path);
+        return api != null && (api.equals(INTERNAL_ROOT) || api.startsWith(INTERNAL_ROOT + "/"));
+    }
+
     public static boolean refuses(String role, String path) {
         if (apiPath(path) == null) {
             return false;
         }
-        if (isService(role) || isSharedPath(path)) {
+        if (isService(role)) {
+            return false;
+        }
+        if (isInternalPath(path)) {
+            return true;
+        }
+        if (isSharedPath(path)) {
             return false;
         }
         boolean operatorPath = isOperatorPath(path);

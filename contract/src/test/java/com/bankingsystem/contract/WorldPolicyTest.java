@@ -43,6 +43,13 @@ class WorldPolicyTest {
     }
 
     @Test
+    void theBanksOwnInternalPathsAreForTheBankOnly() {
+        assertThat(WorldPolicy.refuses(CUSTOMER, "/user-service/api/v1/internal/customers/4/email")).isTrue();
+        assertThat(WorldPolicy.refuses(OPERATOR, "/user-service/api/v1/internal/customers/4/email")).isTrue();
+        assertThat(WorldPolicy.refuses(SERVICE, "/user-service/api/v1/internal/customers/4/email")).isFalse();
+    }
+
+    @Test
     void aPathOutsideTheApiIsNotGovernedByThisRule() {
         assertThat(WorldPolicy.refuses(OPERATOR, "/account-service/actuator/health")).isFalse();
         assertThat(WorldPolicy.refuses(CUSTOMER, "/account-service/actuator/prometheus")).isFalse();
