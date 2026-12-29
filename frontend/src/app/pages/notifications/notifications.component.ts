@@ -135,6 +135,18 @@ export class NotificationsComponent implements OnInit {
     if (!params) {
       return sentence;
     }
-    return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => params[name] ?? whole);
+    // A value that is one of the bank's own names is shown in the reader's language: an account
+    // type arrives as CURRENT and the sentence says "current account" or "حساب جاري". The
+    // operator's own words, such as a freeze reason, are never translated and pass through.
+    const named = { ...params };
+    const accountType = named['accountType'];
+    if (accountType) {
+      const key = `accountType.${accountType.toLowerCase()}`;
+      const text = this.translate.t(key);
+      if (text !== key) {
+        named['accountType'] = text;
+      }
+    }
+    return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => named[name] ?? whole);
   }
 }
