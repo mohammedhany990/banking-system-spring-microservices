@@ -429,10 +429,32 @@ test('complete banking journey', async ({ page }) => {
   await page.getByRole('button', { name: 'Save beneficiary' }).click();
   await expect(page.getByText('Beneficiary saved.')).toBeVisible();
   await page.getByRole('button', { name: 'Send money' }).click();
+  // The money leaves the account the teller paid into, chosen by its number rather than by
+  // whatever the form happened to default to: a transfer from the account it is going to is
+  // refused, and the form's default order is not something this journey should depend on.
+  const fromSelect = page.getByLabel('From');
+  const fromLabels = await fromSelect.locator('option').evaluateAll(
+    (options) => options.map(option => (option as HTMLOptionElement).label));
+  const fromLabel = fromLabels.find(label => label.includes(firstAcctNumber));
+  if (!fromLabel) { throw new Error('the account the teller paid into is not offered as a source: ' + fromLabels.join(' | ')); }
+  await fromSelect.selectOption({ label: fromLabel });
   await page.getByLabel('To').selectOption({ label: `Ahmed · ${secondAcctNumber}` });
   await page.getByLabel('Amount').fill('100');
   await page.getByLabel('Description').fill('Move to current');
-  await page.getByRole('button', { name: 'Submit' }).click();
+  const transferApi = await apiAs(page);
+  const savedBeneficiaries = await (await transferApi.get('/transaction-service/api/v1/beneficiaries')).json();
+  console.log('beneficiaries: ' + JSON.stringify(savedBeneficiaries.data));
+  const myAccounts = await (await transferApi.get(
+    '/account-service/api/v1/accounts/customer/' + await page.evaluate(() => localStorage.getItem('customerId')))).json();
+  console.log('accounts: ' + JSON.stringify(myAccounts.data.map((a: { id: number; accountNumber: string; active: boolean }) =>
+    ({ id: a.id, number: a.accountNumber, active: a.active }))));
+  const [transferResponse] = await Promise.all([
+    page.waitForResponse(r => r.url().includes('/transactions/transfer') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Submit' }).click(),
+  ]);
+  console.log('transfer request: ' + transferResponse.request().postData());
+  console.log('transfer answer: ' + transferResponse.status() + ' ' + (await transferResponse.text()));
+  await transferApi.dispose();
   await expect(page.getByText('Transfer completed.')).toBeVisible();
   await shot(page, '05-transfer');
 
