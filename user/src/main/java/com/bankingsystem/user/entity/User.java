@@ -53,6 +53,8 @@ public class User implements UserDetails {
 
     private boolean active;
 
+    private boolean emailVerified;
+
     private String totpSecret;
 
     private boolean totpEnabled;

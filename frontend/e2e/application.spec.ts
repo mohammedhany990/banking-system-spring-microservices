@@ -1,4 +1,5 @@
 import { test, expect, request } from '@playwright/test';
+import { verifyEmailAddress } from './support/verification';
 
 const RUN = Date.now().toString(36);
 const ADMIN = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
@@ -18,7 +19,7 @@ function nationalId(serial: number): string {
 }
 
 test('an application from the form to the opened account, in both languages and both themes', async ({ browser }) => {
-  test.setTimeout(300000);
+  test.setTimeout(420000);
   const api = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
 
   const adminSignIn = await api.post('/user-service/api/v1/auth/login', { data: ADMIN });
@@ -31,9 +32,8 @@ test('an application from the form to the opened account, in both languages and 
       { data: { fullName: 'Mona Adel', email, password: PASSWORD } });
     expect(registered.ok(), 'registration: ' + (await registered.text())).toBeTruthy();
 
-    const signIn = await api.post('/user-service/api/v1/auth/login', { data: { email, password: PASSWORD } });
-    expect(signIn.ok(), 'customer sign-in: ' + (await signIn.text())).toBeTruthy();
-    const session = (await signIn.json()).data;
+    const session = await verifyEmailAddress(api, email);
+    const customerId = (await registered.json()).data.customerId as number;
 
     const apply = async (accountType: string, serial: number) => {
       const response = await api.post('/account-service/api/v1/accounts/applications', {
@@ -60,7 +60,7 @@ test('an application from the form to the opened account, in both languages and 
       localStorage.setItem('customerId', String(customerId));
       localStorage.setItem('lang', lang);
       localStorage.setItem('hb-theme', theme);
-    }, [session.accessToken, session.refreshToken, session.customerId, combo.lang, combo.theme]);
+    }, [session.accessToken, session.refreshToken, customerId, combo.lang, combo.theme]);
     const customerPage = await customerContext.newPage();
 
     await customerPage.goto('/accounts/apply');
@@ -87,6 +87,9 @@ test('an application from the form to the opened account, in both languages and 
     await expect(adminPage.locator('.application', { hasText: 'Mona Adel' }).first()).toBeVisible();
     await adminPage.waitForTimeout(500);
     await adminPage.screenshot({ path: `e2e/screenshots/appl-02-review-${combo.name}.png`, fullPage: true });
+
+    const customerIdShown = (await adminPage.locator('.application .num').first().innerText()).trim();
+    expect(customerIdShown, 'the operator can see which customer the request belongs to').toMatch(/^\d+$/);
 
     const reviewed = await api.post(
       `/account-service/api/v1/admin/accounts/applications/${refused.id}/review`, { headers: { Authorization: `Bearer ${adminToken}` } });

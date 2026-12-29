@@ -4,6 +4,7 @@ import { RouterModule, Router } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { TranslatePipe } from '../core/translate.pipe';
 import { TranslateService } from '../core/translate.service';
+import { ThemeService } from '../core/theme.service';
 
 /**
  * The admin area's own frame: its own navigation, its own header, and no customer sidebar. A
@@ -23,6 +24,7 @@ import { TranslateService } from '../core/translate.service';
       <span class="name">Hany Bank</span>
       <span class="tag">{{ 'adm.area' | t }}</span>
       <span class="spacer"></span>
+      <button class="plain" (click)="theme.toggle()" [attr.aria-label]="'nav.theme' | t">{{ 'nav.theme' | t }}</button>
       <button class="plain" (click)="translate.toggle()">{{ translate.lang === 'en' ? 'العربية' : 'English' }}</button>
       <a class="plain" routerLink="/">{{ 'adm.backToBank' | t }}</a>
       <button class="plain" (click)="auth.logout()">{{ 'nav.signOut' | t }}</button>
@@ -30,6 +32,7 @@ import { TranslateService } from '../core/translate.service';
     <nav class="admin-nav">
       <a routerLink="/admin" routerLinkActive="on" [routerLinkActiveOptions]="{exact: true}">{{ 'adm.nav.overview' | t }}</a>
       <a routerLink="/admin/requests" routerLinkActive="on">{{ 'adm.nav.requests' | t }}</a>
+      <a routerLink="/admin/teller" routerLinkActive="on">{{ 'adm.nav.teller' | t }}</a>
       <a routerLink="/admin/customers" routerLinkActive="on">{{ 'adm.nav.customers' | t }}</a>
       <a routerLink="/admin/loans" routerLinkActive="on">{{ 'adm.nav.loans' | t }}</a>
       <a routerLink="/admin/audit" routerLinkActive="on">{{ 'adm.nav.audit' | t }}</a>
@@ -43,8 +46,7 @@ import { TranslateService } from '../core/translate.service';
     .admin { min-height: 100vh; background: var(--bg); color: var(--text); }
     .admin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 16px; background: var(--ink); color: #fff; }
     .mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: var(--brand); flex: none; }
-    .name { white-space: nowrap; }
-    .name { font-weight: 700; letter-spacing: .2px; }
+    .name { font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
     .tag { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; padding: 3px 8px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; opacity: .9; }
     .spacer { flex: 1; }
     .plain { background: none; border: 0; color: #dce3f5; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; padding: 6px 8px; border-radius: 8px; box-shadow: none; white-space: nowrap; }
@@ -70,7 +72,7 @@ import { TranslateService } from '../core/translate.service';
     :host ::ng-deep .table th { text-align: start; color: var(--muted); font-weight: 600; padding: 8px 6px; border-bottom: 1px solid var(--border); }
     :host ::ng-deep .table td { padding: 9px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
     :host ::ng-deep .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-strong); font-size: 12px; font-weight: 600; }
-    :host ::ng-deep .badge.off { background: var(--danger-soft); color: var(--danger); }
+    :host ::ng-deep .badge.off { background: var(--danger-soft); color: var(--danger-text); }
     :host ::ng-deep .badge.ok { background: var(--accent-soft); color: var(--accent); }
     :host ::ng-deep button.action { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; box-shadow: none; }
     :host ::ng-deep button.action:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
@@ -90,6 +92,7 @@ import { TranslateService } from '../core/translate.service';
 export class AdminShellComponent implements OnInit {
   auth = inject(AuthService);
   translate = inject(TranslateService);
+  theme = inject(ThemeService);
   private router = inject(Router);
 
   ngOnInit() {

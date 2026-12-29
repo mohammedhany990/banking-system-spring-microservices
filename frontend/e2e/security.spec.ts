@@ -1,4 +1,5 @@
 import { test, expect, Page, request } from '@playwright/test';
+import { verifyEmailAddress } from './support/verification';
 
 /**
  * Stage 5 in a real browser: where the customer is signed in, what was attempted, and what
@@ -29,6 +30,12 @@ test('security: devices, attempts, and a password change', async ({ page }) => {
     data: { fullName: USER.fullName, email: USER.email, password: USER.password },
   });
   expect(registered.ok()).toBeTruthy();
+  const confirmed = await verifyEmailAddress(api, USER.email);
+  // Signing out needs the token the confirmation issued: the gateway does not open logout.
+  await api.post('/user-service/api/v1/auth/logout', {
+    headers: { Authorization: 'Bearer ' + confirmed.accessToken },
+    data: { refreshToken: confirmed.refreshToken },
+  });
 
   const phoneSignIn = await api.post('/user-service/api/v1/auth/login', {
     data: { email: USER.email, password: USER.password, clientTimeZone: 'Africa/Cairo' },

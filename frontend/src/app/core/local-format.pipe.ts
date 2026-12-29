@@ -55,11 +55,11 @@ export class MoneyPipe implements PipeTransform {
  */
 @Pipe({ name: 'acctNo', standalone: true })
 export class AccountNumberPipe implements PipeTransform {
-  transform(value: string | null | undefined, grouped = false): string {
-    if (!value) {
+  transform(value: string | number | null | undefined, grouped = false): string {
+    if (value === null || value === undefined || value === '') {
       return '';
     }
-    const digits = value.replace(/\s+/g, '');
+    const digits = String(value).replace(/\s+/g, '');
     return grouped ? AccountNumberPipe.inFours(digits) : digits;
   }
 

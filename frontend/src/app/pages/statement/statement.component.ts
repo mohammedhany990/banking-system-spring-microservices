@@ -85,7 +85,9 @@ interface StatementPage {
       <tbody>
         <tr *ngFor="let row of sheet.rows">
           <td>{{ row.date | localDate:'datetime' }}</td>
-          <td>{{ row.description || (row.type | label:'txnType') }}</td>
+          <td>{{ row.description || (row.type | label:'txnType') }}
+            <div class="muted" *ngIf="row.source">{{ row.source | label:'txnSource' }} · {{ row.sourceReference }}</div>
+          </td>
           <td class="num">{{ row.reference | acctNo }}</td>
           <td class="num" [class.neg]="row.signedAmount < 0">{{ row.amount | money:(row.signedAmount < 0 ? '-' : '+') }}</td>
           <td class="num">{{ row.balance | money }}</td>

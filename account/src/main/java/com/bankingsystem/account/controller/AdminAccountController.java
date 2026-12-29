@@ -76,6 +76,16 @@ public class AdminAccountController {
                 .build());
     }
 
+    @GetMapping("/lookup")
+    public ResponseEntity<ApiResponse<AccountDto>> lookup(@RequestParam String accountNumber) {
+        CallerIdentity.requireAdmin();
+        return ResponseEntity.ok(ApiResponse.<AccountDto>builder()
+                .success(true)
+                .message("Account")
+                .data(adminAccountService.byNumber(accountNumber))
+                .build());
+    }
+
     @GetMapping("/customer/{customerId}")
     public ResponseEntity<ApiResponse<List<AccountDto>>> accountsOfCustomer(@PathVariable Long customerId) {
         CallerIdentity.requireAdmin();

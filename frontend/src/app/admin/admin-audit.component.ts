@@ -6,6 +6,7 @@ import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
 import { errorKey } from '../core/api-error';
+import { TranslateService } from '../core/translate.service';
 import { NoticeComponent } from '../core/notice.component';
 
 /** Every service's audit table, merged newest first, filterable by action and by who did it. */
@@ -35,10 +36,10 @@ import { NoticeComponent } from '../core/notice.component';
       <tbody>
         <tr *ngFor="let e of entries">
           <td>{{ e.occurredAt | localDate:'datetime' }}</td>
-          <td>{{ e.source }}</td>
+          <td>{{ e.source | label:'auditSource' }}</td>
           <td>{{ e.actorUsername }}</td>
           <td>{{ e.action | label:'audit' }}</td>
-          <td>{{ e.details }}</td>
+          <td>{{ detailsOf(e) }}</td>
           <td class="muted">{{ e.reason || '—' }}</td>
         </tr>
       </tbody>
@@ -58,6 +59,7 @@ import { NoticeComponent } from '../core/notice.component';
 })
 export class AdminAuditComponent implements OnInit {
   private admin = inject(AdminService);
+  private translate = inject(TranslateService);
 
   entries: AdminAuditEntry[] = [];
   eventType = '';
@@ -65,6 +67,20 @@ export class AdminAuditComponent implements OnInit {
   page = 0;
   pages = 0;
   error = '';
+
+  /**
+   * What the event did, in the reader's language.
+   *
+   * A row written before the code existed has only the sentence the service wrote when it happened,
+   * which is English; those are shown as they were written rather than blanked, because an audit
+   * trail that hides its own history is worse than one that reads oddly.
+   */
+  detailsOf(entry: AdminAuditEntry): string {
+    if (!entry.detailsCode) {
+      return entry.details;
+    }
+    return this.translate.t(`auditDetail.${entry.detailsCode}`).replace('{0}', entry.detailsParam ?? '');
+  }
 
   ngOnInit() {
     this.run(0);

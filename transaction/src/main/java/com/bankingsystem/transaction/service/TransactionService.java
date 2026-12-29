@@ -4,8 +4,11 @@ import com.bankingsystem.transaction.client.AccountClient;
 import com.bankingsystem.transaction.client.CustomerClient;
 import com.bankingsystem.transaction.client.NotificationClient;
 import com.bankingsystem.transaction.dto.*;
+import com.bankingsystem.transaction.entity.LedgerEntryKind;
+import com.bankingsystem.transaction.entity.LedgerLeg;
 import com.bankingsystem.transaction.entity.Transaction;
 import com.bankingsystem.transaction.entity.ScheduledTransfer;
+import com.bankingsystem.transaction.entity.TreasuryAccount;
 import com.bankingsystem.transaction.entity.TransactionDirection;
 import com.bankingsystem.transaction.entity.TransactionStatus;
 import com.bankingsystem.transaction.entity.TransactionType;
@@ -53,47 +56,12 @@ public class TransactionService {
     private final TransferLimitService transferLimitService;
     private final TransferConfirmationService transferConfirmationService;
     private final StatementPdfService statementPdfService;
+    private final LedgerService ledgerService;
     private final com.bankingsystem.security.InternalCallToken internalCallToken;
 
     /** Above this, a transfer needs the code whether the customer asked for one or not. */
     @org.springframework.beans.factory.annotation.Value("${banking.transfers.confirmation-threshold:25000}")
     private java.math.BigDecimal confirmationCeiling;
-
-    public TransactionResponse deposit(DepositRequest request, String idempotencyKey) {
-        validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
-
-        AccountDto account = getAccountOrThrow(request.getAccountId());
-        CallerIdentity.requireOwnership(account.getCustomerId());
-        Transaction duplicate = findDuplicate(account.getCustomerId(), idempotencyKey);
-        if (duplicate != null) {
-            return duplicateResponse(duplicate);
-        }
-        if (!account.isActive()) {
-            throw new InvalidTransactionException("Cannot deposit to an inactive account");
-        }
-        CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
-
-        AccountDto updated = creditAccount(account.getId(), request.getAmount());
-
-        Transaction transaction = saveTransaction(Transaction.builder()
-                .accountId(account.getId())
-                .customerId(account.getCustomerId())
-                .amount(request.getAmount())
-                .type(TransactionType.DEPOSIT)
-                .direction(TransactionDirection.IN)
-                .status(TransactionStatus.COMPLETED)
-                .description(request.getDescription())
-                .transactionDate(LocalDateTime.now())
-                .referenceNumber(newReference())
-                .idempotencyKey(idempotencyKey)
-                .build(), idempotencyKey);
-
-        notify(customer, "Deposit Successful",
-                "Dear " + customer.getFirstName() + ", your deposit of " + request.getAmount() + " was successful.");
-
-        return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
-                "Deposit successful");
-    }
 
     public TransactionResponse withdraw(WithdrawRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
@@ -123,6 +91,10 @@ public class TransactionService {
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
                 .build(), idempotencyKey);
+
+        postLedger(LedgerEntryKind.WITHDRAWAL, transaction,
+                LedgerLeg.customer(account.getId(), request.getAmount()),
+                LedgerLeg.treasury(TreasuryAccount.CASH_AT_BRANCH, request.getAmount()));
 
         notify(customer, "Withdrawal Successful",
                 "Dear " + customer.getFirstName() + ", your withdrawal of " + request.getAmount()
@@ -162,6 +134,10 @@ public class TransactionService {
                 .idempotencyKey(idempotencyKey)
                 .build(), idempotencyKey);
 
+        postLedger(LedgerEntryKind.LOAN_DISBURSEMENT, transaction,
+                LedgerLeg.treasury(TreasuryAccount.LOANS_RECEIVABLE, request.getAmount()),
+                LedgerLeg.customer(account.getId(), request.getAmount()));
+
         notify(customer, "Loan paid out",
                 "Dear " + customer.getFirstName() + ", your loan of " + request.getAmount()
                         + " was paid into account " + mask(account.getAccountNumber()) + ".");
@@ -198,6 +174,10 @@ public class TransactionService {
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
                 .build(), idempotencyKey);
+
+        postLedger(LedgerEntryKind.LOAN_REPAYMENT, transaction,
+                LedgerLeg.customer(account.getId(), request.getAmount()),
+                LedgerLeg.treasury(TreasuryAccount.LOANS_RECEIVABLE, request.getAmount()));
 
         notify(customer, "Loan repayment received",
                 "Dear " + customer.getFirstName() + ", your repayment of " + request.getAmount()
@@ -369,6 +349,10 @@ public class TransactionService {
                 .referenceNumber(senderTransaction.getReferenceNumber())
                 .build());
 
+        postLedger(LedgerEntryKind.TRANSFER, senderTransaction,
+                LedgerLeg.customer(sender.getId(), amount),
+                LedgerLeg.customer(receiver.getId(), amount));
+
         notify(senderCustomer, "Transfer Successful",
                 "Dear " + senderCustomer.getFirstName() + ", your transfer of " + amount
                         + " to account " + mask(receiver.getAccountNumber()) + " was successful.");
@@ -449,7 +433,7 @@ public class TransactionService {
             return;
         }
         AccountDto updated = debitAccount(accountId, amount);
-        saveTransaction(Transaction.builder()
+        Transaction bill = saveTransaction(Transaction.builder()
                 .accountId(accountId)
                 .customerId(customerId)
                 .amount(amount)
@@ -461,6 +445,9 @@ public class TransactionService {
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
                 .build(), null);
+        postLedger(LedgerEntryKind.BILL_PAYMENT, bill,
+                LedgerLeg.customer(accountId, amount),
+                LedgerLeg.treasury(TreasuryAccount.BILLERS_CLEARING, amount));
         log.info("Bill debit of {} on account {} new balance {}", amount, accountId, updated.getBalance());
     }
 
@@ -592,7 +579,7 @@ public class TransactionService {
         csvRow(csv, "Closing balance", statement.getClosingBalance().toPlainString());
         csvRow(csv, "Transactions", String.valueOf(statement.getTotalRows()));
         csvRow(csv, "Date", "Direction", "Type", "Status", "Reference", "Amount", "Signed amount", "Balance",
-                "Description");
+                "Description", "Source", "Source reference");
 
         for (StatementLine line : statement.getRows()) {
             csvRow(csv,
@@ -604,7 +591,9 @@ public class TransactionService {
                     line.getAmount().toPlainString(),
                     signedText(line.getSignedAmount()),
                     line.getBalance().toPlainString(),
-                    line.getDescription());
+                    line.getDescription(),
+                    readableSource(line.getSource()),
+                    line.getSourceReference());
         }
         return csv.toString();
     }
@@ -641,10 +630,25 @@ public class TransactionService {
         }
         return switch (type) {
             case "DEPOSIT" -> "Deposit";
+            case "DEPOSIT_REVERSAL" -> "Deposit reversal";
+            case "LOAN_DISBURSEMENT" -> "Loan paid out";
+            case "LOAN_REPAYMENT" -> "Loan repayment";
             case "WITHDRAWAL" -> "Withdrawal";
             case "TRANSFER" -> "Transfer";
             case "BILL_PAYMENT" -> "Bill payment";
             default -> type;
+        };
+    }
+
+    private static String readableSource(String source) {
+        if (source == null) {
+            return "";
+        }
+        return switch (source) {
+            case "CASH" -> "Cash at branch";
+            case "CHEQUE" -> "Cheque";
+            case "INCOMING_TRANSFER" -> "Incoming transfer";
+            default -> source;
         };
     }
 
@@ -810,6 +814,14 @@ public class TransactionService {
                 .transactionStatus(transaction.getStatus().name())
                 .transactionDate(transaction.getTransactionDate())
                 .referenceNumber(transaction.getReferenceNumber())
+                .source(transaction.getDepositSource() == null ? null : transaction.getDepositSource().name())
+                .sourceReference(transaction.getSourceReference())
+                .operator(transaction.getOperatorUsername())
+                .reversalOf(transaction.getReversalOfId() == null ? null
+                        : String.valueOf(transaction.getReversalOfId()))
+                .reversalReason(transaction.getReversalReason())
+                .ledgerEntry(transaction.getLedgerEntryId() == null ? null
+                        : String.valueOf(transaction.getLedgerEntryId()))
                 .customerName(customer == null ? null : customer.getFullName())
                 .accountNumber(accountNumber == null ? null : mask(accountNumber))
                 .success(transaction.getStatus() == TransactionStatus.COMPLETED)
@@ -828,6 +840,15 @@ public class TransactionService {
                     .build());
         } catch (Exception e) {
             log.error("Failed to send notification to customer {}", customer.getId(), e);
+        }
+    }
+
+    private void postLedger(LedgerEntryKind kind, Transaction row, LedgerLeg debit, LedgerLeg credit) {
+        try {
+            ledgerService.post(kind, row.getId(), CallerIdentity.username(), null, debit, credit);
+        } catch (RuntimeException postingFailure) {
+            log.error("The ledger entry for transaction {} could not be posted", row.getId(), postingFailure);
+            throw postingFailure;
         }
     }
 

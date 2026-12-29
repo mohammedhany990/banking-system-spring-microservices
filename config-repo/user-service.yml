@@ -20,6 +20,17 @@ banking:
     # its first start. Changing it makes the keys already stored unreadable, so a deployment that
     # already has enrolments keeps this value with the other generated secrets.
     secret-key: ${TOTP_SECRET_KEY:}
+  email-verification:
+    hash-key: ${EMAIL_VERIFICATION_HASH_KEY:}
+    code-lifetime: ${EMAIL_VERIFICATION_CODE_LIFETIME:PT10M}
+    resend-cooldown: ${EMAIL_VERIFICATION_RESEND_COOLDOWN:PT60S}
+    attempts-per-code: ${EMAIL_VERIFICATION_ATTEMPTS_PER_CODE:5}
+    attempts: ${EMAIL_VERIFICATION_ATTEMPTS:10}
+    attempts-window: ${EMAIL_VERIFICATION_ATTEMPTS_WINDOW:PT15M}
+    network-attempts: ${EMAIL_VERIFICATION_NETWORK_ATTEMPTS:30}
+    network-window: ${EMAIL_VERIFICATION_NETWORK_WINDOW:PT15M}
+    network-sends: ${EMAIL_VERIFICATION_NETWORK_SENDS:20}
+    network-send-window: ${EMAIL_VERIFICATION_NETWORK_SEND_WINDOW:PT1H}
   login:
     password-attempts: ${LOGIN_PASSWORD_ATTEMPTS:5}
     password-window: ${LOGIN_PASSWORD_WINDOW:PT15M}

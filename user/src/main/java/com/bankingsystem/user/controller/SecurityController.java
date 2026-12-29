@@ -59,7 +59,7 @@ public class SecurityController {
             @PathVariable Long sessionId) {
         DeviceSession ended = sessionService.end(user.getId(), sessionId);
         boolean wasCurrent = sessionId.equals(SignedInSession.current());
-        auditService.record(user, "SESSION_ENDED", "Signed out " + ended.getLabel());
+        auditService.record(user, "SESSION_ENDED", "Signed out " + ended.getLabel(), "signed_out_device", ended.getLabel());
         if (!wasCurrent) {
             securityNotice.sessionEnded(user, ended.getLabel());
         }
@@ -77,7 +77,8 @@ public class SecurityController {
     public ResponseEntity<ApiResponse<Integer>> endOtherSessions(@AuthenticationPrincipal User user) {
         int ended = sessionService.endAllExcept(user.getId(), SignedInSession.current());
         auditService.record(user, "OTHER_SESSIONS_ENDED",
-                ended + " other session(s) signed out by the customer");
+                ended + " other session(s) signed out by the customer", "other_sessions_signed_out",
+                String.valueOf(ended));
         if (ended > 0) {
             securityNotice.otherSessionsEnded(user, ended);
         }

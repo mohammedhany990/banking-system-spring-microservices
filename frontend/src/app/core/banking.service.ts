@@ -59,6 +59,11 @@ export interface TransactionItem {
   transactionStatus: string;
   transactionDate: string;
   referenceNumber: string;
+  source: string | null;
+  sourceReference: string | null;
+  operator: string | null;
+  reversalOf: string | null;
+  reversalReason: string | null;
   customerName: string;
   accountNumber: string;
   success: boolean;
@@ -72,6 +77,9 @@ export interface StatementLine {
   status: string;
   direction: string;
   description: string | null;
+  source: string | null;
+  sourceReference: string | null;
+  operator: string | null;
   relatedAccountId: number | null;
   amount: number;
   signedAmount: number;
@@ -379,11 +387,6 @@ export class BankingService {
 
   setAccountActive(id: number, active: boolean): Observable<Account> {
     return this.api.patch<Account>(`/account-service/api/v1/accounts/${id}/${active ? 'activate' : 'deactivate'}`);
-  }
-
-  deposit(accountId: number, amount: number, description: string, key: string): Observable<TransactionItem> {
-    return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/deposit',
-      { accountId, amount, description }, key);
   }
 
   withdraw(accountId: number, amount: number, description: string, key: string): Observable<TransactionItem> {

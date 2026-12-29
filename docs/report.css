@@ -1,0 +1,163 @@
+/* Print styles for docs/Engineering-Report.pdf, rendered by wkhtmltopdf through pandoc's HTML. */
+
+@page {
+    size: A4;
+    margin: 0;
+}
+
+html {
+    font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif;
+    font-size: 9.6pt;
+    color: #1f2933;
+    line-height: 1.45;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+}
+
+.titleblock {
+    border-bottom: 2px solid #12354f;
+    padding-bottom: 10px;
+    margin-bottom: 18px;
+}
+
+.titleblock .kicker {
+    font-size: 8pt;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #2f6f9f;
+    font-weight: bold;
+}
+
+.titleblock h1 {
+    font-size: 23pt;
+    margin: 4px 0 2px 0;
+    color: #12354f;
+    border: 0;
+    padding: 0;
+}
+
+.titleblock .subtitle {
+    font-size: 11pt;
+    color: #52606d;
+}
+
+h1, h2, h3 {
+    color: #12354f;
+    font-weight: bold;
+    page-break-after: avoid;
+}
+
+h2 {
+    font-size: 13.5pt;
+    margin: 20px 0 6px 0;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #cbd5e1;
+}
+
+h3 {
+    font-size: 11pt;
+    margin: 14px 0 4px 0;
+}
+
+p {
+    margin: 0 0 8px 0;
+    text-align: left;
+}
+
+strong {
+    color: #0f2a3d;
+}
+
+ul, ol {
+    margin: 0 0 8px 0;
+    padding-left: 18px;
+}
+
+li {
+    margin-bottom: 3px;
+}
+
+.provenance {
+    margin: 0 0 16px 0;
+    padding: 8px 12px;
+    border-left: 3px solid #2f6f9f;
+    background: #f4f8fb;
+    color: #33475b;
+    font-size: 8.8pt;
+    line-height: 1.6;
+}
+
+.figure {
+    page-break-inside: avoid;
+    margin: 4px 0 14px 0;
+}
+
+code {
+    font-family: "DejaVu Sans Mono", "Consolas", monospace;
+    font-size: 8.4pt;
+    background: #eef2f6;
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 12px 0;
+    font-size: 8.6pt;
+    page-break-inside: auto;
+}
+
+thead {
+    display: table-header-group;
+}
+
+th {
+    text-align: left;
+    background: #eef2f6;
+    border-bottom: 1px solid #b6c2cd;
+    padding: 4px 6px;
+    color: #12354f;
+    font-size: 8.6pt;
+}
+
+td {
+    border-bottom: 1px solid #e3e8ee;
+    padding: 4px 6px;
+    vertical-align: top;
+}
+
+tr {
+    page-break-inside: avoid;
+}
+
+img {
+    width: 92%;
+    display: block;
+    margin: 0 auto 2px auto;
+}
+
+.caption {
+    text-align: center;
+    font-size: 8.4pt;
+    color: #52606d;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+}
+
+h2 + table, h2 + p {
+    margin-top: 4px;
+}
+
+/* The appendix table is long; a smaller size keeps every column inside the page. */
+.appendix table {
+    font-size: 7.4pt;
+}
+
+.appendix td, .appendix th {
+    padding: 2.5px 5px;
+}

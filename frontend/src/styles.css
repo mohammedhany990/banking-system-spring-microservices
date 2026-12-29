@@ -28,6 +28,7 @@
   --accent: #0a9e6a;
   --accent-soft: #dcf5ea;
   --danger: #d92d20;
+  --danger-text: #b3261e;
   --danger-soft: #feeceb;
   --warn: #b45309;
   --warn-soft: #fdf1de;
@@ -69,6 +70,7 @@
   --accent: #34d399;
   --accent-soft: #0f3527;
   --danger: #f97066;
+  --danger-text: #f97066;
   --danger-soft: #3d1719;
   --warn: #f5b453;
   --warn-soft: #3a2a10;
@@ -457,7 +459,7 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   font-size: .72rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase;
   padding: 4px 11px; border-radius: 999px;
 }
-.badge.off { background: var(--danger-soft); color: var(--danger); }
+.badge.off { background: var(--danger-soft); color: var(--danger-text); }
 .pager { display: flex; align-items: center; gap: 12px; justify-content: center; margin-top: 14px; }
 .pager button { width: auto; }
 
@@ -730,7 +732,8 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 [dir='rtl'] .table th { text-align: right; letter-spacing: 0; }
 [dir='rtl'] .account-type,
 [dir='rtl'] .tx-type,
-[dir='rtl'] .badge { letter-spacing: 0; }
+[dir='rtl'] .badge,
+[dir='rtl'] .tag { letter-spacing: 0; }
 .tx-amount, .amount-cell { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
 /* Statement sheet: a page you can hand to someone, printed or saved as PDF by the browser. */

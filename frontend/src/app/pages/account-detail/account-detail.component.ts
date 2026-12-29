@@ -57,7 +57,9 @@ import { NoticeComponent } from '../../core/notice.component';
         <tbody>
           <tr *ngFor="let tx of page.content">
             <td>{{ tx.transactionDate | localDate:'datetime' }}</td>
-            <td>{{ tx.transactionType | label:'txnType' }} · {{ tx.referenceNumber | acctNo }}</td>
+            <td>{{ tx.transactionType | label:'txnType' }} · {{ tx.referenceNumber | acctNo }}
+              <div class="muted" *ngIf="tx.source">{{ tx.source | label:'txnSource' }} · {{ tx.sourceReference }}</div>
+            </td>
             <td [class.neg]="!isCredit(tx)"><span class="amount-cell">{{ tx.amount | money:(isCredit(tx) ? '+' : '-') }}</span></td>
             <td><span class="badge" [class.off]="tx.transactionStatus !== 'COMPLETED'">{{ tx.transactionStatus | label:'txnStatus' }}</span></td>
           </tr>

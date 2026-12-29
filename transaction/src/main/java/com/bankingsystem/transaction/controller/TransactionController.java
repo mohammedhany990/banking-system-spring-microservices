@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.transaction.dto.AccountStatementResponse;
-import com.bankingsystem.transaction.dto.DepositRequest;
 import com.bankingsystem.transaction.dto.LoanMoneyRequest;
 import com.bankingsystem.transaction.dto.TransactionDateRangeRequest;
 import com.bankingsystem.transaction.dto.TransactionResponse;
@@ -50,17 +49,6 @@ public class TransactionController {
     private final TransferHistoryService transferHistoryService;
     private final TransferConfirmationService transferConfirmationService;
     private final UpcomingPaymentService upcomingPaymentService;
-
-    @PostMapping("/deposit")
-    public ResponseEntity<ApiResponse<TransactionResponse>> deposit(
-            @Valid @RequestBody DepositRequest depositRequest,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
-        return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
-                .success(true)
-                .message("Deposit successful")
-                .data(transactionService.deposit(depositRequest, idempotencyKey))
-                .build());
-    }
 
     @PostMapping("/withdraw")
     public ResponseEntity<ApiResponse<TransactionResponse>> withdraw(

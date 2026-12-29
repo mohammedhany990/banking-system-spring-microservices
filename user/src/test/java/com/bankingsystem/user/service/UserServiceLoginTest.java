@@ -50,10 +50,11 @@ class UserServiceLoginTest {
     private final SessionService sessions = mock(SessionService.class);
     private final SignInHistory history = mock(SignInHistory.class);
     private final SecurityNotice notices = mock(SecurityNotice.class);
+    private final EmailVerificationService verification = mock(EmailVerificationService.class);
 
     private final UserService service = new UserService(users, jwt, mock(BCryptPasswordEncoder.class), authentication,
             refreshTokens, sessions, history, notices, totp, cipher, mock(CustomerClient.class), audit, throttle,
-            replayGuard);
+            replayGuard, verification);
 
     private static final ClientDevice DEVICE = new ClientDevice("Chrome on Linux", "Africa/Cairo", "203.0.113.9");
 
@@ -72,7 +73,7 @@ class UserServiceLoginTest {
         assertThrows(BadCredentialsException.class, () -> service.login(request("journey@example.com", PASSWORD, null), DEVICE));
 
         verify(throttle).recordPasswordFailure("journey@example.com", IP);
-        verify(audit).record(account, "LOGIN_FAILED", "Wrong password");
+        verify(audit).record(account, "LOGIN_FAILED", "Wrong password", "wrong_password");
     }
 
     @Test
@@ -82,7 +83,8 @@ class UserServiceLoginTest {
         assertThrows(BadCredentialsException.class, () -> service.login(request("ghost@example.com", PASSWORD, null), DEVICE));
 
         verify(throttle).recordPasswordFailure("ghost@example.com", IP);
-        verify(audit).record(null, "ghost@example.com", "LOGIN_FAILED", "No account uses that email");
+        verify(audit).record(null, "ghost@example.com", "LOGIN_FAILED", "No account uses that email",
+                "no_account_for_email");
         verifyNoInteractions(authentication);
     }
 
@@ -95,7 +97,8 @@ class UserServiceLoginTest {
         verifyNoInteractions(users, authentication);
         ArgumentCaptor<String> details = ArgumentCaptor.forClass(String.class);
         verify(audit).record(org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("journey@example.com"),
-                org.mockito.ArgumentMatchers.eq("LOGIN_FAILED"), details.capture());
+                org.mockito.ArgumentMatchers.eq("LOGIN_FAILED"), details.capture(),
+                org.mockito.ArgumentMatchers.eq("sign_in_refused"), org.mockito.ArgumentMatchers.isNull());
         assertTrue(details.getValue().startsWith("Sign-in refused"));
     }
 
@@ -108,7 +111,7 @@ class UserServiceLoginTest {
         assertThrows(InvalidTotpCodeException.class, () -> service.login(request("journey@example.com", PASSWORD, "000000"), DEVICE));
 
         verify(throttle).recordTotpFailure(9L);
-        verify(audit).record(account, "LOGIN_FAILED", "Wrong authenticator code");
+        verify(audit).record(account, "LOGIN_FAILED", "Wrong authenticator code", "wrong_authenticator_code");
     }
 
     @Test
@@ -121,7 +124,7 @@ class UserServiceLoginTest {
         assertThrows(TotpCodeReusedException.class, () -> service.login(request("journey@example.com", PASSWORD, "123456"), DEVICE));
 
         verify(throttle).recordTotpFailure(9L);
-        verify(audit).record(account, "LOGIN_FAILED", "Authenticator code already used");
+        verify(audit).record(account, "LOGIN_FAILED", "Authenticator code already used", "authenticator_code_reused");
         verify(replayGuard, never()).remember(9L, 42L);
     }
 
@@ -145,7 +148,26 @@ class UserServiceLoginTest {
         verify(replayGuard).remember(9L, 42L);
         verify(throttle).clearPasswordFailures("journey@example.com");
         verify(throttle).clearTotpFailures(9L);
-        verify(audit).record(account, "LOGIN_SUCCESS", "Signed in from Chrome on Linux");
+        verify(audit).record(account, "LOGIN_SUCCESS", "Signed in from Chrome on Linux", "signed_in_from",
+                "Chrome on Linux");
+    }
+
+    @Test
+    void anAccountThatNeverConfirmedItsEmailGetsNoSession() {
+        User unconfirmed = account(false);
+        unconfirmed.setEmailVerified(false);
+        when(users.findByEmailIgnoreCase("journey@example.com")).thenReturn(Optional.of(unconfirmed));
+        Authentication authenticated = mock(Authentication.class);
+        when(authenticated.getPrincipal()).thenReturn(unconfirmed);
+        when(authentication.authenticate(any())).thenReturn(authenticated);
+
+        assertThrows(com.bankingsystem.user.exception.EmailNotVerifiedException.class,
+                () -> service.login(request("journey@example.com", PASSWORD, null), DEVICE));
+
+        verify(sessions, never()).open(any(), any());
+        verify(refreshTokens, never()).issue(any(), any());
+        verify(jwt, never()).generateAccessToken(any(), any());
+        verify(audit).record(unconfirmed, "LOGIN_FAILED", "Email not verified", "email_not_verified");
     }
 
     private void signedIn(User account) {
@@ -162,6 +184,7 @@ class UserServiceLoginTest {
                 .email("journey@example.com")
                 .password("a-hash")
                 .role(Role.CUSTOMER)
+                .emailVerified(true)
                 .totpEnabled(withTotp)
                 .totpSecret(withTotp ? "SECRET" : null)
                 .build();

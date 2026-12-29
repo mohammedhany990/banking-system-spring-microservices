@@ -28,6 +28,9 @@ public interface AccountAdminClient {
     ApiResponse<AccountApplicationView> decide(@PathVariable("applicationId") Long applicationId,
             @RequestBody DecisionRequest request);
 
+    @GetMapping("/lookup")
+    ApiResponse<AccountView> lookup(@RequestParam("accountNumber") String accountNumber);
+
     @GetMapping("/customer/{customerId}")
     ApiResponse<List<AccountView>> accountsOfCustomer(@PathVariable("customerId") Long customerId);
 
