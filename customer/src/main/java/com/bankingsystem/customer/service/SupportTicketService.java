@@ -70,9 +70,13 @@ public class SupportTicketService {
     public TicketDetailDto detail(Long id) {
         SupportTicket ticket = findOrThrow(id);
         CallerIdentity.requireOwnership(ticket.getCustomerId());
+        return detailOf(ticket);
+    }
+
+    private TicketDetailDto detailOf(SupportTicket ticket) {
         return TicketDetailDto.builder()
                 .ticket(toDto(ticket))
-                .replies(ticketReplyRepository.findByTicketIdOrderByCreatedAtAsc(id)
+                .replies(ticketReplyRepository.findByTicketIdOrderByCreatedAtAsc(ticket.getId())
                         .stream().map(this::toReplyDto).toList())
                 .build();
     }
@@ -103,7 +107,7 @@ public class SupportTicketService {
         customerNotifier.notifyCustomer(saved.getCustomerId(), NOTIFICATION_TYPE,
                 ServiceRequestNotifications.ticketAnswered(saved.getReference(), saved.getSubject(),
                         request.getBody().trim(), saved.getLanguage()));
-        return detail(id);
+        return detailOf(saved);
     }
 
     public SupportTicketDto resolve(Long id) {
