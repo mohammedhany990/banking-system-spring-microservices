@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.bankingsystem.security.IdentityFilter;
+import com.bankingsystem.security.SessionWorldFilter;
 import com.bankingsystem.security.TokenVerifier;
 import com.bankingsystem.user.config.UserFailureAdvice;
 import com.bankingsystem.user.service.AuditService;
@@ -43,7 +44,7 @@ class AdminUserEndpointsRefuseCustomerTokenTest {
                 .standaloneSetup(new AdminUserController(adminUserService),
                         new AdminAuditController(mock(AuditService.class), adminUserService))
                 .setControllerAdvice(new UserFailureAdvice(new SimpleMeterRegistry()))
-                .addFilters(new IdentityFilter(new TokenVerifier(SECRET)))
+                .addFilters(new IdentityFilter(new TokenVerifier(SECRET)), new SessionWorldFilter())
                 .build();
     }
 
@@ -88,7 +89,7 @@ class AdminUserEndpointsRefuseCustomerTokenTest {
         mockMvc.perform(request.header("Authorization", "Bearer " + customerToken()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+                .andExpect(jsonPath("$.code").value("CUSTOMER_SESSION_ON_OPERATOR_API"));
     }
 
     private String customerToken() {

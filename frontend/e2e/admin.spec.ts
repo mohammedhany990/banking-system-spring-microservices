@@ -22,12 +22,20 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `e2e/screenshots/${name}.png`, fullPage: true });
 }
 
-async function signIn(page: Page, email: string, password: string) {
+async function signInCustomer(page: Page, email: string, password: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
+}
+
+async function signInOperator(page: Page, email: string, password: string) {
+  await page.goto('/admin/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in to operations' }).click();
+  await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible({ timeout: 60000 });
 }
 
 test('admin: approve an account request, freeze the customer, see the audit', async ({ page }) => {
@@ -79,7 +87,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   expect(queue.status(), 'admin queue answered ' + queue.status() + ': ' + queueBody).toBe(200);
   expect(queueBody, 'admin queue body: ' + queueBody).toContain('SUBMITTED');
 
-  await signIn(page, ADMIN.email, ADMIN.password);
+  await signInOperator(page, ADMIN.email, ADMIN.password);
 
   // The admin area has its own frame and its own navigation.
   await page.goto('/admin');
@@ -163,7 +171,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
 
   // A customer cannot reach the admin area at all.
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await signIn(page, CUSTOMER.email, CUSTOMER.password);
+  await signInCustomer(page, CUSTOMER.email, CUSTOMER.password);
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/$/);
 });

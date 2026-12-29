@@ -51,6 +51,7 @@ import { NoticeComponent } from '../core/notice.component';
     <app-notice kind="success" *ngIf="done">{{ done | t }}</app-notice>
   </div>`,
   styles: [`
+    :host { display: block; }
     .row-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
     .row-actions select.role-select { width: auto; min-width: 120px; padding: 6px 8px; font-size: 13px; }
   `]

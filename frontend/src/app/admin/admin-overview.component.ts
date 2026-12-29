@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { TranslateService } from '../core/translate.service';
 import { AdminService, AdminAuditEntry, AdminLoan, AdminAccountApplication, AdminSummary } from '../core/admin.service';
 import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
@@ -65,22 +66,33 @@ import { NoticeComponent } from '../core/notice.component';
           <td>{{ e.occurredAt | localDate:'datetime' }}</td>
           <td>{{ e.actorUsername }}</td>
           <td>{{ e.action | label:'audit' }}</td>
-          <td>{{ e.details }}</td>
+          <td>{{ detailsOf(e) }}</td>
         </tr>
       </tbody>
     </table>
     <p class="muted" *ngIf="audit.length === 0">{{ 'common.none' | t }}</p>
     <a class="action" routerLink="/admin/audit">{{ 'adm.openAudit' | t }}</a>
-  </div>`
+  </div>`,
+  styles: [`
+    :host { display: block; }
+  `]
 })
 export class AdminOverviewComponent implements OnInit {
   private admin = inject(AdminService);
+  private translate = inject(TranslateService);
 
   summary: AdminSummary | null = null;
   pendingAccounts: AdminAccountApplication[] = [];
   pendingLoans: AdminLoan[] = [];
   audit: AdminAuditEntry[] = [];
   error = '';
+
+  detailsOf(entry: AdminAuditEntry): string {
+    if (!entry.detailsCode) {
+      return entry.details;
+    }
+    return this.translate.t(`auditDetail.${entry.detailsCode}`).replace('{0}', entry.detailsParam ?? '');
+  }
 
   ngOnInit() {
     this.admin.summary().subscribe({ next: s => this.summary = s, error: e => this.error = errorKey(e) });

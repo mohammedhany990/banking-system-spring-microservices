@@ -39,7 +39,10 @@ import { NoticeComponent } from '../core/notice.component';
     </div>
     <p class="muted" *ngIf="loans.length === 0">{{ 'adm.loans.none' | t }}</p>
     <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
-  </div>`
+  </div>`,
+  styles: [`
+    :host { display: block; }
+  `]
 })
 export class AdminLoansComponent implements OnInit {
   private admin = inject(AdminService);

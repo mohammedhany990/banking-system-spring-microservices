@@ -106,7 +106,10 @@ import { NoticeComponent } from '../core/notice.component';
       </tbody>
     </table>
     <p class="muted" *ngIf="file.recentActivity.length === 0">{{ 'common.none' | t }}</p>
-  </div>`
+  </div>`,
+  styles: [`
+    :host { display: block; }
+  `]
 })
 export class AdminCustomersComponent implements OnInit {
   private admin = inject(AdminService);

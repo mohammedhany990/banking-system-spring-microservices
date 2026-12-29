@@ -78,7 +78,7 @@ public class AdminAccountController {
 
     @GetMapping("/lookup")
     public ResponseEntity<ApiResponse<AccountDto>> lookup(@RequestParam String accountNumber) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return ResponseEntity.ok(ApiResponse.<AccountDto>builder()
                 .success(true)
                 .message("Account")
@@ -88,7 +88,7 @@ public class AdminAccountController {
 
     @GetMapping("/customer/{customerId}")
     public ResponseEntity<ApiResponse<List<AccountDto>>> accountsOfCustomer(@PathVariable Long customerId) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return ResponseEntity.ok(ApiResponse.<List<AccountDto>>builder()
                 .success(true)
                 .message("Customer accounts")
@@ -99,7 +99,7 @@ public class AdminAccountController {
     @PostMapping("/customer/{customerId}/freeze")
     public ResponseEntity<ApiResponse<List<AccountDto>>> freeze(@PathVariable Long customerId,
             @Valid @RequestBody AccountStateRequest request) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return ResponseEntity.ok(ApiResponse.<List<AccountDto>>builder()
                 .success(true)
                 .message("Accounts frozen")
@@ -110,7 +110,7 @@ public class AdminAccountController {
     @PostMapping("/customer/{customerId}/reactivate")
     public ResponseEntity<ApiResponse<List<AccountDto>>> reactivate(@PathVariable Long customerId,
             @Valid @RequestBody AccountStateRequest request) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return ResponseEntity.ok(ApiResponse.<List<AccountDto>>builder()
                 .success(true)
                 .message("Accounts reactivated")
@@ -120,7 +120,7 @@ public class AdminAccountController {
 
     @GetMapping("/summary")
     public ResponseEntity<ApiResponse<AccountSummaryDto>> summary() {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return ResponseEntity.ok(ApiResponse.<AccountSummaryDto>builder()
                 .success(true)
                 .message("Bank figures")
@@ -136,7 +136,7 @@ public class AdminAccountController {
             @RequestParam(required = false) Instant to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return ResponseEntity.ok(ApiResponse.<Page<AuditEntryDto>>builder()
                 .success(true)
                 .message("Account audit entries")

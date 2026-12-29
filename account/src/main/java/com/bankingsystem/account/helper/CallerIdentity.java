@@ -36,7 +36,7 @@ public final class CallerIdentity {
     }
 
     public static void requireOwnership(Long ownerCustomerId) {
-        if (isAdmin() || isService()) {
+        if (isService()) {
             return;
         }
         Long caller = customerId();
@@ -60,6 +60,13 @@ public final class CallerIdentity {
     public static void requireAdmin() {
         if (!isAdmin()) {
             throw new ForbiddenOperationException("Only administrators can do this");
+        }
+    }
+
+    /** The bank's own work: a service acting for itself, or an operator working the console. */
+    public static void requireBankWork() {
+        if (!isService() && !isAdmin()) {
+            throw new ForbiddenOperationException("This is the bank's own work, not something a customer can do");
         }
     }
 }

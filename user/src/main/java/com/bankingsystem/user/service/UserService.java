@@ -60,6 +60,7 @@ import com.bankingsystem.user.exception.InvalidTotpCodeException;
 import com.bankingsystem.user.exception.PasswordConfirmationMismatchException;
 import com.bankingsystem.user.exception.TotpRequiredException;
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.contract.WorldPolicy;
 import com.bankingsystem.user.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -305,6 +306,7 @@ public class UserService {
                 .expiresInMs(jwtService.getAccessTokenMs())
                 .username(user.getUsername())
                 .role(user.getRole().name())
+                .world(WorldPolicy.worldOf(user.getRole().name()))
                 .customerId(user.getCustomerId())
                 .totpEnabled(user.isTotpEnabled())
                 .build();
@@ -461,6 +463,7 @@ public class UserService {
                 .expiresInMs(jwtService.getAccessTokenMs())
                 .username(user.getUsername())
                 .role(user.getRole().name())
+                .world(WorldPolicy.worldOf(user.getRole().name()))
                 .customerId(user.getCustomerId())
                 .totpEnabled(user.isTotpEnabled())
                 .build();

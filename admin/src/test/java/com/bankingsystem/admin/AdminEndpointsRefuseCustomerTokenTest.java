@@ -117,7 +117,7 @@ class AdminEndpointsRefuseCustomerTokenTest {
         mockMvc.perform(request.header("Authorization", "Bearer " + customerToken()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+                .andExpect(jsonPath("$.code").value("CUSTOMER_SESSION_ON_OPERATOR_API"));
     }
 
     private String customerToken() {

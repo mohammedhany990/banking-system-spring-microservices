@@ -106,9 +106,6 @@ import { ThemeService } from '../core/theme.service';
           <span class="avatar" aria-hidden="true">{{ initials }}</span>
           <span class="user-name">{{ profile?.fullName }}</span>
         </span>
-        <!-- Added by the security/admin branch: the admin area has its own frame at /admin, so the
-             only entry point here is a link in the topbar and only an administrator sees it. -->
-        <a *ngIf="isAdmin" class="link" routerLink="/admin">{{ 'nav.admin' | t }}</a>
         <button class="link" (click)="auth.logout()">{{ 'nav.signOut' | t }}</button>
       </header>
       <main class="content">
@@ -143,10 +140,6 @@ export class ShellComponent implements OnInit, OnDestroy {
   profile: UserProfile | null = null;
   menuOpen = false;
   unread = 0;
-
-  get isAdmin(): boolean {
-    return this.auth.role === 'ADMIN';
-  }
 
   get initials(): string {
     const name = this.profile?.fullName?.trim() || '';

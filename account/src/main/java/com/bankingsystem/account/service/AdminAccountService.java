@@ -50,7 +50,7 @@ public class AdminAccountService {
 
     @Transactional(readOnly = true)
     public AccountDto byNumber(String accountNumber) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         if (accountNumber == null || accountNumber.isBlank()) {
             throw new InvalidAccountOperationException("An account number is required");
         }
@@ -64,27 +64,27 @@ public class AdminAccountService {
 
     @Transactional(readOnly = true)
     public List<AccountDto> accountsOfCustomer(Long customerId) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return accountRepository.findByCustomerId(customerId).stream().map(accountMapper::toDto).toList();
     }
 
     @Transactional
     public List<AccountDto> freezeCustomerAccounts(Long customerId, String reason) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return setCustomerAccountsActive(customerId, false, reason, "ACCOUNTS_FROZEN",
                 "Froze every account of customer ", "accounts_frozen");
     }
 
     @Transactional
     public List<AccountDto> reactivateCustomerAccounts(Long customerId, String reason) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return setCustomerAccountsActive(customerId, true, reason, "ACCOUNTS_REACTIVATED",
                 "Reactivated every account of customer ", "accounts_reactivated");
     }
 
     @Transactional(readOnly = true)
     public AccountSummaryDto summary() {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         List<Account> accounts = accountRepository.findAll();
         BigDecimal totalBalance = accounts.stream()
                 .map(Account::getBalance)

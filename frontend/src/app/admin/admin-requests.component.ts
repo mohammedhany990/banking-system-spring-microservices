@@ -48,10 +48,10 @@ import { NoticeComponent } from '../core/notice.component';
         <button class="action danger" (click)="decide(a, false)">{{ 'adm.applications.reject' | t }}</button>
       </div>
     </div>
-
     <p class="muted" *ngIf="applications.length === 0">{{ 'adm.applications.none' | t }}</p>
   </div>`,
   styles: [`
+    :host { display: block; }
     .application { padding: 14px 0; border-top: 1px solid var(--border); }
     .application:first-of-type { border-top: none; }
     .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 18px; margin: 10px 0; }
