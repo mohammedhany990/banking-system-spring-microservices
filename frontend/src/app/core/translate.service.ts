@@ -757,7 +757,6 @@ const EN: Record<string, string> = {
   'error.account_application_state': 'This application has already been decided.',
   'error.account_application_not_approved': 'An account is opened only from an application the bank has approved.',
   'error.account_application_reason_required': 'A rejection needs a reason, because the customer is told it.',
-  'error.account_already_exists': 'You already hold this account type.',
 };
 
 const AR: Record<string, string> = {
@@ -1514,7 +1513,6 @@ const AR: Record<string, string> = {
   'error.account_application_state': 'تم البت في هذا الطلب بالفعل.',
   'error.account_application_not_approved': 'لا يُفتح الحساب إلا من طلب وافق عليه البنك.',
   'error.account_application_reason_required': 'الرفض يحتاج سبباً، لأن العميل يُبلَّغ به.',
-  'error.account_already_exists': 'لديك بالفعل هذا النوع من الحسابات.',
 };
 
 @Injectable({ providedIn: 'root' })

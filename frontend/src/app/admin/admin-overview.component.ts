@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { AdminService, AdminAuditEntry, AdminLoan, AdminAccount, AdminSummary } from '../core/admin.service';
+import { AdminService, AdminAuditEntry, AdminLoan, AdminAccountApplication, AdminSummary } from '../core/admin.service';
 import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
@@ -30,8 +30,8 @@ import { NoticeComponent } from '../core/notice.component';
     <h2>{{ 'adm.accountRequests' | t }}</h2>
     <div class="row-between" *ngFor="let a of pendingAccounts">
       <div>
-        <strong>{{ a.accountType | label:'accountType' }}</strong>
-        <span class="muted"> · {{ a.accountNumber | acctNo }} · {{ 'adm.customer' | t }} <span class="num">{{ a.customerId | acctNo }}</span></span>
+        <strong>{{ a.fullName }}</strong>
+        <span class="muted"> · {{ a.accountType | label:'accountType' }} · {{ 'adm.customer' | t }} <span class="num">{{ a.customerId | acctNo }}</span></span>
       </div>
       <a class="action" routerLink="/admin/requests">{{ 'adm.review' | t }}</a>
     </div>
@@ -77,7 +77,7 @@ export class AdminOverviewComponent implements OnInit {
   private admin = inject(AdminService);
 
   summary: AdminSummary | null = null;
-  pendingAccounts: AdminAccount[] = [];
+  pendingAccounts: AdminAccountApplication[] = [];
   pendingLoans: AdminLoan[] = [];
   audit: AdminAuditEntry[] = [];
   error = '';
@@ -92,7 +92,7 @@ export class AdminOverviewComponent implements OnInit {
   }
 
   load() {
-    this.admin.accountRequests().subscribe({
+    this.admin.accountApplications().subscribe({
       next: a => this.pendingAccounts = a,
       error: e => this.error = errorKey(e)
     });
