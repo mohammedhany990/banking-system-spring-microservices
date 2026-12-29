@@ -23,3 +23,10 @@ eureka:
     fetch-registry: true
     register-with-eureka: true
     enabled: true
+
+banking:
+  transfers:
+    # Money leaving an account above this needs the code we email, whether the customer asked for
+    # one on every transfer or not. A bank does not move that much on a single request with
+    # nothing else, and a dated transfer is refused at this size rather than used as a way round it.
+    confirmation-threshold: ${TRANSFER_CONFIRMATION_THRESHOLD:25000}

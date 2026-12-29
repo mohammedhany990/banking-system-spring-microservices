@@ -55,6 +55,10 @@ public class TransactionService {
     private final StatementPdfService statementPdfService;
     private final com.bankingsystem.security.InternalCallToken internalCallToken;
 
+    /** Above this, a transfer needs the code whether the customer asked for one or not. */
+    @org.springframework.beans.factory.annotation.Value("${banking.transfers.confirmation-threshold:25000}")
+    private java.math.BigDecimal confirmationCeiling;
+
     public TransactionResponse deposit(DepositRequest request, String idempotencyKey) {
         validate(request == null ? null : request.getAccountId(), request == null ? null : request.getAmount());
 
@@ -381,13 +385,14 @@ public class TransactionService {
     }
 
     /**
-     * The code step, when the customer asked for one. It sits in front of the two endpoints a
-     * person uses; a scheduled transfer and a standing order were authorised when they were set
-     * up and do not go through here.
+     * The code step, when the customer asked for one or the amount is over the bank's ceiling.
+     * It sits in front of the two endpoints a person uses; a scheduled transfer and a standing
+     * order were authorised when they were set up and do not go through here.
      */
     private void requireTransferCode(AccountDto sender, AccountDto receiver, BigDecimal amount,
             String confirmationId, String transferCode) {
-        if (transferConfirmationService.isRequired(sender.getCustomerId())) {
+        if (com.bankingsystem.transaction.helper.TransferCodeRule.requiresCode(
+                transferConfirmationService.isRequired(sender.getCustomerId()), amount, confirmationCeiling)) {
             transferConfirmationService.requireValidCode(sender.getCustomerId(), confirmationId, transferCode,
                     sender.getId(), receiver.getAccountNumber(), amount);
         }

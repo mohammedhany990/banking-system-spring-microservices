@@ -53,7 +53,7 @@ const EN: Record<string, string> = {
   'error.transfer_code_locked': 'Too many wrong codes. Ask for a new one.',
   'error.transfer_code_not_sent': 'The code could not be sent, so nothing was charged. Try again.',
   'error.transfer_confirmation_mismatch': 'That code was sent for a different transfer. Ask for a new one.',
-  'error.scheduled_transfer_needs_confirmation': 'You ask for a code on every transfer, so a dated transfer is not available. Send it now instead.',
+  'error.scheduled_transfer_needs_confirmation': 'A dated transfer cannot carry the code this one needs. Send it now instead.',
   // --- end Stage 3: transfer code ---
   'nav.dashboard': 'Dashboard',
   'auth.login.heroTitle': 'Banking that feels effortless.',
@@ -809,7 +809,7 @@ const AR: Record<string, string> = {
   'error.transfer_code_locked': 'أخطأت في الرمز مرات كثيرة. اطلب رمزاً جديداً.',
   'error.transfer_code_not_sent': 'لم نتمكن من إرسال الرمز، ولم يُخصم أي مبلغ. حاول مرة أخرى.',
   'error.transfer_confirmation_mismatch': 'هذا الرمز أُرسل لتحويل مختلف. اطلب رمزاً جديداً.',
-  'error.scheduled_transfer_needs_confirmation': 'أنت تطلب رمزاً على كل تحويل، لذلك لا يتوفر تحويل بتاريخ لاحق. أرسله الآن بدلاً من ذلك.',
+  'error.scheduled_transfer_needs_confirmation': 'التحويل المؤجل لا يمكن أن يحمل الرمز الذي يحتاجه هذا التحويل. أرسله الآن بدلاً من ذلك.',
   // --- end Stage 3: transfer code ---
   'nav.dashboard': 'الرئيسية',
   'auth.login.heroTitle': 'معاملات مصرفية بلا تعقيد.',
