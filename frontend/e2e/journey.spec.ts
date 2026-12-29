@@ -298,6 +298,19 @@ async function signOut(page: Page) {
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 }
 
+async function signInOperator(page: Page, email: string, password: string) {
+  await page.goto('/admin/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in to operations' }).click();
+  await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible({ timeout: 60000 });
+}
+
+async function signOutOperator(page: Page) {
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Operations sign-in' })).toBeVisible();
+}
+
 async function signIn(page: Page, email: string, password: string, totpSecret?: string) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
@@ -1408,7 +1421,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 14. Admin: approve the pending loan, and the decision reaches the audit log
   await signOut(page);
-  await signIn(page, ADMIN.email, ADMIN.password);
+  await signInOperator(page, ADMIN.email, ADMIN.password);
   await page.goto('/admin/loans');
   await expect(page.getByRole('heading', { name: 'Loan applications' })).toBeVisible();
   const pendingRow = page.locator('.request', { hasText: '5,000.00' });
@@ -1421,7 +1434,8 @@ test('complete banking journey', async ({ page }) => {
   await shot(page, '15-admin');
 
   // 15. Back as the user: the payout arrived, an installment can be repaid, and both move the balance
-  await signOut(page);
+  await signOutOperator(page);
+  await page.goto('/login');
   // The reviewed change moved this customer's sign-in address, and the address is the login now.
   await signIn(page, reviewedEmail, USER.password, secret);
   const lifeApi = await apiAs(page);
