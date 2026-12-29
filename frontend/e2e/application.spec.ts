@@ -78,6 +78,7 @@ test('an application from the form to the opened account, in both languages and 
     await customerPage.fill('input[name="address"]', '14 Nile Street, Zamalek');
     await customerPage.fill('input[name="city"]', 'Cairo');
     await customerPage.fill('input[name="contactEmail"]', email);
+    await customerPage.evaluate(() => window.scrollTo(0, 0));
     await customerPage.waitForTimeout(500);
     await customerPage.screenshot({ path: `e2e/screenshots/appl-01-form-${combo.name}.png`, fullPage: true });
 

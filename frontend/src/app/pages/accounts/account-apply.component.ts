@@ -22,7 +22,7 @@ import { NoticeComponent } from '../../core/notice.component';
     <form (ngSubmit)="send()" #form="ngForm">
       <div class="form-grid">
         <label>{{ 'accounts.apply.fullName' | t }}
-          <input name="fullName" [(ngModel)]="application.fullName" required maxlength="160" autocomplete="name">
+          <input name="fullName" [(ngModel)]="application.fullName" required maxlength="160" autocomplete="name" dir="auto">
         </label>
         <label>{{ 'accounts.apply.nationalId' | t }}
           <input name="nationalId" [(ngModel)]="application.nationalId" required inputmode="numeric"
@@ -46,10 +46,10 @@ import { NoticeComponent } from '../../core/notice.component';
                  dir="ltr" autocomplete="email">
         </label>
         <label class="wide">{{ 'accounts.apply.address' | t }}
-          <input name="address" [(ngModel)]="application.address" required maxlength="300" autocomplete="street-address">
+          <input name="address" [(ngModel)]="application.address" required maxlength="300" autocomplete="street-address" dir="auto">
         </label>
         <label>{{ 'accounts.apply.city' | t }}
-          <input name="city" [(ngModel)]="application.city" maxlength="120" autocomplete="address-level2">
+          <input name="city" [(ngModel)]="application.city" maxlength="120" autocomplete="address-level2" dir="auto">
         </label>
       </div>
 

@@ -154,7 +154,7 @@ import { NoticeComponent } from '../../core/notice.component';
         <input type="text" maxlength="40" [(ngModel)]="detailsPhone">
       </label>
       <label>{{ 'requests.details.address' | t }}
-        <input type="text" maxlength="255" [(ngModel)]="detailsAddress">
+        <input type="text" maxlength="255" [(ngModel)]="detailsAddress" dir="auto">
       </label>
       <button class="inline-btn" (click)="requestDetailsChange()">{{ 'requests.details.submit' | t }}</button>
     </div>
