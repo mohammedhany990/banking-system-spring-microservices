@@ -52,6 +52,9 @@ final class ArabicText {
         }
         String shaped = shape(logical);
         Bidi bidi = new Bidi(shaped, hasArabic(logical) ? Bidi.DIRECTION_RIGHT_TO_LEFT : Bidi.DIRECTION_LEFT_TO_RIGHT);
+        // The direction marks do their work in the reordering and are not painted: a control character
+        // left in the text layer turns up in whatever a customer copies the statement into.
+        bidi.setReorderingOptions(Bidi.OPTION_REMOVE_CONTROLS);
         return bidi.writeReordered(Bidi.DO_MIRRORING);
     }
 
