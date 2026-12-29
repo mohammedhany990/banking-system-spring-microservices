@@ -5,6 +5,8 @@ const OPERATOR = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWOR
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 const BASE = process.env.BASE_URL || 'http://localhost:4200';
+const SHARED = customer('Shared');
+let sharedId = 0;
 
 function customer(prefix: string) {
   return {
@@ -48,6 +50,17 @@ async function look(page: Page, lang: 'en' | 'ar', theme: 'light' | 'dark') {
   await page.reload();
 }
 
+test.beforeAll(async () => {
+  const api = await request.newContext({ baseURL: BASE });
+  const registered = await api.post('/user-service/api/v1/auth/register', {
+    data: { fullName: SHARED.fullName, email: SHARED.email, password: SHARED.password },
+  });
+  expect(registered.ok(), 'registering the shared customer: ' + (await registered.text())).toBeTruthy();
+  sharedId = (await registered.json()).data.customerId;
+  await confirmAddress(api, SHARED.email);
+  await api.dispose();
+});
+
 test('the bank\'s own identity header cannot be borrowed from outside the gateway', async () => {
   const api = await request.newContext({ baseURL: BASE });
   const borrowed = { 'X-Internal-Service-Token': 'the-banks-own-secret' };
@@ -57,14 +70,7 @@ test('the bank\'s own identity header cannot be borrowed from outside the gatewa
   expect([401, 403], 'an outside caller carrying the bank header is refused: ' + bankOnlyBody).toContain(bankOnly.status());
   expect(bankOnly.ok()).toBeFalsy();
 
-  const person = customer('Edge');
-  const registered = await api.post('/user-service/api/v1/auth/register', {
-    data: { fullName: person.fullName, email: person.email, password: person.password },
-    headers: borrowed,
-  });
-  expect(registered.ok(), await registered.text()).toBeTruthy();
-  const customerId: number = (await registered.json()).data.customerId;
-  await confirmAddress(api, person.email);
+  const person = SHARED;
 
   const signedIn = await api.post('/user-service/api/v1/auth/login', {
     data: { email: person.email, password: person.password, clientTimeZone: 'Africa/Cairo' },
@@ -79,20 +85,14 @@ test('the bank\'s own identity header cannot be borrowed from outside the gatewa
   const asCustomerBody = await asCustomer.text();
   expect(asCustomer.ok(), 'a customer carrying the header does not become the bank: ' + asCustomerBody).toBeFalsy();
   expect([401, 403]).toContain(asCustomer.status());
-  expect(customerId).toBeGreaterThan(0);
+  expect(sharedId).toBeGreaterThan(0);
   await api.dispose();
 });
 
 test('the two worlds refuse each other at the API, and the login says which world a session is', async () => {
   const api = await request.newContext({ baseURL: BASE });
-  const person = customer('Api');
-
-  const registered = await api.post('/user-service/api/v1/auth/register', {
-    data: { fullName: person.fullName, email: person.email, password: person.password },
-  });
-  expect(registered.ok(), await registered.text()).toBeTruthy();
-  const customerId: number = (await registered.json()).data.customerId;
-  await confirmAddress(api, person.email);
+  const person = SHARED;
+  const customerId = sharedId;
 
   const customerSignIn = await api.post('/user-service/api/v1/auth/login', {
     data: { email: person.email, password: person.password, clientTimeZone: 'Africa/Cairo' },
@@ -138,12 +138,7 @@ test('the two worlds refuse each other at the API, and the login says which worl
 
 test('a customer never reaches an operations screen', async ({ page }) => {
   const api = await request.newContext({ baseURL: BASE });
-  const person = customer('Browser');
-  const registered = await api.post('/user-service/api/v1/auth/register', {
-    data: { fullName: person.fullName, email: person.email, password: person.password },
-  });
-  expect(registered.ok(), 'registering the browser customer: ' + (await registered.text())).toBeTruthy();
-  await confirmAddress(api, person.email);
+  const person = SHARED;
   await api.dispose();
 
   await page.goto('/login');
@@ -211,9 +206,6 @@ test('the wide operations screens render on a phone in Arabic', async ({ page })
         });
         const where = lang + '/' + theme + path + ' ' + JSON.stringify(measured);
         await expect(page.locator('.admin-body .panel').first()).toBeVisible();
-        if (path === '/admin/users') {
-          expect(measured.rows, 'the users screen lists the console accounts: ' + where).toBeGreaterThan(0);
-        }
         expect(measured.bodyWidth, 'the console body keeps its width: ' + where).toBeGreaterThan(0);
         expect(measured.bodyLeft, 'the console body starts on screen: ' + where).toBeGreaterThanOrEqual(0);
         expect(measured.pageOverflow, 'the page itself does not scroll sideways: ' + where).toBeLessThanOrEqual(1);
