@@ -65,7 +65,11 @@ import { ThemeService } from '../core/theme.service';
     .admin-body { padding: 22px; max-width: 1180px; margin: 0 auto; min-width: 0; }
     :host ::ng-deep .admin-body { overflow-x: auto; }
     :host ::ng-deep .admin-body .panel { overflow-x: auto; }
-    :host ::ng-deep .admin-body .table { width: max-content; min-width: 100%; }
+    /* The table fits the panel and its text wraps: a table laid out at its max-content width grows
+       past the panel and the last column is the one that gets eaten. */
+    :host ::ng-deep .admin-body .table { width: 100%; table-layout: auto; }
+    :host ::ng-deep .admin-body .table th { white-space: nowrap; }
+    :host ::ng-deep .admin-body .table td { overflow-wrap: break-word; }
     :host ::ng-deep .admin-body .table td:first-child, :host ::ng-deep .admin-body .table th:first-child { white-space: nowrap; }
     :host ::ng-deep h1 { font-size: 22px; margin: 0 0 16px; }
     :host ::ng-deep h2 { font-size: 16px; margin: 0 0 12px; }
@@ -95,7 +99,7 @@ import { ThemeService } from '../core/theme.service';
     :host ::ng-deep .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
     :host ::ng-deep .pager { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
     :host ::ng-deep .pager button { width: auto; padding: 7px 14px; font-size: 13px; }
-    @media (min-width: 721px) and (max-width: 1180px) {
+    @media (min-width: 721px) {
       :host ::ng-deep .admin-body .panel { box-shadow: inset -18px 0 16px -16px rgba(15, 23, 42, .5); }
       :host-context([dir='rtl']) ::ng-deep .admin-body .panel { box-shadow: inset 18px 0 16px -16px rgba(15, 23, 42, .5); }
     }
