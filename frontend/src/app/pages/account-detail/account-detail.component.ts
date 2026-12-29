@@ -8,11 +8,12 @@ import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
 import { NoticeComponent } from '../../core/notice.component';
+import { DateFieldComponent } from '../../core/date-field.component';
 
 @Component({
   selector: 'app-account-detail',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe],
+  imports: [NoticeComponent, CommonModule, FormsModule, RouterModule, TranslatePipe, LabelPipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, DateFieldComponent],
   template: `
   <a routerLink="/accounts" class="muted">← {{ 'common.back' | t }}</a>
   <div *ngIf="account">
@@ -26,8 +27,10 @@ import { NoticeComponent } from '../../core/notice.component';
     <h2>{{ 'accountDetail.history' | t }}</h2>
     <div class="panel">
       <div class="form-row">
-        <label>{{ 'statements.start' | t }}<input type="date" [(ngModel)]="from" (change)="loadPage(0)"></label>
-        <label>{{ 'statements.end' | t }}<input type="date" [(ngModel)]="to" (change)="loadPage(0)"></label>
+        <label>{{ 'statements.start' | t }}<app-date-field [value]="from"
+          (valueChange)="from = $event; loadPage(0)" [placeholder]="'common.dateFormat' | t"></app-date-field></label>
+        <label>{{ 'statements.end' | t }}<app-date-field [value]="to"
+          (valueChange)="to = $event; loadPage(0)" [placeholder]="'common.dateFormat' | t"></app-date-field></label>
         <label>{{ 'history.type' | t }}
           <select [(ngModel)]="type" (change)="loadPage(0)">
             <option value="">{{ 'history.anyType' | t }}</option>
@@ -42,10 +45,13 @@ import { NoticeComponent } from '../../core/notice.component';
         <label>{{ 'history.fromAmount' | t }}<input type="number" min="0" step="0.01" [(ngModel)]="minAmount" (change)="loadPage(0)"></label>
         <label>{{ 'history.toAmount' | t }}<input type="number" min="0" step="0.01" [(ngModel)]="maxAmount" (change)="loadPage(0)"></label>
         <label>{{ 'history.search' | t }}<input type="text" [(ngModel)]="search" (keyup.enter)="loadPage(0)" [placeholder]="'history.searchHint' | t"></label>
+      </div>
+      <div class="row-actions">
         <button class="inline-btn" (click)="loadPage(0)">{{ 'history.apply' | t }}</button>
         <button class="link" (click)="clearFilters()">{{ 'history.clear' | t }}</button>
-        <button class="inline-btn" (click)="downloadCsv()">{{ 'statements.downloadCsv' | t }}</button>
-        <a class="inline-btn" [routerLink]="['/accounts', id, 'statement']"
+        <span class="spacer"></span>
+        <button class="ghost" (click)="downloadCsv()">{{ 'statements.downloadCsv' | t }}</button>
+        <a class="link" [routerLink]="['/accounts', id, 'statement']"
            [queryParams]="{ from: from || null, to: to || null }">{{ 'statements.openPdf' | t }}</a>
       </div>
       <app-notice kind="error" *ngIf="historyError">{{ historyError | t }}</app-notice>

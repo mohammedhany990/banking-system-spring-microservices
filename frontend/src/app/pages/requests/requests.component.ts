@@ -84,10 +84,14 @@ import { NoticeComponent } from '../../core/notice.component';
       <label>{{ 'requests.ticket.subject' | t }}
         <input type="text" maxlength="200" [(ngModel)]="ticketSubject">
       </label>
+    </div>
+    <div class="form-row">
       <label class="wide">{{ 'requests.ticket.description' | t }}
         <textarea rows="5" maxlength="2000" [(ngModel)]="ticketDescription"></textarea>
         <span class="small-text muted">{{ ticketDescription.length }}/2000</span>
       </label>
+    </div>
+    <div class="row-actions">
       <button class="inline-btn" (click)="openTicket()" [disabled]="!ticketSubject || !ticketDescription">{{ 'requests.ticket.open' | t }}</button>
     </div>
     <app-notice kind="success" *ngIf="ticketMessage">{{ ticketMessage | t }}</app-notice>

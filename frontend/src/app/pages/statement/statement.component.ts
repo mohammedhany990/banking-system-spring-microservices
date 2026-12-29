@@ -39,7 +39,7 @@ interface StatementPage {
     <button class="inline-btn" (click)="downloadPdf()" [disabled]="downloading">
       {{ (downloading ? 'statements.preparingPdf' : 'statements.downloadPdf') | t }}
     </button>
-    <button class="inline-btn" (click)="print()">{{ 'statements.printSave' | t }}</button>
+    <button class="ghost" (click)="print()">{{ 'statements.printSave' | t }}</button>
   </div>
 
   <app-section-state class="no-print" [state]="loadState" message="statement.loadFailed"
