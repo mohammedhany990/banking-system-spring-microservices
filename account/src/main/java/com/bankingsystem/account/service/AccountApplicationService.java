@@ -163,6 +163,7 @@ public class AccountApplicationService {
 
         if (approved) {
             application.setStatus(AccountApplicationStatus.APPROVED);
+            applicationRepository.saveAndFlush(application);
             Account account = openAccount(application);
             application.setAccountId(account.getId());
             application.setAccountNumber(account.getAccountNumber());

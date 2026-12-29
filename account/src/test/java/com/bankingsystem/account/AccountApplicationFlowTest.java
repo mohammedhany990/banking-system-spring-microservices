@@ -104,6 +104,10 @@ class AccountApplicationFlowTest {
 
         AccountApplicationDto answer = service.decide(5L, true, "Documents checked at the branch");
 
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(applications, accounts);
+        order.verify(applications).saveAndFlush(waiting);
+        order.verify(accounts).saveAndFlush(org.mockito.ArgumentMatchers.any());
+
         assertEquals("APPROVED", answer.getStatus());
         assertEquals(ACCOUNT_NUMBER, answer.getAccountNumber());
         assertEquals(42L, answer.getAccountId());
