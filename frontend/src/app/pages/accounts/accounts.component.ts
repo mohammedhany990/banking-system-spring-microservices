@@ -75,7 +75,7 @@ import { NoticeComponent } from '../../core/notice.component';
     .state-toggle .action { color: var(--muted); font-weight: 600; }
     .state-toggle .action::before { content: '·'; margin-inline-end: 6px; }
     .state-toggle:hover { border-color: currentColor; }
-    .application { padding: 10px 0; border-top: 1px solid var(--line); }
+    .application { padding: 10px 0; border-top: 1px solid var(--border); }
     .application:first-of-type { border-top: none; }
     .application.declined { color: var(--danger); }
     .badge.pending { background: var(--accent-soft); color: var(--accent); }

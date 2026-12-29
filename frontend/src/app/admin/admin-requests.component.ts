@@ -44,7 +44,7 @@ import { NoticeComponent } from '../core/notice.component';
 
       <div class="actions">
         <button *ngIf="a.status === 'SUBMITTED'" class="action" (click)="startReview(a)">{{ 'adm.applications.startReview' | t }}</button>
-        <button class="action" (click)="decide(a, true)">{{ 'adm.applications.approve' | t }}</button>
+        <button class="action primary" (click)="decide(a, true)">{{ 'adm.applications.approve' | t }}</button>
         <button class="action danger" (click)="decide(a, false)">{{ 'adm.applications.reject' | t }}</button>
       </div>
     </div>
@@ -52,14 +52,16 @@ import { NoticeComponent } from '../core/notice.component';
     <p class="muted" *ngIf="applications.length === 0">{{ 'adm.applications.none' | t }}</p>
   </div>`,
   styles: [`
-    .application { padding: 14px 0; border-top: 1px solid var(--line); }
+    .application { padding: 14px 0; border-top: 1px solid var(--border); }
     .application:first-of-type { border-top: none; }
     .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 18px; margin: 10px 0; }
     .facts dt { color: var(--muted); font-size: .76rem; }
     .facts dd { margin: 2px 0 0; font-size: .9rem; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .actions .action { width: auto; }
-    .actions .action.danger { background: transparent; color: var(--danger); border: 1px solid var(--line); box-shadow: none; }
+    .actions .action.primary { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: var(--shadow-sm); }
+    .actions .action.primary:hover { background: var(--brand-strong); border-color: var(--brand-strong); color: #fff; }
+    .actions .action.danger { background: transparent; color: var(--danger); border: 1px solid var(--border); box-shadow: none; }
     .badge.pending { background: var(--accent-soft); color: var(--accent); }
   `]
 })

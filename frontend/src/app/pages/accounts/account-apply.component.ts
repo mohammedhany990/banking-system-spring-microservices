@@ -68,7 +68,7 @@ import { NoticeComponent } from '../../core/notice.component';
   styles: [`
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
     .form-grid .wide { grid-column: 1 / -1; }
-    .inline-btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+    .inline-btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
   `]
 })
 export class AccountApplyComponent implements OnInit {
