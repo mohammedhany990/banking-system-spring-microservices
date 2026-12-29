@@ -110,7 +110,7 @@ test('a customer never reaches an operations screen', async ({ page }) => {
         await page.setViewportSize(size.viewport);
         await look(page, lang, theme);
         await page.goto('/accounts');
-        await expect(page.locator('.sidebar')).toBeVisible();
+        await expect(page.locator('.topbar')).toBeVisible();
         expect(new URL(page.url()).pathname).toBe('/accounts');
         if (lang === 'ar') {
           const text = await page.locator('main').innerText();
