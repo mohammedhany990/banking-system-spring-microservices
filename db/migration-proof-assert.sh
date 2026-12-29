@@ -38,6 +38,7 @@ expect "old numbers kept as legacy"          bankaccount "select count(*) from a
 expect "balances untouched"                  bankaccount "select count(*) from accounts where id = 900001 and balance = 1234.56" 1
 
 expect "seeded loan survived"                loan "select count(*) from loans where id = 900001 and amount = 1234.56" 1
+expect "the payout migration created the loan products" loan "select count(*) from information_schema.tables where table_name = 'loan_products'" 1
 expect "repayment moved to loan_repayments"  loan "select count(*) from loan_repayments where id = 900002 and loan_id = 900001" 1
 expect "repayment gone from loans"           loan "select count(*) from loans where id = 900002" 0
 expect "loans no longer has loan_id"         loan "select count(*) from information_schema.columns where table_name = 'loans' and column_name = 'loan_id'" 0

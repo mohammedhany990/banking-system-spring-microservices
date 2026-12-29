@@ -481,6 +481,27 @@ jobs:
           [ "$left" = "gone" ] || { echo "FAIL the key survived a disable: $left"; exit 1; }
           echo "ok   two-step sign-in is bound and unbound only by someone who knows the password"
 
+      # The stack has only ever been proven against a database the proof seeded first, which means a
+      # migration that never ran could hide behind the rows it was supposed to create. This takes the
+      # loan database away entirely, restarts the service, and makes it build its schema from nothing.
+      - name: Prove a service builds its schema on an empty database
+        run: |
+          set -euo pipefail
+          db() { docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" "$@"; }
+          db -d postgres -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = 'loan'" > /dev/null
+          db -d postgres -c "drop database if exists loan" > /dev/null
+          db -d postgres -c "create database loan" > /dev/null
+          docker compose restart loan
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -m 3 -w "%{http_code}" http://localhost:8888/loan-service/actuator/health || echo 000)
+            [ "$code" = "200" ] && break
+            sleep 5
+          done
+          curl -fsS http://localhost:8888/loan-service/actuator/health | grep -q '"status":"UP"'
+          made=$(db -d loan -tAc "select count(*) from information_schema.tables where table_name = 'loan_products'")
+          [ "$made" = "1" ] || { echo "FAIL loan_products was not created on an empty database"; db -d loan -tAc "select table_name from information_schema.tables where table_schema = 'public'"; exit 1; }
+          echo "ok   the loan service built its schema from nothing, and the payout migration created loan_products"
+
       - name: Upload journey screenshots
         if: always()
         uses: actions/upload-artifact@v4
