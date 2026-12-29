@@ -146,6 +146,64 @@ jobs:
             echo "frontend attempt $i: HTTP $fcode"; sleep 5
           done
           [ "$fe" = "1" ]
+      - name: Prove the database itself refuses an account without an approved application
+        run: |
+          set -euo pipefail
+          DB() { docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-banking}" -d bankaccount -tAc "$1"; }
+
+          highest=$(DB "select max(version::int) from flyway_schema_history where success")
+          echo "highest applied migration in the account database: V$highest"
+          [ "$highest" = "8" ] || { echo "FAIL the account database is at V$highest, not V8"; exit 1; }
+          echo "ok   the account database has applied V8"
+
+          for check in \
+            "table:select count(*) from information_schema.tables where table_schema='public' and table_name='account_applications'" \
+            "status column:select count(*) from information_schema.columns where table_name='account_applications' and column_name='status'" \
+            "insert guard:select count(*) from pg_trigger where tgname='accounts_require_approved_application' and not tgisinternal" \
+            "one account per application:select count(*) from pg_indexes where indexname='accounts_application_id_idx'"; do
+            name=${check%%:*}; sql=${check#*:}
+            count=$(DB "$sql")
+            echo "$name -> $count"
+            [ "$count" = "1" ] || { echo "FAIL $name is missing from the database"; exit 1; }
+          done
+
+          echo "--- a row inserted straight into the table is refused ---"
+          set +e
+          out=$(docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-banking}" -d bankaccount -c \
+            "insert into accounts (customer_id, account_number, balance, account_type, active, opening_status) values (999999, '202600000999', 0, 'SAVINGS', true, 'OPEN')" 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          [ "$code" -ne 0 ] || { echo "FAIL the database accepted an account with no application"; exit 1; }
+          echo "$out" | grep -q 'approved application' || { echo "FAIL refused for a reason other than the missing approval"; exit 1; }
+          echo "ok   the database refused the row"
+
+          echo "--- the endpoint refuses a missing application and an unapproved one ---"
+          GW=http://localhost:8888
+          customer=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+            -d '{"email":"ci@example.com","password":"Passw0rd!123"}' \
+            | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('accessToken') or '')")
+          admin=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+            -d "{\"email\":\"admin@admin.com\",\"password\":\"${ADMIN_PASSWORD:-12345678}\"}" \
+            | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('accessToken') or '')")
+          [ -n "$customer" ] && [ -n "$admin" ] || { echo "FAIL sign-in for the proof"; exit 1; }
+
+          none=$(curl -s -o none.json -w "%{http_code}" -X POST "$GW/account-service/api/v1/accounts" \
+            -H "Authorization: Bearer $admin" -H "Content-Type: application/json" -d '{}')
+          echo "no application -> $none $(cat none.json)"
+          [ "$none" = "409" ] || { echo "FAIL a missing application answered $none"; exit 1; }
+
+          application=$(curl -s -X POST "$GW/account-service/api/v1/accounts/applications" \
+            -H "Authorization: Bearer $customer" -H "Content-Type: application/json" \
+            -d '{"fullName":"CI Unapproved","nationalId":"29001010001122","dateOfBirth":"1990-01-01","address":"1 CI Street","city":"Cairo","contactPhone":"01000000000","accountType":"CURRENT"}' \
+            | python3 -c "import sys,json;print((json.load(sys.stdin).get('data') or {}).get('id') or '')")
+          [ -n "$application" ] || { echo "FAIL the application was not created"; exit 1; }
+          unapproved=$(curl -s -o unapproved.json -w "%{http_code}" -X POST "$GW/account-service/api/v1/accounts" \
+            -H "Authorization: Bearer $admin" -H "Content-Type: application/json" -d "{\"applicationId\":$application}")
+          echo "unapproved application -> $unapproved $(cat unapproved.json)"
+          [ "$unapproved" = "409" ] || { echo "FAIL an unapproved application answered $unapproved"; exit 1; }
+          echo "ok   nothing but an approved application opens an account"
+
       - name: Prove account lookup cannot be walked, and transfers to another customer still work
         run: |
           set -euo pipefail

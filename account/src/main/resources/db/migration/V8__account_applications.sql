@@ -25,3 +25,24 @@ create unique index if not exists account_applications_one_open_idx
     on account_applications (customer_id, account_type) where status in ('SUBMITTED', 'IN_REVIEW');
 
 delete from accounts where opening_status = 'PENDING_REVIEW';
+
+alter table accounts add column application_id bigint references account_applications (id);
+create unique index if not exists accounts_application_id_idx on accounts (application_id);
+
+create or replace function accounts_require_approved_application() returns trigger as $$
+declare approved boolean;
+begin
+    if new.application_id is null then
+        raise exception 'an account is opened only from an approved application';
+    end if;
+    select status = 'APPROVED' into approved from account_applications where id = new.application_id;
+    if approved is distinct from true then
+        raise exception 'application % is not approved', new.application_id;
+    end if;
+    return new;
+end;
+$$ language plpgsql;
+
+create trigger accounts_require_approved_application
+    before insert on accounts
+    for each row execute function accounts_require_approved_application();

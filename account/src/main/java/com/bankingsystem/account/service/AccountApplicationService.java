@@ -192,6 +192,10 @@ public class AccountApplicationService {
         if (!CallerIdentity.isAdmin() && !CallerIdentity.isService()) {
             throw new ForbiddenOperationException("Only the bank opens an account");
         }
+        if (applicationId == null) {
+            throw new AccountApplicationNotApprovedException(
+                    "An account is opened only from an application the bank has approved");
+        }
         AccountApplication application = lockOrThrow(applicationId);
         if (application.getStatus() != AccountApplicationStatus.APPROVED) {
             throw new AccountApplicationNotApprovedException(
@@ -221,6 +225,7 @@ public class AccountApplicationService {
                 .accountType(application.getAccountType())
                 .active(true)
                 .openingStatus(AccountOpeningStatus.OPEN)
+                .applicationId(application.getId())
                 .build();
         return accountRepository.saveAndFlush(account);
     }

@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -21,8 +23,11 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.bankingsystem.account.entity.AccountApplication;
+import com.bankingsystem.account.entity.AccountApplicationStatus;
 import com.bankingsystem.account.entity.AccountType;
 import com.bankingsystem.account.entity.Account;
+import com.bankingsystem.account.repository.AccountApplicationRepository;
 import com.bankingsystem.account.repository.AccountRepository;
 
 @DataJpaTest
@@ -38,16 +43,33 @@ class AccountConcurrencyIT {
     private AccountRepository repo;
 
     @Autowired
+    private AccountApplicationRepository applications;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     @Test
     void concurrentDebitsNeverDriveBalanceNegative() throws InterruptedException {
+        AccountApplication application = applications.save(AccountApplication.builder()
+                .customerId(1L)
+                .fullName("Race Tester")
+                .nationalId("29001011234567")
+                .dateOfBirth(LocalDate.of(1990, 1, 1))
+                .address("1 Race Street")
+                .contactPhone("01000000000")
+                .accountType(AccountType.CURRENT)
+                .status(AccountApplicationStatus.APPROVED)
+                .submittedAt(Instant.now())
+                .decidedAt(Instant.now())
+                .reviewedBy("operator.sara")
+                .build());
         Account account = repo.save(Account.builder()
                 .customerId(1L)
                 .accountNumber("2026RACE0001")
                 .balance(new BigDecimal("100"))
                 .accountType(AccountType.CURRENT)
                 .active(true)
+                .applicationId(application.getId())
                 .build());
 
         int threads = 32;
