@@ -24,6 +24,8 @@ public record AuditEntryDto(
         Long subjectUserId,
         String action,
         String details,
+        String detailsCode,
+        String detailsParam,
         String reason,
         String ipAddress) {
 }

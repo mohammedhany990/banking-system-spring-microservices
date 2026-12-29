@@ -90,3 +90,42 @@ afterwards.
 - **Card events are not in the admin audit view yet.** The admin audit screen merges the audit
   tables of the user, account and loan services. The card service has no audit table on this
   branch; when it gets one, adding it to `AuditTrail` is one client method and one source.
+
+## Incident: a migration that only worked on an empty database
+
+The transaction service refused to start on the first database that already held rows. Its third
+migration renames `SUCCESS` to `COMPLETED` and `FAILED` to `REJECTED`; a table built by the previous
+version carried a check constraint from Hibernate listing the old words, so the first row that was
+renamed broke it. Flyway recorded the migration as failed, every start after that refused, and the
+service crash-looped. Every screen that reads a transaction went with it, which is why the dashboard
+showed two red banners and the statement page showed one before the customer touched anything.
+
+Two things were wrong, and the second one is the one worth remembering.
+
+The proof never could have caught it. It built the "old" schema from the baseline files, and the
+baselines carry no constraints, so every migration was only ever proven against a shape no real
+database has. It now adds the Hibernate-era check constraints and seeds the old vocabulary
+underneath them, so the upgrade path is exercised on every build.
+
+The repair, the first time, was to edit the migration in place. That is wrong, and I knew it was
+wrong when I did it: an applied migration is immutable, because Flyway validates its checksum and a
+changed one stops every database that ran it. I chose the edit because it was the smaller change and
+because the only database I could see was a throwaway. It would have made every upgraded install
+unbootable, which is a worse outage than the bug it repaired. The migrations were restored byte for
+byte - verified by an empty diff against the commit that introduced them and by a matching sha256,
+not by eye - and the repair moved to where it can actually run: a `beforeMigrate` callback in each
+affected service drops the legacy constraint before any migration runs. A later migration could
+never have done it, since the migration that fails runs first and stops the run.
+
+What stops it happening again is `db/migration-checksums.sh`, which CI runs before Maven: it fails
+when an already-released migration has changed, and when a migration exists that nothing has
+recorded. A rule that lives only in a person's memory is the reason this happened twice in one
+night.
+
+The same class was then found in the user service: its baseline gained a column thirteen minutes
+after it first landed. That one is not reverted - the earlier bytes were on main before the stack
+had ever been started against these migrations, while the bytes on main now have been applied by
+every install since, so reverting would break every existing database to protect a population that
+could not have run it. Instead a new migration adds the column if it is missing. A database that
+somehow did record the earlier bytes needs one `flyway repair`, and that case is written down here
+rather than wished away.

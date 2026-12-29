@@ -113,7 +113,7 @@ public class UserService {
                 .totpEnabled(false)
                 .build();
         User savedUser = userRepository.saveAndFlush(user);
-        auditService.record(savedUser, "REGISTER", "Account registered");
+        auditService.record(savedUser, "REGISTER", "Account registered", "account_registered");
 
         String[] nameParts = request.getFullName().trim().split("\\s+", 2);
         CustomerDto customerRequest = CustomerDto.builder()
@@ -219,7 +219,7 @@ public class UserService {
         if (account == null) {
             signInThrottle.recordPasswordFailure(identifier, clientIp);
             signInHistory.record(identifier, null, false, "NO_ACCOUNT", device);
-            auditService.record(null, identifier, "LOGIN_FAILED", "No account uses that email");
+            auditService.record(null, identifier, "LOGIN_FAILED", "No account uses that email", "no_account_for_email");
             throw new BadCredentialsException("No account uses that email");
         }
 
@@ -235,7 +235,7 @@ public class UserService {
                 signInThrottle.recordPasswordFailure(identifier, clientIp);
             }
             signInHistory.record(identifier, account, false, failureCodeOf(e), device);
-            auditService.record(account, "LOGIN_FAILED", "Wrong password");
+            auditService.record(account, "LOGIN_FAILED", "Wrong password", "wrong_password");
             throw e;
         }
 
@@ -267,7 +267,7 @@ public class UserService {
         boolean newDevice = sessionService.isNewDevice(user.getId(), device);
         DeviceSession session = sessionService.open(user, device);
         signInHistory.record(identifier, user, true, null, device);
-        auditService.record(user, "LOGIN_SUCCESS", "Signed in from " + device.label());
+        auditService.record(user, "LOGIN_SUCCESS", "Signed in from " + device.label(), "signed_in_from", device.label());
         if (newDevice) {
             securityNotice.newDevice(user, device.label(), device.roughLocation());
         }
@@ -278,12 +278,12 @@ public class UserService {
         long step = totpService.matchedStep(totpSecretCipher.decrypt(user.getTotpSecret()), code);
         if (step < 0) {
             signInThrottle.recordTotpFailure(user.getId());
-            auditService.record(user, "LOGIN_FAILED", "Wrong authenticator code");
+            auditService.record(user, "LOGIN_FAILED", "Wrong authenticator code", "wrong_authenticator_code");
             throw new InvalidTotpCodeException();
         }
         if (totpReplayGuard.alreadyUsed(user.getId(), step)) {
             signInThrottle.recordTotpFailure(user.getId());
-            auditService.record(user, "LOGIN_FAILED", "Authenticator code already used");
+            auditService.record(user, "LOGIN_FAILED", "Authenticator code already used", "authenticator_code_reused");
             throw new TotpCodeReusedException();
         }
         totpReplayGuard.remember(user.getId(), step);
@@ -346,7 +346,7 @@ public class UserService {
         }
         managed.setTotpEnabled(true);
         userRepository.save(managed);
-        auditService.record(managed, "TOTP_ENABLED", "Two-factor authentication enabled");
+        auditService.record(managed, "TOTP_ENABLED", "Two-factor authentication enabled", "two_factor_enabled");
         securityNotice.twoFactorChanged(managed, true);
     }
 
@@ -362,7 +362,7 @@ public class UserService {
         managed.setTotpEnabled(false);
         managed.setTotpSecret(null);
         userRepository.save(managed);
-        auditService.record(managed, "TOTP_DISABLED", "Two-factor authentication disabled");
+        auditService.record(managed, "TOTP_DISABLED", "Two-factor authentication disabled", "two_factor_disabled");
         securityNotice.twoFactorChanged(managed, false);
     }
 
@@ -403,7 +403,8 @@ public class UserService {
         Long currentSession = SignedInSession.current();
         int ended = sessionService.endAllExcept(managed.getId(), currentSession);
         auditService.record(managed, "PASSWORD_CHANGED",
-                ended == 0 ? "Password changed" : "Password changed, " + ended + " other session(s) signed out");
+                ended == 0 ? "Password changed" : "Password changed, " + ended + " other session(s) signed out",
+                ended == 0 ? "password_changed" : "password_changed_sessions", String.valueOf(ended));
         securityNotice.passwordChanged(managed);
     }
 
@@ -415,7 +416,8 @@ public class UserService {
                     signInThrottle.checkTotpAllowed(userId);
                 }
             } catch (ApiFailure refusal) {
-                auditService.record(userId, identifier, "LOGIN_FAILED", "Sign-in refused: " + refusal.getMessage());
+                auditService.record(userId, identifier, "LOGIN_FAILED", "Sign-in refused: " + refusal.getMessage(),
+                        "sign_in_refused", null);
                 throw refusal;
             }
         }
@@ -444,7 +446,7 @@ public class UserService {
         });
         user.setEmail(address);
         userRepository.save(user);
-        auditService.record(user, "SIGN_IN_ADDRESS_CHANGED", "Sign-in address changed after a reviewed details request");
+        auditService.record(user, "SIGN_IN_ADDRESS_CHANGED", "Sign-in address changed after a reviewed details request", "sign_in_address_changed");
     }
 
     private LoginResponse issueTokens(User user, DeviceSession session) {

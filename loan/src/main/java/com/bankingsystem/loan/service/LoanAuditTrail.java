@@ -65,6 +65,7 @@ public class LoanAuditTrail {
                 Sort.by(Sort.Direction.DESC, "occurredAt"));
         return loanAuditEventRepository.findAll(filter, request).map(event -> new AuditEntryDto(
                 event.getId(), SOURCE, event.getOccurredAt(), event.getActingUsername(), event.getActingUserId(),
-                event.getCustomerId(), null, event.getAction(), event.getDetails(), event.getReason(), null));
+                event.getCustomerId(), null, event.getAction(), event.getDetails(), null, null,
+                event.getReason(), null));
     }
 }

@@ -21,12 +21,14 @@ import { NoticeComponent } from '../../core/notice.component';
   <div class="panel">
     <h2>{{ 'accounts.new' | t }}</h2>
     <div class="form-row">
-      <label>{{ 'accounts.type' | t }}
-        <select [(ngModel)]="newType" [disabled]="availableTypes.length === 0">
-          <option *ngFor="let type of availableTypes" [value]="type">{{ typeKey(type) | t }}</option>
-        </select>
-      </label>
-      <button class="inline-btn" (click)="create()" [disabled]="creating || availableTypes.length === 0">{{ 'common.submit' | t }}</button>
+      <ng-container *ngIf="availableTypes.length > 0">
+        <label>{{ 'accounts.type' | t }}
+          <select [(ngModel)]="newType">
+            <option *ngFor="let type of availableTypes" [value]="type">{{ typeKey(type) | t }}</option>
+          </select>
+        </label>
+        <button class="inline-btn" (click)="create()" [disabled]="creating">{{ 'common.submit' | t }}</button>
+      </ng-container>
     </div>
     <p class="muted small-text" *ngIf="heldTypes.length > 0">{{ 'accounts.youHold' | t }}:
       <span *ngFor="let type of heldTypes; let last = last">{{ typeKey(type) | t }}{{ last ? '' : ' · ' }}</span>

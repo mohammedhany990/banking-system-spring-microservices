@@ -42,18 +42,35 @@ public class AuditService {
     private final AuditLogRepository auditLogRepository;
 
     public void record(User user, String eventType, String details) {
-        record(user == null ? null : user.getId(), user == null ? null : user.getUsername(), eventType, details);
+        record(user, eventType, details, null, null);
     }
 
-    public void record(Long userId, String username, String eventType, String details) {
+    /** The same event with the name a screen needs to say it in the reader's language. */
+    public void record(User user, String eventType, String details, String detailsCode) {
+        record(user, eventType, details, detailsCode, null);
+    }
+
+    public void record(User user, String eventType, String details, String detailsCode, String detailsParam) {
+        record(user == null ? null : user.getId(), user == null ? null : user.getUsername(), eventType, details,
+                detailsCode, detailsParam);
+    }
+
+    public void record(Long userId, String username, String eventType, String details, String detailsCode,
+            String detailsParam) {
         auditLogRepository.save(AuditLog.builder()
                 .occurredAt(Instant.now())
                 .userId(userId)
                 .username(username)
                 .eventType(eventType)
                 .details(details)
+                .detailsCode(detailsCode)
+                .detailsParam(detailsParam)
                 .ipAddress(clientIp())
                 .build());
+    }
+
+    public void record(Long userId, String username, String eventType, String details) {
+        record(userId, username, eventType, details, null, null);
     }
 
     /**
@@ -110,7 +127,8 @@ public class AuditService {
     private AuditEntryDto toEntry(AuditLog entry) {
         return new AuditEntryDto(entry.getId(), SOURCE, entry.getOccurredAt(), entry.getUsername(),
                 entry.getUserId(), entry.getSubjectCustomerId(), entry.getSubjectUserId(),
-                entry.getEventType(), entry.getDetails(), entry.getReason(), entry.getIpAddress());
+                entry.getEventType(), entry.getDetails(), entry.getDetailsCode(), entry.getDetailsParam(),
+                entry.getReason(), entry.getIpAddress());
     }
 
     /**

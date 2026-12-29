@@ -108,7 +108,7 @@ class UserServiceTotpTest {
         service.enableTotp(caller, "123456", PASSWORD);
 
         assertTrue(account.isTotpEnabled());
-        verify(audit).record(account, "TOTP_ENABLED", "Two-factor authentication enabled");
+        verify(audit).record(account, "TOTP_ENABLED", "Two-factor authentication enabled", "two_factor_enabled");
     }
 
     @Test
@@ -136,6 +136,6 @@ class UserServiceTotpTest {
 
         assertFalse(account.isTotpEnabled());
         assertNull(account.getTotpSecret());
-        verify(audit).record(account, "TOTP_DISABLED", "Two-factor authentication disabled");
+        verify(audit).record(account, "TOTP_DISABLED", "Two-factor authentication disabled", "two_factor_disabled");
     }
 }
