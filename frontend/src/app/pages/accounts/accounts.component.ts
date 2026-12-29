@@ -29,7 +29,7 @@ import { NoticeComponent } from '../../core/notice.component';
       <div class="row-between">
         <div>
           <strong>{{ a.accountType | label:'accountType' }}</strong>
-          <span class="muted"> · {{ 'accounts.applications.submitted' | t }} {{ a.submittedAt | localDate }}</span>
+          <span class="muted"> · {{ 'accounts.applications.submitted' | t }} <span class="stamp">{{ a.submittedAt | localDate }}</span></span>
         </div>
         <span class="badge" [class.off]="a.status === 'REJECTED'"
               [class.pending]="a.status === 'SUBMITTED' || a.status === 'IN_REVIEW'">{{ a.status | label:'applicationStatus' }}</span>
