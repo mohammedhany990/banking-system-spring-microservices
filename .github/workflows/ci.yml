@@ -75,9 +75,12 @@ jobs:
       - name: Start the full stack with no .env, as a first run does
         run: |
           # No JWT_SECRET, no INTERNAL_SERVICE_TOKEN and no notification token: the stack
-          # generates all three, exactly as it does on a clean checkout. Only the admin password
-          # is supplied, because the journey signs in as the administrator the first boot creates.
-          NOTIFICATION_EMAIL_ENABLED=true \
+          # generates all three, exactly as it does on a clean checkout. The operator password is
+          # supplied because the journey signs in as the operator, and the reset is on for this one
+          # start because the database this job boots on predates the seeder and its operator row
+          # carries a password nobody knows.
+          ADMIN_PASSWORD_RESET=true \
+            NOTIFICATION_EMAIL_ENABLED=true \
             LOGIN_PASSWORD_WINDOW=PT20S \
             docker compose up -d
       - name: Prove the stack generated its own secrets
