@@ -11,12 +11,21 @@ import jakarta.servlet.http.HttpServletRequest;
 public record ClientDevice(String label, String timeZone, String ipAddress) {
 
     private static final String UNKNOWN_LABEL = "Unknown device";
+    private static final String UNKNOWN_CODE = "unknown";
 
     public static ClientDevice from(HttpServletRequest request, String reportedTimeZone) {
         return new ClientDevice(
                 labelFor(request.getHeader("User-Agent")),
                 blankToNull(reportedTimeZone),
                 addressOf(request));
+    }
+
+    /**
+     * The same device for a sentence the console renders in the reader's language: an unnamed device
+     * is a code the dictionary knows, and a named one is a product name that reads the same in both.
+     */
+    public String auditCode() {
+        return UNKNOWN_LABEL.equals(label) ? UNKNOWN_CODE : label;
     }
 
     /**

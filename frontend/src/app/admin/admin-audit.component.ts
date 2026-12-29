@@ -87,9 +87,14 @@ export class AdminAuditComponent implements OnInit {
     if (!param) {
       return '';
     }
-    const key = `accountType.${param.toLowerCase()}`;
-    const text = this.translate.t(key);
-    return text === key ? param : text;
+    for (const group of ['accountType', 'device']) {
+      const key = `${group}.${param.toLowerCase()}`;
+      const text = this.translate.t(key);
+      if (text !== key) {
+        return text;
+      }
+    }
+    return param;
   }
 
   ngOnInit() {
