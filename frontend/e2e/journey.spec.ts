@@ -510,6 +510,40 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.getByText('Cash at branch')).toBeVisible();
   await expect(page.getByText('BR-0001')).toBeVisible();
   await shot(page, '04d-statement-source');
+
+  // 3b. A deposit that the teller then reverses, and the statement has to keep adding up after it.
+  // A reversed row moved money when it was posted and the reversal is the row that moves it back;
+  // when the statement stopped counting the reversed row it counted the reversal alone, so the
+  // period's opening balance came out a whole deposit too high and the closing figure stopped
+  // agreeing with the balance the account actually holds. The 500 the journey keeps for later steps
+  // is left alone: this posts its own deposit and reverses that one.
+  const acctId = Number((firstAcctHref || '').split('/').pop());
+  const adminApi = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
+  const adminBearer = await adminTokenFor(adminApi);
+  const postedForReversal = await adminApi.post('/transaction-service/api/v1/admin/teller/deposits', {
+    headers: { Authorization: `Bearer ${adminBearer}` },
+    data: { accountId: acctId, amount: 300, source: 'CASH', reference: 'BR-REV-1', narration: '' },
+  });
+  expect(postedForReversal.status(), await postedForReversal.text()).toBe(200);
+  const reversal = await adminApi.post(
+    '/transaction-service/api/v1/admin/teller/deposits/'
+      + (await postedForReversal.json()).data.transactionId + '/reversal',
+    { headers: { Authorization: `Bearer ${adminBearer}` }, data: { reason: 'Posted to the wrong account' } });
+  expect(reversal.status(), await reversal.text()).toBe(200);
+
+  const customerApi = await apiAs(page);
+  const accountNow = await (await customerApi.get('/account-service/api/v1/accounts/' + acctId)).json();
+  const statementNow = await (await customerApi.get(
+    '/transaction-service/api/v1/transactions/account/' + acctId + '/statement')).json();
+  expect(statementNow?.data?.closingBalance,
+    'the statement closes on the balance the account actually holds')
+    .toBeCloseTo(Number(accountNow?.data?.balance), 2);
+  const reversedRow = (statementNow?.data?.rows || []).find(
+    (row: { type?: string; status?: string }) => row.type === 'DEPOSIT_REVERSAL');
+  expect(reversedRow, 'the reversal is on the statement as its own row').toBeTruthy();
+  await customerApi.dispose();
+  await adminApi.dispose();
+
   await page.goto('/transfer');
 
   // 4. Save a beneficiary and transfer to it
