@@ -57,7 +57,7 @@ import { NoticeComponent } from '../../core/notice.component';
           <td class="num" dir="ltr">{{ r.reference }}</td>
           <td class="num">{{ r.accountNumber }}</td>
           <td>{{ r.leaves }}</td>
-          <td><span class="badge" [class.off]="r.status === 'REJECTED' || r.status === 'CANCELLED'">{{ r.status | label:'chequeBookStatus' }}</span></td>
+          <td><span class="badge" [class.off]="r.status === 'REJECTED' || r.status === 'CANCELLED'" [class.muted]="r.status === 'PENDING'">{{ r.status | label:'chequeBookStatus' }}</span></td>
           <td class="num">{{ r.submittedAt | localDate:'datetime' }}</td>
           <td>
             <button class="link" *ngIf="r.status === 'SUBMITTED' || r.status === 'APPROVED'" (click)="cancelChequeBook(r.id)">{{ 'common.cancel' | t }}</button>

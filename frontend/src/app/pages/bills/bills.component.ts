@@ -73,7 +73,7 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
           <td>{{ p.billerCode | label:'biller' }}</td>
           <td>{{ p.billReference }}</td>
           <td>{{ p.amount | money }}</td>
-          <td><span class="badge" [class.off]="p.status !== 'COMPLETED'">{{ p.status | label:'billStatus' }}</span></td>
+          <td><span class="badge" [class.off]="p.status !== 'COMPLETED' && p.status !== 'PENDING'" [class.muted]="p.status === 'PENDING'">{{ p.status | label:'billStatus' }}</span></td>
         </tr>
       </tbody>
     </table>

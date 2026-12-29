@@ -6,6 +6,7 @@ import {
   BankingService, Account, Loan, LoanProduct, LoanQuote, RepaymentScheduleEntry
 } from '../../core/banking.service';
 import { TranslatePipe } from '../../core/translate.pipe';
+import { TranslateService } from '../../core/translate.service';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
 import { errorKey } from '../../core/api-error';
@@ -31,7 +32,7 @@ import { NoticeComponent } from '../../core/notice.component';
       </tr></thead>
       <tbody>
         <tr *ngFor="let p of products">
-          <td>{{ p.name }}</td>
+          <td>{{ productLabel(p.code, p.name) }}</td>
           <td>{{ p.minAmount | money }} – {{ p.maxAmount | money }}</td>
           <td>{{ p.minTermMonths }} – {{ p.maxTermMonths }}</td>
           <td>{{ p.annualInterestRate }}%</td>
@@ -49,7 +50,7 @@ import { NoticeComponent } from '../../core/notice.component';
       <button class="inline-btn" (click)="calculate()">{{ 'loans.calculate' | t }}</button>
     </div>
     <p class="muted" *ngIf="quoteProduct">
-      {{ 'loans.rateApplied' | t }}: {{ quoteProduct.name }} · {{ quoteProduct.annualInterestRate }}%
+      {{ 'loans.rateApplied' | t }}: {{ productLabel(quoteProduct.code, quoteProduct.name) }} · {{ quoteProduct.annualInterestRate }}%
     </p>
     <div class="stat-row" *ngIf="quote">
       <div class="stat-card"><div class="stat-label">{{ 'loans.monthly' | t }}</div><div class="stat-value small">{{ quote.monthlyPayment | money }}</div></div>
@@ -69,7 +70,7 @@ import { NoticeComponent } from '../../core/notice.component';
       </label>
       <label>{{ 'loans.product' | t }}
         <select [(ngModel)]="applyProductCode">
-          <option *ngFor="let p of products" [value]="p.code">{{ p.name }} · {{ p.annualInterestRate }}%</option>
+          <option *ngFor="let p of products" [value]="p.code">{{ productLabel(p.code, p.name) }} · {{ p.annualInterestRate }}%</option>
         </select>
       </label>
       <label>{{ 'loans.amount' | t }}<input type="number" min="1" [(ngModel)]="applyAmount" (change)="pickProduct()"></label>
@@ -85,11 +86,12 @@ import { NoticeComponent } from '../../core/notice.component';
     <div class="row-between">
       <div>
         <strong>{{ l.amount | money }}</strong>
-        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ l.productName }}</span>
+        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ productLabel(l.productCode, l.productName) }}</span>
         <div class="muted" *ngIf="l.disbursedAt">{{ 'loans.paidOut' | t }} {{ l.disbursedAt | localDate }}</div>
       </div>
       <div class="row-actions">
-        <span class="badge" [class.off]="l.status !== 'ACTIVE' && l.status !== 'OVERDUE'">{{ l.status | label:'loanStatus' }}</span>
+        <span class="badge" [class.off]="l.status === 'REJECTED' || l.status === 'OVERDUE'"
+              [class.muted]="l.status === 'PENDING' || l.status === 'CANCELLED'">{{ l.status | label:'loanStatus' }}</span>
         <button class="link" (click)="toggleSchedule(l)">{{ 'loans.schedule' | t }}</button>
         <button class="link danger" *ngIf="l.status === 'PENDING'" (click)="cancel(l)">{{ 'common.cancel' | t }}</button>
       </div>
@@ -124,7 +126,7 @@ import { NoticeComponent } from '../../core/notice.component';
             <td>{{ i + 1 }}</td>
             <td>{{ s.dueDate | localDate }}</td>
             <td>{{ s.amountDue | money }}</td>
-            <td><span class="badge" [class.off]="s.status !== 'PAID'">{{ s.status | label:'repaymentStatus' }}</span></td>
+            <td><span class="badge" [class.off]="s.status === 'OVERDUE'" [class.muted]="s.status !== 'PAID' && s.status !== 'OVERDUE'">{{ s.status | label:'repaymentStatus' }}</span></td>
             <td><button class="link" *ngIf="s.status !== 'PAID'" (click)="repay(l, s)" [disabled]="paying">{{ 'loans.repay' | t }}</button></td>
           </tr>
         </tbody>
@@ -137,6 +139,18 @@ import { NoticeComponent } from '../../core/notice.component';
 export class LoansComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
+  private translate = inject(TranslateService);
+
+  /** A product's name in the reader's language: the catalogue's code picks the label, and a product
+   *  the dictionary does not know yet keeps the name the server gave it. */
+  productLabel(code: string | null | undefined, name: string | null | undefined): string {
+    if (!code) {
+      return name ?? '';
+    }
+    const key = `loanProduct.${code.toLowerCase()}`;
+    const text = this.translate.t(key);
+    return text === key ? (name ?? '') : text;
+  }
 
   accounts: Account[] = [];
   products: LoanProduct[] = [];

@@ -117,14 +117,15 @@ import { ThemeService } from '../core/theme.service';
     </div>
   </div>`,
   styles: [`
-    /* The count that sits on the Notifications link, so a customer sees it without opening the page. */
+    /* The count that sits on the Notifications link, so a customer sees it without opening the page.
+       The ink follows the theme: the danger fill is pale in the dark theme, where white on it is 2.8:1. */
     .sidebar nav a .nav-count {
       margin-inline-start: auto;
       min-width: 20px;
       padding: 2px 6px;
       border-radius: 999px;
       background: var(--danger);
-      color: #fff;
+      color: var(--on-danger);
       font-size: .68rem;
       font-weight: 700;
       line-height: 1.4;

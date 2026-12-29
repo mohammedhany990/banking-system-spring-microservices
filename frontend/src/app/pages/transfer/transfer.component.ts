@@ -100,7 +100,7 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
         <span class="muted" *ngIf="s.status === 'FAILED'"> · {{ 'scheduled.failedBecause' | t }} {{ reasonKey(s.failureReason) | t }}</span>
       </span>
       <span>
-        <span class="badge" [class.off]="s.status !== 'EXECUTED'">{{ s.status | label:'scheduledStatus' }}</span>
+        <span class="badge" [class.off]="s.status !== 'EXECUTED' && s.status !== 'PENDING'" [class.muted]="s.status === 'PENDING'">{{ s.status | label:'scheduledStatus' }}</span>
         <button class="link" *ngIf="s.status === 'SCHEDULED'" (click)="cancelScheduled(s.id)">{{ 'scheduled.cancel' | t }}</button>
       </span>
     </div>

@@ -61,7 +61,7 @@ import { NoticeComponent } from '../../core/notice.component';
               <div class="muted" *ngIf="tx.source">{{ tx.source | label:'txnSource' }} · {{ tx.sourceReference }}</div>
             </td>
             <td [class.neg]="!isCredit(tx)"><span class="amount-cell">{{ tx.amount | money:(isCredit(tx) ? '+' : '-') }}</span></td>
-            <td><span class="badge" [class.off]="tx.transactionStatus !== 'COMPLETED'">{{ tx.transactionStatus | label:'txnStatus' }}</span></td>
+            <td><span class="badge" [class.off]="tx.transactionStatus !== 'COMPLETED' && tx.transactionStatus !== 'PENDING'" [class.muted]="tx.transactionStatus === 'PENDING'">{{ tx.transactionStatus | label:'txnStatus' }}</span></td>
           </tr>
         </tbody>
       </table>
