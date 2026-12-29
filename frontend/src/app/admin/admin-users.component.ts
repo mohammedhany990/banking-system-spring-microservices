@@ -18,12 +18,13 @@ import { NoticeComponent } from '../core/notice.component';
     <label>{{ 'adm.search' | t }}
       <input [(ngModel)]="search" name="search" [placeholder]="'adm.searchHint' | t" (keyup.enter)="run()">
     </label>
+    <label>{{ 'adm.reason' | t }}<input [(ngModel)]="reason" name="reason" [placeholder]="'adm.reasonHint' | t"></label>
     <button class="action" (click)="run()">{{ 'adm.search' | t }}</button>
 
     <table class="table" *ngIf="users.length > 0">
       <thead><tr>
         <th>{{ 'adm.name' | t }}</th><th>{{ 'adm.username' | t }}</th><th>{{ 'adm.email' | t }}</th>
-        <th>{{ 'adm.role' | t }}</th><th>{{ 'adm.status' | t }}</th><th></th>
+        <th>{{ 'adm.role' | t }}</th><th>{{ 'adm.status' | t }}</th><th>{{ 'common.actions' | t }}</th>
       </tr></thead>
       <tbody>
         <tr *ngFor="let u of users">
@@ -33,21 +34,26 @@ import { NoticeComponent } from '../core/notice.component';
           <td><span class="badge">{{ u.role }}</span></td>
           <td><span class="badge" [class.off]="!u.active">{{ (u.active ? 'adm.on' : 'adm.off') | t }}</span></td>
           <td>
-            <select [(ngModel)]="roles[u.id]" [name]="'role' + u.id">
-              <option value="CUSTOMER">CUSTOMER</option>
-              <option value="ADMIN">ADMIN</option>
-            </select>
-            <button class="action" (click)="saveRole(u.id)">{{ 'adm.saveRole' | t }}</button>
-            <button class="action danger" (click)="toggleActive(u)">{{ (u.active ? 'adm.suspend' : 'adm.reactivate') | t }}</button>
+            <div class="row-actions">
+              <select class="role-select" [(ngModel)]="roles[u.id]" [name]="'role' + u.id">
+                <option value="CUSTOMER">CUSTOMER</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+              <button class="action" (click)="saveRole(u.id)">{{ 'adm.saveRole' | t }}</button>
+              <button class="action danger" (click)="toggleActive(u)">{{ (u.active ? 'adm.suspend' : 'adm.reactivate') | t }}</button>
+            </div>
           </td>
         </tr>
       </tbody>
     </table>
     <p class="muted" *ngIf="users.length === 0">{{ 'adm.noResults' | t }}</p>
-    <label>{{ 'adm.reason' | t }}<input [(ngModel)]="reason" name="reason" [placeholder]="'adm.reasonHint' | t"></label>
     <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
     <app-notice kind="success" *ngIf="done">{{ done | t }}</app-notice>
-  </div>`
+  </div>`,
+  styles: [`
+    .row-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .row-actions select.role-select { width: auto; min-width: 120px; padding: 6px 8px; font-size: 13px; }
+  `]
 })
 export class AdminUsersComponent implements OnInit {
   private admin = inject(AdminService);
