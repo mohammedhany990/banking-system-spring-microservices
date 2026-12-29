@@ -145,6 +145,17 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(page.locator('tbody tr', { hasText: 'Accounts frozen' }).first()).toBeVisible();
   await shot(page, 'adm-05-audit');
 
+  // The same rows in Arabic. The sentence is composed where it is read, so the audit trail is not
+  // the one screen that stays English in an Arabic session.
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.goto('/admin/audit');
+  await expect(page.getByRole('heading', { name: 'سجل التدقيق' })).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('tbody tr').filter({ hasText: 'تسجيل الدخول من' }).first()).toBeVisible();
+  await expect(page.getByText('Signed in from')).toHaveCount(0);
+  await shot(page, 'adm-06-audit-arabic');
+  await page.getByRole('button', { name: 'English' }).click();
+
   // A customer cannot reach the admin area at all.
   await page.getByRole('button', { name: 'Sign out' }).click();
   await signIn(page, CUSTOMER.email, CUSTOMER.password);

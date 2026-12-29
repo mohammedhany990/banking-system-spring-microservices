@@ -701,6 +701,22 @@ const EN: Record<string, string> = {
   'bills.historyFailed': 'The bill payments could not be loaded.',
   'accounts.youHold': 'You already hold',
   'accounts.allTypesHeld': 'You already hold every type of account the bank opens here.',
+  // --- what an audit row did, said in the reader's language ---
+  'auditDetail.signed_in_from': 'Signed in from {0}',
+  'auditDetail.signed_out_device': 'Signed out {0}',
+  'auditDetail.other_sessions_signed_out': 'Signed out {0} other session(s)',
+  'auditDetail.no_account_for_email': 'No account uses that email',
+  'auditDetail.wrong_password': 'Wrong password',
+  'auditDetail.wrong_authenticator_code': 'Wrong authenticator code',
+  'auditDetail.authenticator_code_reused': 'Authenticator code already used',
+  'auditDetail.sign_in_refused': 'Sign-in refused',
+  'auditDetail.account_registered': 'Account registered',
+  'auditDetail.two_factor_enabled': 'Two-factor authentication enabled',
+  'auditDetail.two_factor_disabled': 'Two-factor authentication disabled',
+  'auditDetail.password_changed': 'Password changed',
+  'auditDetail.password_changed_sessions': 'Password changed, {0} other session(s) signed out',
+  'auditDetail.password_reset': 'Password reset',
+  'auditDetail.sign_in_address_changed': 'Sign-in address changed'
 };
 
 const AR: Record<string, string> = {
@@ -1401,6 +1417,22 @@ const AR: Record<string, string> = {
   'bills.historyFailed': 'تعذر تحميل سجل سداد الفواتير.',
   'accounts.youHold': 'لديك بالفعل',
   'accounts.allTypesHeld': 'لديك بالفعل كل أنواع الحسابات المتاحة هنا.',
+  // --- what an audit row did, said in the reader's language ---
+  'auditDetail.signed_in_from': 'تسجيل الدخول من {0}',
+  'auditDetail.signed_out_device': 'إنهاء جلسة {0}',
+  'auditDetail.other_sessions_signed_out': 'إنهاء {0} جلسة أخرى',
+  'auditDetail.no_account_for_email': 'لا يوجد حساب بهذا البريد',
+  'auditDetail.wrong_password': 'كلمة مرور خاطئة',
+  'auditDetail.wrong_authenticator_code': 'رمز تحقق خاطئ',
+  'auditDetail.authenticator_code_reused': 'رمز التحقق مستخدم من قبل',
+  'auditDetail.sign_in_refused': 'تم رفض الدخول',
+  'auditDetail.account_registered': 'تم فتح الحساب',
+  'auditDetail.two_factor_enabled': 'تم تشغيل التحقق بخطوتين',
+  'auditDetail.two_factor_disabled': 'تم إيقاف التحقق بخطوتين',
+  'auditDetail.password_changed': 'تم تغيير كلمة المرور',
+  'auditDetail.password_changed_sessions': 'تم تغيير كلمة المرور وإنهاء {0} جلسة أخرى',
+  'auditDetail.password_reset': 'تمت إعادة تعيين كلمة المرور',
+  'auditDetail.sign_in_address_changed': 'تم تغيير عنوان الدخول'
 };
 
 @Injectable({ providedIn: 'root' })
