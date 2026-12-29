@@ -47,6 +47,9 @@ import { NoticeComponent } from '../../core/notice.component';
           </label>
           <app-notice kind="info" *ngIf="needsTotp && !errorKey">{{ 'auth.login.totpHint' | t }}</app-notice>
           <app-notice kind="error" *ngIf="errorKey">{{ errorKey | t }}</app-notice>
+          <p class="muted center" *ngIf="confirmEmailWith">
+            <a [routerLink]="['/verify-email']" [queryParams]="{ email: confirmEmailWith }">{{ 'auth.login.confirmEmail' | t }}</a>
+          </p>
           <button type="submit" [disabled]="loading">{{ loading ? ('auth.login.loading' | t) : ('auth.login.submit' | t) }}</button>
         </form>
         <p class="muted center"><a routerLink="/forgot-password">{{ 'auth.forgotPassword' | t }}</a></p>
@@ -66,6 +69,7 @@ export class LoginComponent {
   needsTotp = false;
   loading = false;
   errorKey = '';
+  confirmEmailWith = '';
 
   submit() {
     this.loading = true;
@@ -89,6 +93,9 @@ export class LoginComponent {
           this.errorKey = 'auth.login.locked';
         } else if (code === 'NETWORK_THROTTLED' || code === 'TOO_MANY_REQUESTS') {
           this.errorKey = 'auth.login.networkThrottled';
+        } else if (code === 'EMAIL_NOT_VERIFIED') {
+          this.errorKey = 'auth.login.notVerified';
+          this.confirmEmailWith = this.email;
         } else if (code === 'INVALID_CREDENTIALS') {
           this.errorKey = 'auth.login.credentialsError';
         } else {

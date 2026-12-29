@@ -43,7 +43,8 @@ class UserServiceTotpTest {
     private final UserService service = new UserService(users, mock(JwtService.class), passwords,
             mock(AuthenticationManager.class), mock(RefreshTokenService.class), mock(SessionService.class),
             mock(SignInHistory.class), mock(SecurityNotice.class), totp, cipher,
-            mock(CustomerClient.class), audit, mock(SignInThrottle.class), mock(TotpReplayGuard.class));
+            mock(CustomerClient.class), audit, mock(SignInThrottle.class), mock(TotpReplayGuard.class),
+            mock(EmailVerificationService.class));
 
     private final User caller = User.builder().id(9L).username("journey").build();
     private final User account = User.builder()

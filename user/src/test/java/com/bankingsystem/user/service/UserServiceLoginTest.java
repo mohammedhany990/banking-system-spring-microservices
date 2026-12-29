@@ -50,10 +50,11 @@ class UserServiceLoginTest {
     private final SessionService sessions = mock(SessionService.class);
     private final SignInHistory history = mock(SignInHistory.class);
     private final SecurityNotice notices = mock(SecurityNotice.class);
+    private final EmailVerificationService verification = mock(EmailVerificationService.class);
 
     private final UserService service = new UserService(users, jwt, mock(BCryptPasswordEncoder.class), authentication,
             refreshTokens, sessions, history, notices, totp, cipher, mock(CustomerClient.class), audit, throttle,
-            replayGuard);
+            replayGuard, verification);
 
     private static final ClientDevice DEVICE = new ClientDevice("Chrome on Linux", "Africa/Cairo", "203.0.113.9");
 
@@ -151,6 +152,24 @@ class UserServiceLoginTest {
                 "Chrome on Linux");
     }
 
+    @Test
+    void anAccountThatNeverConfirmedItsEmailGetsNoSession() {
+        User unconfirmed = account(false);
+        unconfirmed.setEmailVerified(false);
+        when(users.findByEmailIgnoreCase("journey@example.com")).thenReturn(Optional.of(unconfirmed));
+        Authentication authenticated = mock(Authentication.class);
+        when(authenticated.getPrincipal()).thenReturn(unconfirmed);
+        when(authentication.authenticate(any())).thenReturn(authenticated);
+
+        assertThrows(com.bankingsystem.user.exception.EmailNotVerifiedException.class,
+                () -> service.login(request("journey@example.com", PASSWORD, null), DEVICE));
+
+        verify(sessions, never()).open(any(), any());
+        verify(refreshTokens, never()).issue(any(), any());
+        verify(jwt, never()).generateAccessToken(any(), any());
+        verify(audit).record(unconfirmed, "LOGIN_FAILED", "Email not verified");
+    }
+
     private void signedIn(User account) {
         when(users.findByEmailIgnoreCase("journey@example.com")).thenReturn(Optional.of(account));
         Authentication authenticated = mock(Authentication.class);
@@ -165,6 +184,7 @@ class UserServiceLoginTest {
                 .email("journey@example.com")
                 .password("a-hash")
                 .role(Role.CUSTOMER)
+                .emailVerified(true)
                 .totpEnabled(withTotp)
                 .totpSecret(withTotp ? "SECRET" : null)
                 .build();

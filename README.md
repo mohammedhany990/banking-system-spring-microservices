@@ -112,6 +112,7 @@ To set your own values, copy `.env.example` to `.env` and fill them in. Two rule
 | `INTERNAL_SERVICE_TOKEN` | The secret one service presents to another when it calls on the bank's own business. Empty means generate one. |
 | `INTERNAL_NOTIFICATION_TOKEN` | The secret a service presents when it asks the notification service to send an email. Empty means generate one. |
 | `TOTP_SECRET_KEY` | Encrypts the authenticator setup keys the user service stores. At least 32 characters; empty means generate one on first start, and changing it makes the enrolments already stored unreadable. |
+| `EMAIL_VERIFICATION_HASH_KEY` | Keys the hash of the six-digit code that confirms a new account's email. At least 32 characters; empty means generate one on first start. Its own secret on purpose: rotating it invalidates the codes in flight and nothing else. |
 | `ADMIN_USERNAME` / `ADMIN_EMAIL` | The administrator's login. The user service repairs the existing administrator to this on every boot. |
 | `ADMIN_PASSWORD` | Password of the administrator the user service seeds. The default is what this README documents and what the browser test signs in with. |
 | `REDIS_PASSWORD` | Redis, which holds the password-reset codes. |
@@ -125,9 +126,12 @@ To set your own values, copy `.env.example` to `.env` and fill them in. Two rule
 | Who | Sign in with | Password |
 |---|---|---|
 | Administrator (the back office at `/admin`) | `admin@admin.com` | `12345678` |
-| Customer | create one on `/register` | what you choose |
+| Customer | create one on `/register`, then confirm the code the bank emails | what you choose |
 
 A customer signs in with their email address and password; the sign-in screen asks for nothing else.
+Registering does not sign anyone in: the account is created waiting for its address to be confirmed,
+the code lands in Mailhog at http://localhost:8025, and the confirmation screen is what opens the
+session. Until then a sign-in with the right password is refused with `EMAIL_NOT_VERIFIED`.
 There is no username to remember, and no separate username field on the registration form.
 
 The administrator is seeded by the user service and **repaired on every boot**: if an administrator
@@ -137,7 +141,7 @@ different one; the values above are the defaults, and they are what the browser 
 
 Only three things answer on your machine: the app on 4200, the gateway on 8888, and the infrastructure on loopback addresses (`127.0.0.1`) so a database client can reach Postgres and nothing on the network can. The eight services publish no host ports at all; they are reachable by container name inside the compose network.
 
-Redis and RabbitMQ are part of the stack, not optional extras. Redis holds the six-digit password-reset code: ten-minute life, sixty-second resend cooldown, and five wrong attempts destroy it, all inside Lua scripts so two requests cannot race. The code itself is stored as a hash, not as the digits. RabbitMQ carries notification messages: the consumer retries three times with backoff and republishes to `notification.dlq` when it gives up, so a mail server that is down does not lose the in-app notification.
+Redis and RabbitMQ are part of the stack, not optional extras. Redis holds the six-digit codes: the one that confirms a new account's address, and the one that resets a password. ten-minute life, sixty-second resend cooldown, and five wrong attempts destroy it, all inside Lua scripts so two requests cannot race. The confirmation code has the same life and cooldown, five wrong guesses retire it, guesses are counted per account and per address, and a resend replaces the code it supersedes. Neither code is stored as digits: each is kept as a hash under its own secret. RabbitMQ carries notification messages: the consumer retries three times with backoff and republishes to `notification.dlq` when it gives up, so a mail server that is down does not lose the in-app notification.
 
 Once it is up:
 
@@ -150,7 +154,7 @@ Once it is up:
 | Mailhog | http://localhost:8025 |
 | RabbitMQ console | http://localhost:15672 |
 
-Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves the computer.
+Email is delivered by default, into MailHog rather than out of the machine: the code that confirms a new account's address, the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves the computer.
 
 There is one seeded account, the demo administrator: sign in with the email `admin@admin.com` and the password `12345678`. Sign-in takes an email address, never a username. The user service creates the administrator on first boot and repairs it to the configured values on every later boot, so changing `ADMIN_EMAIL` or `ADMIN_PASSWORD` in `.env` takes effect at the next start, unless another account already holds that address. No customer is seeded; register one from the app and open an account.
 
@@ -158,6 +162,7 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 
 **Accounts**
 
+- Register with a name, an email and a password, and get a six-digit code by email. Nothing is signed in until that code comes back: registering issues no access token, no refresh token and no cookie, and a sign-in with the right password on an unconfirmed address is refused. A wrong code, an expired code and too many guesses each answer with their own message; guesses are counted per account and per address, and a resend waits out its cooldown and replaces the code before it.
 - Open a savings or current account, one per type per customer.
 - A 17-digit account number (two-digit type prefix, fourteen random digits, Luhn check digit) with an Egyptian IBAN in the ISO 13616 form. The digits are drawn rather than counted up, so holding one number says nothing about the next.
 - A payer can check an account number before sending and get back a masked name, the last four digits and whether the account is active. The lookup is rate limited to twenty a minute, which costs a customer nothing and makes a sweep impractical.
@@ -257,6 +262,7 @@ There is one seeded account, the demo administrator: sign in with the email `adm
 - **The API documentation and the metrics scrape are closed at the edge.** Both answer 404 through the gateway unless a local run switches them on, and the switches are documented in [Developer endpoints](#developer-endpoints).
 - **Refresh tokens are stored hashed.** Thirty-two random bytes, SHA-256 hashed at rest, rotated on every use, with the replacement id recorded. Reusing a rotated token revokes every session on that account in its own transaction, so the revocation survives the rejection.
 - **Card PINs are hashed, never stored or returned.** A salted PBKDF2 hash with 120,000 iterations, compared in constant time. Three wrong attempts lock the PIN for fifteen minutes, and the counter commits in its own transaction so a refused request still counts.
+- **An account's email address is confirmed before it holds a session.** Registering creates the account unconfirmed and issues nothing; the only path to a session is the six-digit code from the email. Codes are kept as an HMAC-SHA256 hash with a ten-minute life and are never logged, five wrong guesses retire one, guesses are counted per account and per IP address, and the hash key is a secret of its own so rotating it invalidates codes and nothing else.
 - **Transfer codes are hashed per challenge.** A random salt per challenge and a SHA-256 of the code, so reading the table hands nobody a working code. One use, ten minutes, five attempts.
 - **Card payments are decided by the server.** `AuthorisationPolicy` reads the stored card and answers status, expiry, international use, per-payment limit, period limit, in that order, before any money moves. Hiding a control on the screen stops nothing.
 - **Roles are checked where the data is.** Admin-only operations (listing all accounts, cross-account transaction search, loan approval, cheque book and detail-change decisions, the full audit log) check `ADMIN` inside the service that owns the row.
@@ -324,14 +330,14 @@ A deployment that anyone can reach leaves both switched off. The front-end nginx
 ## Tests
 
 ```bash
-./mvnw clean verify        # 306 tests in 57 classes
+./mvnw clean verify        # 355 tests in 59 classes
 cd frontend && npm ci && npx ng build
 cd frontend && npx playwright test    # against a running stack
 ```
 
 The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the loan product rules (the bank's rate, and which product covers which amount and term), the loan status policy (overdue, back to active, paid off), a paid installment reading as paid, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the filter that keeps Swagger and the metrics scrape off the edge, the filter that decides the caller's address, the audit record's address parsing, the internal-call filter, TOTP against the RFC 6238 vector, the authenticator key's encryption and the password gate on 2FA changes, JWT claim round-tripping, customer access rules, request references and the support ticket service, the statement PDF (its endpoint, its layout, and the Arabic shaping that keeps the letters joined and the lines right to left), the admin endpoints refusing a customer's token in every service that has them, sign-in throttling, and the device session and sign-in history rules.
 
-The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application at the bank's own rate, admin approval with the payout landing in the account, an installment repaid from the customer's account, standing order, bill payment confirmed on screen, cheque book and support ticket requests, notifications, 2FA enrolment and login, the statement PDF download, the session list and sign-in history, the admin area's requests, customer files and audit log, dark theme, Arabic RTL, and phone viewports.
+The Playwright journey drives the running stack in Chromium: register, read the code out of the mailbox and confirm the address, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application at the bank's own rate, admin approval with the payout landing in the account, an installment repaid from the customer's account, standing order, bill payment confirmed on screen, cheque book and support ticket requests, notifications, 2FA enrolment and login, the statement PDF download, the session list and sign-in history, the admin area's requests, customer files and audit log, dark theme, Arabic RTL, and phone viewports. A second spec walks the confirmation step on its own: that registering alone opens no session, the wrong-code message, the resend cooldown and the code it replaces, and the session the right code opens, with the code step, the wrong-code error and the session captured in both languages, both themes and at desktop and phone widths.
 
 ## Project layout
 

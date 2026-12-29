@@ -8,17 +8,25 @@ import java.util.concurrent.ConcurrentHashMap;
 class InMemoryLoginAttemptStore implements LoginAttemptStore {
 
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
-    private Instant now = Instant.parse("2026-01-01T00:00:00Z");
+    private final MutableClock clock;
+
+    InMemoryLoginAttemptStore() {
+        this(new MutableClock(Instant.parse("2026-01-01T00:00:00Z")));
+    }
+
+    InMemoryLoginAttemptStore(MutableClock clock) {
+        this.clock = clock;
+    }
 
     void advance(Duration amount) {
-        now = now.plus(amount);
+        clock.advance(amount);
     }
 
     @Override
     public long increment(String key, Duration window) {
         Entry current = live(key);
         long attempts = current == null ? 1 : Long.parseLong(current.value) + 1;
-        entries.put(key, new Entry(Long.toString(attempts), current == null ? now.plus(window) : current.expiresAt));
+        entries.put(key, new Entry(Long.toString(attempts), current == null ? clock.instant().plus(window) : current.expiresAt));
         return attempts;
     }
 
@@ -35,7 +43,16 @@ class InMemoryLoginAttemptStore implements LoginAttemptStore {
 
     @Override
     public void remember(String key, String value, Duration ttl) {
-        entries.put(key, new Entry(value, now.plus(ttl)));
+        entries.put(key, new Entry(value, clock.instant().plus(ttl)));
+    }
+
+    @Override
+    public boolean rememberIfAbsent(String key, String value, Duration ttl) {
+        if (live(key) != null) {
+            return false;
+        }
+        entries.put(key, new Entry(value, clock.instant().plus(ttl)));
+        return true;
     }
 
     @Override
@@ -46,7 +63,7 @@ class InMemoryLoginAttemptStore implements LoginAttemptStore {
 
     private Entry live(String key) {
         Entry current = entries.get(key);
-        if (current != null && !current.expiresAt.isAfter(now)) {
+        if (current != null && !current.expiresAt.isAfter(clock.instant())) {
             entries.remove(key);
             return null;
         }

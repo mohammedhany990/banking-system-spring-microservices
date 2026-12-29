@@ -1,4 +1,5 @@
 import { test, expect, Page, request } from '@playwright/test';
+import { verifyEmailAddress } from './support/verification';
 
 /**
  * Stage 9 in a real browser: a customer asks for an account, an administrator decides it with a
@@ -38,6 +39,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   });
   expect(registered.ok()).toBeTruthy();
   const customerId: number = (await registered.json()).data.customerId;
+  await verifyEmailAddress(api, CUSTOMER.email);
 
   const signInAsCustomer = await api.post('/user-service/api/v1/auth/login', {
     data: { email: CUSTOMER.email, password: CUSTOMER.password, clientTimeZone: 'Africa/Cairo' },

@@ -12,5 +12,7 @@ public interface LoginAttemptStore {
 
     void remember(String key, String value, Duration ttl);
 
+    boolean rememberIfAbsent(String key, String value, Duration ttl);
+
     String recall(String key);
 }

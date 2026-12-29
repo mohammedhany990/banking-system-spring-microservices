@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { verificationCodeFromMail } from './support/verification';
 
 const appApi = '**/user-service/api/v1/auth';
 
@@ -77,6 +78,10 @@ test('an email longer than thirty characters can open an account and sign in wit
   await page.getByLabel('Password', { exact: true }).fill(password);
   await capture(page, testInfo, 'long-email-register');
   await page.getByRole('button', { name: 'Create account' }).click();
+  // The account is created waiting for its address; the code from the email is what opens it.
+  await expect(page.getByRole('heading', { name: 'Confirm your email' })).toBeVisible({ timeout: 60000 });
+  await page.getByLabel('Six-digit code').fill(await verificationCodeFromMail(email));
+  await page.getByRole('button', { name: 'Confirm and open my account' }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
 
   await page.getByRole('button', { name: 'Sign out' }).click();
