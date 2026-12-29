@@ -48,6 +48,12 @@ insert into users (id, full_name, username, email, password, role, customer_id, 
     (990001, 'Legacy Two Factor', 'legacytotp', 'legacytotp@example.com',
      '$2a$10$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ012345', 'CUSTOMER', 999999, true,
      'JBSWY3DPEHPK3PXP', true);
+
+insert into users (id, full_name, username, email, password, role, customer_id, active,
+                   totp_secret, totp_enabled) values
+    (990002, 'Legacy Spelled Role', 'legacyrole', 'legacyrole@example.com',
+     '$2a$10$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ012345', 'ROLE_CUSTOMER', 999998, true,
+     null, false);
 SQL
 
 psql_db bankaccount <<'SQL'

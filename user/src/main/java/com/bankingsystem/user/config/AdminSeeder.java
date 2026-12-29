@@ -7,6 +7,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
+
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
 import com.bankingsystem.user.repository.UserRepository;
@@ -49,7 +51,8 @@ public class AdminSeeder implements ApplicationRunner {
                 : adminUsername.trim();
         String configuredPassword = adminPassword == null || adminPassword.isBlank() ? "12345678" : adminPassword;
 
-        User existing = userRepository.findByRole(Role.ADMIN).stream().findFirst()
+        User existing = userRepository.findByRole(Role.ADMIN).stream()
+                .min(Comparator.comparing(User::getId))
                 .or(() -> userRepository.findByEmailIgnoreCase(configuredEmail))
                 .or(() -> userRepository.findByUsername(configuredUsername))
                 .orElse(null);

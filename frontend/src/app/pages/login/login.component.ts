@@ -71,7 +71,7 @@ export class LoginComponent {
     this.loading = true;
     this.errorKey = '';
     this.auth.login(this.email, this.password, this.totpCode || undefined).subscribe({
-      next: () => this.router.navigate(['/']),
+      next: session => this.router.navigate([session.world === 'OPERATOR' ? '/admin' : '/']),
       error: err => {
         this.loading = false;
         // The API answers with a stable code; the message is an English fallback for logs.

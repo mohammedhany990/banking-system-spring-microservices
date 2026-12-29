@@ -123,6 +123,67 @@ class JwtAuthFilterTest {
                 .doesNotContainKey("X-Internal-Service-Token");
     }
 
+    @Test
+    void aCustomerTokenIsRefusedOnAnOperatorRoute() {
+        Answer answer = call("/admin-service/api/v1/admin/summary", tokenWithRole("CUSTOMER"));
+
+        assertThat(answer.status).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(answer.reached).isFalse();
+    }
+
+    @Test
+    void anOperatorTokenIsRefusedOnACustomerRoute() {
+        Answer answer = call("/account-service/api/v1/accounts/1", tokenWithRole("ADMIN"));
+
+        assertThat(answer.status).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(answer.reached).isFalse();
+    }
+
+    @Test
+    void anOperatorTokenReachesTheOperatorRoute() {
+        Answer answer = call("/admin-service/api/v1/admin/summary", tokenWithRole("ADMIN"));
+
+        assertThat(answer.status).isNull();
+        assertThat(answer.reached).isTrue();
+    }
+
+    @Test
+    void aCustomerTokenReachesTheCustomerRoute() {
+        Answer answer = call("/account-service/api/v1/accounts/1", tokenWithRole("CUSTOMER"));
+
+        assertThat(answer.status).isNull();
+        assertThat(answer.reached).isTrue();
+    }
+
+    @Test
+    void bothWorldsReachSignIn() {
+        assertThat(call("/user-service/api/v1/auth/me", tokenWithRole("ADMIN")).reached).isTrue();
+        assertThat(call("/user-service/api/v1/auth/me", tokenWithRole("CUSTOMER")).reached).isTrue();
+    }
+
+    @Test
+    void theRefusalSaysWhichWorldTheSessionBelongsTo() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest
+                .get("/account-service/api/v1/accounts/1")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenWithRole("ADMIN"))
+                .build());
+
+        filter.filter(exchange, filtered -> Mono.empty()).block();
+
+        assertThat(exchange.getResponse().getBodyAsString().block())
+                .contains("OPERATOR_SESSION_ON_CUSTOMER_API")
+                .contains("customer API");
+    }
+
+    private String tokenWithRole(String role) {
+        return Jwts.builder()
+                .subject("world")
+                .claim("role", role)
+                .expiration(Date.from(Instant.now().plusSeconds(60)))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+    }
+
     private HttpHeaders forwardedHeaders(MockServerWebExchange exchange) {
         HttpHeaders[] seen = new HttpHeaders[1];
         GatewayFilterChain chain = filtered -> {
@@ -134,7 +195,15 @@ class JwtAuthFilterTest {
     }
 
     private Answer call(String path) {
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get(path).build());
+        return call(path, null);
+    }
+
+    private Answer call(String path, String token) {
+        MockServerHttpRequest.BodyBuilder builder = MockServerHttpRequest.get(path);
+        if (token != null) {
+            builder = builder.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        }
+        MockServerWebExchange exchange = MockServerWebExchange.from(builder.build());
         AtomicBoolean reached = new AtomicBoolean(false);
         GatewayFilterChain chain = new GatewayFilterChain() {
             @Override

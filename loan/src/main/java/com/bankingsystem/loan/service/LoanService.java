@@ -218,6 +218,11 @@ public class LoanService {
     }
 
     @Transactional
+    public List<LoanDto> getLoansOfCustomerForStaff(Long customerId) {
+        CallerIdentity.requireAdmin();
+        return withSchedules(loanRepository.findByCustomerId(customerId));
+    }
+
     public List<LoanDto> getLoansByStatus(String status) {
         CallerIdentity.requireAdmin();
         LoanStatus loanStatus;

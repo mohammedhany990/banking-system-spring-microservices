@@ -30,9 +30,6 @@ public final class CallerIdentity {
     }
 
     public static void requireOwnership(Long ownerCustomerId) {
-        if (isAdmin()) {
-            return;
-        }
         Long caller = customerId();
         if (caller == null || !caller.equals(ownerCustomerId)) {
             throw new ForbiddenOperationException("You do not have access to this account");
@@ -42,7 +39,7 @@ public final class CallerIdentity {
     /** The customer the caller acts for, or a failure when there is none. */
     public static Long requireCustomerId() {
         Long caller = customerId();
-        if (caller == null && !isAdmin()) {
+        if (caller == null) {
             throw new ForbiddenOperationException("Caller identity is required");
         }
         return caller;

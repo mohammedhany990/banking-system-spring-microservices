@@ -1,20 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { BehaviorSubject, EMPTY, Observable, map, tap } from "rxjs";
-import { ApiService, API } from './api.service';
+import { BehaviorSubject, EMPTY, Observable, map, tap } from 'rxjs';
+import { ApiService, API, ApiResponse } from './api.service';
 import { HttpClient } from '@angular/common/http';
 
-/**
- * The browser's own IANA time zone, sent with the sign-in so the session list can say roughly where
- * a device is. It is a reported fact, not a guess, and the service says unknown when it is missing.
- */
-function browserTimeZone(): string | undefined {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
-  } catch {
-    return undefined;
-  }
-}
+export type World = 'CUSTOMER' | 'OPERATOR';
+
+export const OPERATOR_ROLE = 'ADMIN';
+export const OPERATOR_SESSION_KEY = 'hb.operator.session';
 
 export interface LoginResponse {
   accessToken: string;
@@ -23,6 +16,7 @@ export interface LoginResponse {
   expiresInMs: number;
   username: string;
   role: string;
+  world: World;
   customerId: number;
   totpEnabled: boolean;
 }
@@ -38,6 +32,20 @@ export interface UserProfile {
   totpEnabled: boolean;
 }
 
+export interface OperatorSession {
+  accessToken: string;
+  refreshToken: string;
+  username: string;
+}
+
+function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private api = inject(ApiService);
@@ -47,7 +55,7 @@ export class AuthService {
   private profileSubject = new BehaviorSubject<UserProfile | null>(null);
   profile$ = this.profileSubject.asObservable();
 
-  get accessToken(): string | null {
+  get customerToken(): string | null {
     return localStorage.getItem('accessToken');
   }
 
@@ -56,11 +64,7 @@ export class AuthService {
   }
 
   get isLoggedIn(): boolean {
-    return !!this.accessToken;
-  }
-
-  get role(): string | null {
-    return localStorage.getItem('role');
+    return !!this.customerToken;
   }
 
   get customerId(): number | null {
@@ -68,14 +72,27 @@ export class AuthService {
     return id ? Number(id) : null;
   }
 
+  get operatorSession(): OperatorSession | null {
+    const raw = localStorage.getItem(OPERATOR_SESSION_KEY);
+    if (!raw) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(raw) as OperatorSession;
+      return parsed && parsed.accessToken ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  get operatorToken(): string | null {
+    return this.operatorSession?.accessToken ?? null;
+  }
+
   register(fullName: string, email: string, password: string, language?: string) {
     return this.api.post<UserProfile>('/user-service/api/v1/auth/register', { fullName, email, password, language });
   }
 
-  /**
-   * The language the bank writes to this customer in. It is what the next email is written in, so
-   * switching the app to Arabic is also a statement about the post.
-   */
   saveLanguagePreference(language: string): Observable<unknown> {
     const id = this.customerId;
     if (!id) {
@@ -92,20 +109,21 @@ export class AuthService {
     return this.api.post<void>('/user-service/api/v1/auth/reset-password', { email, code, newPassword });
   }
 
-  login(email: string, password: string, totpCode?: string) {
-    return this.http.post<{ success: boolean; message: string; data: LoginResponse }>(
+  login(email: string, password: string, totpCode?: string): Observable<LoginResponse> {
+    return this.http.post<ApiResponse<LoginResponse>>(
       `${API}/user-service/api/v1/auth/login`,
       { email, password, totpCode, clientTimeZone: browserTimeZone() }).pipe(
       tap(r => {
         if (r.success && r.data) {
           this.store(r.data);
         }
-      })
+      }),
+      map(r => r.data)
     );
   }
 
   refresh(): Observable<LoginResponse> {
-    return this.http.post<{ success: boolean; message: string; data: LoginResponse }>(
+    return this.http.post<ApiResponse<LoginResponse>>(
       `${API}/user-service/api/v1/auth/refresh`, { refreshToken: this.refreshToken }).pipe(
       tap(r => {
         if (r.success && r.data) {
@@ -116,27 +134,56 @@ export class AuthService {
     );
   }
 
-  loadProfile() {
+  loadProfile(): Observable<UserProfile> {
     return this.api.get<UserProfile>('/user-service/api/v1/auth/me').pipe(
       tap(p => this.profileSubject.next(p))
     );
   }
 
-  logout() {
+  loadOperatorProfile(): Observable<UserProfile> {
+    const token = this.operatorToken;
+    if (!token) {
+      return EMPTY;
+    }
+    return this.http.get<ApiResponse<UserProfile>>(`${API}/user-service/api/v1/auth/me`,
+      { headers: { Authorization: `Bearer ${token}` } }).pipe(map(r => r.data));
+  }
+
+  logout(world: World = 'CUSTOMER') {
+    if (world === 'OPERATOR') {
+      const session = this.operatorSession;
+      if (session) {
+        this.http.post(`${API}/user-service/api/v1/auth/logout`, { refreshToken: session.refreshToken })
+          .subscribe({ error: () => {} });
+      }
+      localStorage.removeItem(OPERATOR_SESSION_KEY);
+      this.router.navigate(['/admin/login']);
+      return;
+    }
     const rt = this.refreshToken;
     if (rt) {
-      this.api.post<unknown>('/user-service/api/v1/auth/logout', { refreshToken: rt }).subscribe({ error: () => {} });
+      this.http.post(`${API}/user-service/api/v1/auth/logout`, { refreshToken: rt }).subscribe({ error: () => {} });
     }
-    localStorage.clear();
+    ['accessToken', 'refreshToken', 'username', 'role', 'customerId', 'world'].forEach(key => localStorage.removeItem(key));
     this.profileSubject.next(null);
     this.router.navigate(['/login']);
   }
 
   private store(data: LoginResponse) {
+    if (data.world === 'OPERATOR') {
+      const session: OperatorSession = {
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        username: data.username,
+      };
+      localStorage.setItem(OPERATOR_SESSION_KEY, JSON.stringify(session));
+      return;
+    }
     localStorage.setItem('accessToken', data.accessToken);
     localStorage.setItem('refreshToken', data.refreshToken);
     localStorage.setItem('username', data.username);
     localStorage.setItem('role', data.role);
+    localStorage.setItem('world', 'CUSTOMER');
     if (data.customerId != null) {
       localStorage.setItem('customerId', String(data.customerId));
     }

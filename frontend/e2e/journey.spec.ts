@@ -711,7 +711,8 @@ test('complete banking journey', async ({ page }) => {
       headers: { Authorization: `Bearer ${adminToken}` },
       data: { amount: 5 }
     });
-    expect(byAdmin.ok()).toBeTruthy();
+    expect(byAdmin.status()).toBe(403);
+    expect(await byAdmin.text()).toContain('OPERATOR_SESSION_ON_CUSTOMER_API');
 
     // and a normal transfer to that customer still goes through (the code is proved in 5g, so it
     // is off here: this step is about the credit path)
@@ -1014,7 +1015,7 @@ test('complete banking journey', async ({ page }) => {
 
   const myChanges = await (await requestsApi.get('/customer-service/api/v1/details-changes')).json();
   const approvedChange = await adminApi.put(
-    '/customer-service/api/v1/details-changes/' + myChanges.data[0].id + '/approve');
+    '/customer-service/api/v1/admin/details-changes/' + myChanges.data[0].id + '/approve');
   expect(approvedChange.status()).toBe(200);
 
   // An approved change is the only way the address moves, and it moves in one place: the sign-in

@@ -104,6 +104,11 @@ public class CardService {
     }
 
     @Transactional(readOnly = true)
+    public List<CardDto> getCardsOfAccountForStaff(Long accountId) {
+        getAccountOrThrow(accountId);
+        return cardRepository.findByAccountId(accountId).stream().map(this::masked).toList();
+    }
+
     public List<CardDto> getCardsByAccountId(Long accountId) {
         AccountDto account = getAccountOrThrow(accountId);
         CallerIdentity.requireOwnership(account.getCustomerId());

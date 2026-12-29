@@ -136,6 +136,12 @@ expect "no second administrator appeared" userdb \
     "select count(*) from users where role = 'ADMIN'" "1"
 expect "no administrator still logs in with the old username" userdb \
     "select count(*) from users where username = 'admin' or email = 'admin@banking.local'" "0"
+expect "every existing person is still a customer" userdb \
+    "select count(*) from users where id in (990001, 990002) and role = 'CUSTOMER'" "2"
+expect "an old spelling of the role was read as a customer" userdb \
+    "select count(*) from users where username = 'legacyrole' and role = 'CUSTOMER'" "1"
+expect "nobody but the administrator is an operator" userdb \
+    "select count(*) from users where role not in ('ADMIN', 'CUSTOMER')" "0"
 
 if [ "$failures" -ne 0 ]; then
     echo "Migration proof failed with $failures problem(s)"

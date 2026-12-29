@@ -1,0 +1,170 @@
+import { test, expect, Page, request } from '@playwright/test';
+
+const RUN = Date.now().toString(36);
+const OPERATOR = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
+const DESKTOP = { width: 1280, height: 800 };
+const PHONE = { width: 390, height: 844 };
+const BASE = process.env.BASE_URL || 'http://localhost:4200';
+
+function customer(prefix: string) {
+  return {
+    fullName: `${prefix} Separation`,
+    email: `sep${prefix.toLowerCase()}${RUN}@example.com`,
+    password: 'Sep!23456',
+  };
+}
+
+async function shot(page: Page, name: string) {
+  await page.screenshot({ path: `e2e/screenshots/${name}.png`, fullPage: true });
+}
+
+async function look(page: Page, lang: 'en' | 'ar', theme: 'light' | 'dark') {
+  await page.evaluate(([l, t]) => {
+    localStorage.setItem('lang', l);
+    localStorage.setItem('hb-theme', t);
+  }, [lang, theme]);
+  await page.reload();
+}
+
+test('the two worlds refuse each other at the API, and the login says which world a session is', async () => {
+  const api = await request.newContext({ baseURL: BASE });
+  const person = customer('Api');
+
+  const registered = await api.post('/user-service/api/v1/auth/register', {
+    data: { fullName: person.fullName, email: person.email, password: person.password },
+  });
+  expect(registered.ok(), await registered.text()).toBeTruthy();
+  const customerId: number = (await registered.json()).data.customerId;
+
+  const customerSignIn = await api.post('/user-service/api/v1/auth/login', {
+    data: { email: person.email, password: person.password, clientTimeZone: 'Africa/Cairo' },
+  });
+  const customerLogin = await customerSignIn.json();
+  expect(customerLogin.data.world, JSON.stringify(customerLogin)).toBe('CUSTOMER');
+  const customerToken = customerLogin.data.accessToken;
+
+  const operatorSignIn = await api.post('/user-service/api/v1/auth/login', {
+    data: { email: OPERATOR.email, password: OPERATOR.password, clientTimeZone: 'Africa/Cairo' },
+  });
+  const operatorLogin = await operatorSignIn.json();
+  expect(operatorLogin.data.world, JSON.stringify(operatorLogin)).toBe('OPERATOR');
+  const operatorToken = operatorLogin.data.accessToken;
+
+  const customerOnOperator = await api.get('/admin-service/api/v1/admin/summary', {
+    headers: { Authorization: `Bearer ${customerToken}` },
+  });
+  const customerOnOperatorBody = await customerOnOperator.text();
+  expect(customerOnOperator.status(), customerOnOperatorBody).toBe(403);
+  expect(customerOnOperatorBody).toContain('CUSTOMER_SESSION_ON_OPERATOR_API');
+  expect(customerOnOperatorBody).toContain('operations console');
+
+  const operatorOnCustomer = await api.get(`/account-service/api/v1/accounts/customer/${customerId}`, {
+    headers: { Authorization: `Bearer ${operatorToken}` },
+  });
+  const operatorOnCustomerBody = await operatorOnCustomer.text();
+  expect(operatorOnCustomer.status(), operatorOnCustomerBody).toBe(403);
+  expect(operatorOnCustomerBody).toContain('OPERATOR_SESSION_ON_CUSTOMER_API');
+
+  const operatorQueue = await api.get('/admin-service/api/v1/admin/account-requests', {
+    headers: { Authorization: `Bearer ${operatorToken}` },
+  });
+  expect(operatorQueue.status(), await operatorQueue.text()).toBe(200);
+
+  const customerAccounts = await api.get(`/account-service/api/v1/accounts/customer/${customerId}`, {
+    headers: { Authorization: `Bearer ${customerToken}` },
+  });
+  expect(customerAccounts.status(), await customerAccounts.text()).toBe(200);
+
+  await api.dispose();
+});
+
+test('a customer never reaches an operations screen', async ({ page }) => {
+  const api = await request.newContext({ baseURL: BASE });
+  const person = customer('Browser');
+  await api.post('/user-service/api/v1/auth/register', {
+    data: { fullName: person.fullName, email: person.email, password: person.password },
+  });
+  await api.dispose();
+
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(person.email);
+  await page.getByLabel('Password', { exact: true }).fill(person.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('.sidebar')).toBeVisible();
+  await expect(page.locator('.admin-nav')).toHaveCount(0);
+  await expect(page.locator('a[href="/admin"]')).toHaveCount(0);
+
+  await page.goto('/admin');
+  await page.waitForURL(url => !url.pathname.startsWith('/admin'));
+  await expect(page.locator('.admin-nav')).toHaveCount(0);
+  await expect(page.locator('.sidebar')).toBeVisible();
+
+  await page.goto('/admin/customers');
+  await page.waitForURL(url => !url.pathname.startsWith('/admin'));
+  await expect(page.locator('.admin-nav')).toHaveCount(0);
+
+  for (const lang of ['en', 'ar'] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      for (const size of [{ name: 'desktop', viewport: DESKTOP }, { name: 'phone', viewport: PHONE }]) {
+        await page.setViewportSize(size.viewport);
+        await look(page, lang, theme);
+        await page.goto('/accounts');
+        await expect(page.getByRole('heading', { name: /Accounts|الحسابات/ })).toBeVisible();
+        if (lang === 'ar') {
+          const text = await page.locator('main').innerText();
+          expect(text, 'Arabic must not switch to Eastern Arabic digits').not.toMatch(/[٠-٩]/);
+        }
+        await shot(page, `sep-customer-${lang}-${theme}-${size.name}`);
+      }
+    }
+  }
+});
+
+test('an operator sees only the operations console', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/admin/login');
+  await page.getByLabel('Email').fill(OPERATOR.email);
+  await page.getByLabel('Password', { exact: true }).fill(OPERATOR.password);
+  await page.getByRole('button', { name: 'Sign in to operations' }).click();
+  await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('.admin-nav')).toBeVisible();
+  await expect(page.locator('.sidebar')).toHaveCount(0);
+
+  await page.goto('/');
+  await page.waitForURL(url => url.pathname.startsWith('/admin'));
+  await expect(page.locator('.sidebar')).toHaveCount(0);
+
+  await page.goto('/accounts');
+  await page.waitForURL(url => url.pathname.startsWith('/admin'));
+  await expect(page.locator('.admin-nav')).toBeVisible();
+
+  const bar = await page.evaluate(() => {
+    const header = document.querySelector('.admin-bar') as HTMLElement;
+    const buttons = Array.from(header.querySelectorAll('.bar-btn')) as HTMLElement[];
+    const language = buttons.find(b => /العربية|English/.test(b.textContent || ''));
+    return {
+      overflow: header.scrollWidth - header.clientWidth,
+      height: Math.round(header.getBoundingClientRect().height),
+      language: Math.round(language ? language.getBoundingClientRect().width : -1),
+    };
+  });
+  expect(bar.overflow, 'the operations header must fit the screen').toBeLessThanOrEqual(1);
+  expect(bar.language, 'the language button must not take the header').toBeLessThan(200);
+  expect(bar.height, 'the operations header is one line').toBeLessThan(80);
+
+  for (const lang of ['en', 'ar'] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      for (const size of [{ name: 'desktop', viewport: DESKTOP }, { name: 'phone', viewport: PHONE }]) {
+        await page.setViewportSize(size.viewport);
+        await look(page, lang, theme);
+        await expect(page.getByRole('heading', { name: /Administration|الإدارة/ })).toBeVisible();
+        if (lang === 'ar') {
+          const text = await page.locator('.admin-body').innerText();
+          expect(text, 'Arabic must not switch to Eastern Arabic digits').not.toMatch(/[٠-٩]/);
+        }
+        await shot(page, `sep-operator-${lang}-${theme}-${size.name}`);
+      }
+    }
+  }
+});

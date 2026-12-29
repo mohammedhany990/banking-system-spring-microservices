@@ -32,7 +32,7 @@ public class AdminLoanService {
     @Transactional(readOnly = true)
     public List<LoanDto> ofCustomer(Long customerId) {
         CallerIdentity.requireAdmin();
-        return loanService.getLoansByCustomerId(customerId);
+        return loanService.getLoansOfCustomerForStaff(customerId);
     }
 
     @Transactional

@@ -36,7 +36,7 @@ public final class CallerIdentity {
     }
 
     public static void requireOwnership(Long ownerCustomerId) {
-        if (isAdmin() || isService()) {
+        if (isService()) {
             return;
         }
         Long caller = customerId();

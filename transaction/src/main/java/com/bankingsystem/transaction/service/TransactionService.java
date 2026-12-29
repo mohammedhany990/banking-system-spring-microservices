@@ -484,6 +484,16 @@ public class TransactionService {
      * The account's transactions, narrowed by what the person asked for: a period, a type, an
      * amount range, or a word that appears in the description or the reference.
      */
+    public PageResponse<TransactionResponse> searchAccountHistoryForStaff(Long accountId, int page, int size) {
+        AccountDto account = getAccountOrThrow(accountId);
+        PageRequest pageable = PageRequest.of(page, Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "transactionDate"));
+        Page<TransactionResponse> found = transactionRepository.findAll(matching(accountId, null, null, null, null, null, null), pageable)
+                .map(t -> buildResponse(t, null, account.getAccountNumber(), null, null));
+        return new PageResponse<>(found.getContent(), found.getNumber(), found.getSize(),
+                found.getTotalElements(), found.getTotalPages());
+    }
+
     public PageResponse<TransactionResponse> searchAccountHistory(Long accountId, LocalDateTime from, LocalDateTime to,
             TransactionType type, BigDecimal minAmount, BigDecimal maxAmount, String search,
             int page, int size) {
