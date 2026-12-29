@@ -1041,7 +1041,7 @@ test('complete banking journey', async ({ page }) => {
 
   const myCheques = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
   const approvedCheque = await adminApi.put(
-    '/customer-service/api/v1/cheque-book-requests/' + myCheques.data[0].id + '/approve');
+    '/customer-service/api/v1/admin/cheque-book-requests/' + myCheques.data[0].id + '/approve');
   expect(approvedCheque.status()).toBe(200);
   await page.reload();
   await expect(detailsPanel.locator('.table tbody tr').first()).toContainText('Approved');
