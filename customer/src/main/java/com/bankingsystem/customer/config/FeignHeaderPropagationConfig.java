@@ -8,6 +8,8 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.bankingsystem.contract.WorldPolicy;
+import com.bankingsystem.security.AuthenticatedCaller;
+import com.bankingsystem.security.CallerContext;
 import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.security.InternalCallToken;
 
@@ -33,7 +35,8 @@ public class FeignHeaderPropagationConfig {
     @Bean
     public RequestInterceptor forwardedIdentityHeaders() {
         return template -> {
-            boolean bankOnly = "notification-service".equals(template.feignTarget().name());
+            boolean bankOnly = "notification-service".equals(template.feignTarget().name())
+                    || InternalCall.ROLE.equals(actingAs());
             boolean internal = WorldPolicy.isInternalPath(template.path());
             if (!internal && !bankOnly) {
                 var attributes = RequestContextHolder.getRequestAttributes();
@@ -50,5 +53,10 @@ public class FeignHeaderPropagationConfig {
                 template.header(InternalCall.HEADER, internalToken);
             }
         };
+    }
+
+    private static String actingAs() {
+        AuthenticatedCaller caller = CallerContext.current();
+        return caller == null ? null : caller.role();
     }
 }
