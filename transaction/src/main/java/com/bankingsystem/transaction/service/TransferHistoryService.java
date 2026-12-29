@@ -16,6 +16,7 @@ import com.bankingsystem.transaction.entity.Transaction;
 import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.TransactionRepository;
+import com.bankingsystem.transaction.helper.AccountMask;
 
 import lombok.RequiredArgsConstructor;
 
@@ -60,6 +61,6 @@ public class TransferHistoryService {
     }
 
     private String masked(String accountNumber) {
-        return accountNumber == null ? null : "****" + accountNumber.substring(Math.max(0, accountNumber.length() - 4));
+        return accountNumber == null ? null : AccountMask.of(accountNumber);
     }
 }

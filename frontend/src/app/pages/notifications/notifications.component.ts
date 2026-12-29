@@ -18,7 +18,7 @@ import { NoticeComponent } from '../../core/notice.component';
   </app-notice>
   <div class="panel" *ngIf="notifications.length > 0">
     <div class="row-between">
-      <span class="muted">{{ unread }} {{ 'notifications.unread' | t }}</span>
+      <span class="muted">{{ unreadLabel() }}</span>
       <button class="link" *ngIf="unread > 0" (click)="markAllRead()">{{ 'notifications.markAllRead' | t }}</button>
     </div>
   </div>
@@ -28,7 +28,7 @@ import { NoticeComponent } from '../../core/notice.component';
         <strong>{{ title(n) }}</strong>
         <div class="muted small-text">{{ n.createdAt | localDate:'datetime' }}</div>
         <p>{{ body(n) }}</p>
-        <p class="neg small-text" *ngIf="reasonLine(n)">{{ 'notifications.reason' | t }}: {{ reasonLine(n) }}</p>
+        <p class="neg small-text" *ngIf="reasonLine(n)">{{ noteLabel(n) | t }}: {{ reasonLine(n) }}</p>
       </div>
       <button class="link" *ngIf="!n.read" (click)="markRead(n.id)">{{ 'notifications.markRead' | t }}</button>
     </div>
@@ -108,6 +108,29 @@ export class NotificationsComponent implements OnInit {
    * Why the payment behind the notice failed, in the reader's language. The server sends the
    * same stable code every other answer uses, and the screen owns the sentence.
    */
+  /**
+   * Whether the line under the sentence is the bank's reason code or a note the operator typed. A
+   * note is his words, so the label says whose they are; a code is the bank's, and is translated.
+   */
+  noteLabel(n: AppNotification): string {
+    const words = n.params && n.params['reason'] ? String(n.params['reason']).trim() : '';
+    return words ? 'notifications.operatorNote' : 'notifications.reason';
+  }
+
+  /** The unread count. Arabic counts change the noun with the number, so the sentence is picked by it. */
+  unreadLabel(): string {
+    const n = this.unread;
+    if (this.translate.lang === 'en') {
+      return `${n} ${this.translate.t('notifications.unread')}`;
+    }
+    const key = n === 0 ? 'notifications.unread.none'
+      : n === 1 ? 'notifications.unread.one'
+      : n === 2 ? 'notifications.unread.two'
+      : n <= 10 ? 'notifications.unread.few'
+      : 'notifications.unread.many';
+    return this.translate.t(key).replace('{0}', String(n));
+  }
+
   /**
    * The reason on a notice, on its own line. It is a different voice from the bank's sentence - the
    * operator wrote it - so it never runs on from the sentence in the same paragraph.

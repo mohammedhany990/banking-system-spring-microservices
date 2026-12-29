@@ -14,6 +14,7 @@ import com.bankingsystem.transaction.helper.BankClock;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.ScheduledTransferRepository;
 import com.bankingsystem.transaction.repository.StandingOrderRepository;
+import com.bankingsystem.transaction.helper.AccountMask;
 
 import lombok.RequiredArgsConstructor;
 
@@ -65,6 +66,6 @@ public class UpcomingPaymentService {
 
     private String mask(String accountNumber) {
         return accountNumber == null ? null
-                : "****" + accountNumber.substring(Math.max(0, accountNumber.length() - 4));
+                : AccountMask.of(accountNumber);
     }
 }

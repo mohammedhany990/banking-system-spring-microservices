@@ -176,6 +176,8 @@ public class AccountApplicationService {
                     "Approved the " + saved.getAccountType() + " account application and opened account "
                             + account.getAccountNumber(),
                     "account_application_approved", saved.getAccountType().name(), note);
+            // The full account number is printed here on purpose: telling the customer his new number is
+            // the whole point of this notice. Every other notice masks it, through AccountMask.
             notifyCustomer(saved.getCustomerId(), "Your account is ready", MessageFormat.format(
                     NOTIFICATION_APPROVED, saved.getFullName(), saved.getAccountType(), account.getAccountNumber()),
                     "APPLICATION_APPROVED",

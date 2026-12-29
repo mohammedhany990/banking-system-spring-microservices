@@ -33,6 +33,7 @@ import com.bankingsystem.transaction.helper.BankMoney;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.LedgerEntryRepository;
 import com.bankingsystem.transaction.repository.TransactionRepository;
+import com.bankingsystem.transaction.helper.AccountMask;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -315,7 +316,7 @@ public class TellerDepositService {
         if (accountNumber == null || accountNumber.length() <= 4) {
             return accountNumber;
         }
-        return "****" + accountNumber.substring(accountNumber.length() - 4);
+        return AccountMask.of(accountNumber);
     }
 
     private <T> T asBank(java.util.function.Supplier<T> work) {

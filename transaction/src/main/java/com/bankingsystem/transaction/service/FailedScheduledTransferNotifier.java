@@ -14,6 +14,7 @@ import com.bankingsystem.transaction.client.CustomerClient;
 import com.bankingsystem.transaction.client.NotificationClient;
 import com.bankingsystem.transaction.dto.CreateNotificationDto;
 import com.bankingsystem.transaction.dto.CustomerDto;
+import com.bankingsystem.transaction.helper.AccountMask;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -87,7 +88,7 @@ public class FailedScheduledTransferNotifier {
         if (accountNumber == null || accountNumber.length() <= 4) {
             return "your account";
         }
-        return "account ****" + accountNumber.substring(accountNumber.length() - 4);
+        return "account " + AccountMask.of(accountNumber);
     }
 
     private CustomerDto customer(Long customerId) {
