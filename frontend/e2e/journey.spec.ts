@@ -518,17 +518,17 @@ test('complete banking journey', async ({ page }) => {
   // agreeing with the balance the account actually holds. The 500 the journey keeps for later steps
   // is left alone: this posts its own deposit and reverses that one.
   const acctId = Number((firstAcctHref || '').split('/').pop());
-  const adminApi = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
-  const adminBearer = await adminTokenFor(adminApi);
-  const postedForReversal = await adminApi.post('/transaction-service/api/v1/admin/teller/deposits', {
-    headers: { Authorization: `Bearer ${adminBearer}` },
+  const reversalApi = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
+  const reversalBearer = await adminTokenFor(reversalApi);
+  const postedForReversal = await reversalApi.post('/transaction-service/api/v1/admin/teller/deposits', {
+    headers: { Authorization: `Bearer ${reversalBearer}` },
     data: { accountId: acctId, amount: 300, source: 'CASH', reference: 'BR-REV-1', narration: '' },
   });
   expect(postedForReversal.status(), await postedForReversal.text()).toBe(200);
-  const reversal = await adminApi.post(
+  const reversal = await reversalApi.post(
     '/transaction-service/api/v1/admin/teller/deposits/'
       + (await postedForReversal.json()).data.transactionId + '/reversal',
-    { headers: { Authorization: `Bearer ${adminBearer}` }, data: { reason: 'Posted to the wrong account' } });
+    { headers: { Authorization: `Bearer ${reversalBearer}` }, data: { reason: 'Posted to the wrong account' } });
   expect(reversal.status(), await reversal.text()).toBe(200);
 
   const customerApi = await apiAs(page);
@@ -542,7 +542,7 @@ test('complete banking journey', async ({ page }) => {
     (row: { type?: string; status?: string }) => row.type === 'DEPOSIT_REVERSAL');
   expect(reversedRow, 'the reversal is on the statement as its own row').toBeTruthy();
   await customerApi.dispose();
-  await adminApi.dispose();
+  await reversalApi.dispose();
 
   await page.goto('/transfer');
 
