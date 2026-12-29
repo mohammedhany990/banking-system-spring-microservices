@@ -420,8 +420,11 @@ test('complete banking journey', async ({ page }) => {
     baseURL: process.env.BASE_URL || 'http://localhost:4200',
   });
   const tellerPage = await adminContext.newPage();
-  await tellerPage.goto('/login');
-  await signIn(tellerPage, ADMIN.email, ADMIN.password);
+  await tellerPage.goto('/admin/login');
+  await tellerPage.getByLabel('Email').fill(ADMIN.email);
+  await tellerPage.getByLabel('Password', { exact: true }).fill(ADMIN.password);
+  await tellerPage.getByRole('button', { name: 'Sign in to operations' }).click();
+  await expect(tellerPage.getByRole('heading', { name: 'Administration' })).toBeVisible({ timeout: 60000 });
   await tellerPage.goto('/admin/teller');
   await expect(tellerPage.getByRole('heading', { name: 'Teller operations' })).toBeVisible();
   await tellerPage.getByLabel('Account number').fill(firstAcctNumber);

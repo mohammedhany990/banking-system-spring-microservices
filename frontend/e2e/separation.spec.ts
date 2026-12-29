@@ -1,4 +1,4 @@
-import { test, expect, Page, request } from '@playwright/test';
+import { test, expect, Page, request, APIRequestContext } from '@playwright/test';
 
 const RUN = Date.now().toString(36);
 const OPERATOR = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
@@ -12,6 +12,28 @@ function customer(prefix: string) {
     email: `sep${prefix.toLowerCase()}${RUN}@example.com`,
     password: 'Sep!23456',
   };
+}
+
+/** Main's sign-up rule: a new address is confirmed from the code the bank emails before it signs in. */
+async function confirmAddress(api: APIRequestContext, email: string) {
+  let code = '';
+  for (let attempt = 0; attempt < 40 && !code; attempt++) {
+    const res = await api.get('http://localhost:8025/api/v2/messages?limit=40');
+    if (res.ok()) {
+      const body = await res.json();
+      for (const item of body.items ?? []) {
+        const to = JSON.stringify(item.To ?? []) + JSON.stringify(item.Content?.Headers?.To ?? []);
+        if (!to.toLowerCase().includes(email.toLowerCase())) { continue; }
+        const text = String(item.Content?.Body ?? '').replace(/=\r?\n/g, '').replace(/=3D/gi, '=');
+        const found = text.match(/data-email-code="1"[^>]*>\s*(\d{6})/) || text.match(/\b(\d{6})\b/);
+        if (found) { code = found[1]; break; }
+      }
+    }
+    if (!code) { await new Promise(r => setTimeout(r, 500)); }
+  }
+  if (!code) { throw new Error('no confirmation code arrived for ' + email); }
+  const confirmed = await api.post('/user-service/api/v1/auth/verify-email', { data: { email, code } });
+  if (!confirmed.ok()) { throw new Error('confirming ' + email + ' failed: ' + (await confirmed.text())); }
 }
 
 async function shot(page: Page, name: string) {
@@ -42,6 +64,7 @@ test('the bank\'s own identity header cannot be borrowed from outside the gatewa
   });
   expect(registered.ok(), await registered.text()).toBeTruthy();
   const customerId: number = (await registered.json()).data.customerId;
+  await confirmAddress(api, person.email);
 
   const signedIn = await api.post('/user-service/api/v1/auth/login', {
     data: { email: person.email, password: person.password, clientTimeZone: 'Africa/Cairo' },
@@ -69,6 +92,7 @@ test('the two worlds refuse each other at the API, and the login says which worl
   });
   expect(registered.ok(), await registered.text()).toBeTruthy();
   const customerId: number = (await registered.json()).data.customerId;
+  await confirmAddress(api, person.email);
 
   const customerSignIn = await api.post('/user-service/api/v1/auth/login', {
     data: { email: person.email, password: person.password, clientTimeZone: 'Africa/Cairo' },
@@ -118,6 +142,7 @@ test('a customer never reaches an operations screen', async ({ page }) => {
   await api.post('/user-service/api/v1/auth/register', {
     data: { fullName: person.fullName, email: person.email, password: person.password },
   });
+  await confirmAddress(api, person.email);
   await api.dispose();
 
   await page.goto('/login');
