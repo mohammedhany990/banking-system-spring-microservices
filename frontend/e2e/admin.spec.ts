@@ -16,6 +16,7 @@ const CUSTOMER = {
 };
 const ADMIN = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
 const APPROVAL_REASON = 'Salary certificate checked';
+const LOAN_REASON = 'Income verified for the loan';
 const FREEZE_REASON = 'Suspected fraud reported by the customer';
 
 async function shot(page: Page, name: string) {
@@ -118,6 +119,27 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   expect(approved.active).toBe(true);
   expect(approved.balance).toBe(0);
 
+  const loanApplied = await api.post('/loan-service/api/v1/loans/apply', {
+    data: {
+      customerId, accountId: approved.id, amount: 5000, termInMonths: 12,
+      productCode: 'PERSONAL_STARTER',
+    },
+    headers: { Authorization: `Bearer ${customerToken}` },
+  });
+  const loanAppliedBody = await loanApplied.text();
+  expect(loanApplied.status(), 'loan application: ' + loanAppliedBody).toBe(201);
+  const loanId: number = JSON.parse(loanAppliedBody).id;
+
+  await page.goto('/admin/loans');
+  await expect(page.getByRole('heading', { name: 'Loan applications' })).toBeVisible();
+  const loanRow = page.locator('.request',
+    { hasText: new RegExp('5,000\\.00[\\s\\S]*\\b' + customerId + '\\b') });
+  await expect(loanRow).toHaveCount(1);
+  await loanRow.getByPlaceholder('Say why, in a sentence').fill(LOAN_REASON);
+  await loanRow.getByRole('button', { name: 'Approve' }).click();
+  await expect(loanRow).toHaveCount(0);
+  await shot(page, 'adm-02b-loan-approved');
+
   // The customer file, and freezing them with a reason.
   await page.locator('.admin-nav a', { hasText: 'Customers' }).click();
   await page.getByPlaceholder('Name or email').fill(CUSTOMER.email);
@@ -156,6 +178,10 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(frozenEntry).toHaveCount(1);
   await expect(frozenEntry).toContainText(FREEZE_REASON);
   await expect(page.locator('tbody tr', { hasText: 'Accounts frozen' }).first()).toBeVisible();
+  const loanEntry = page.locator('tbody tr', { hasText: new RegExp('Approved loan ' + loanId + ' for \\d') });
+  await expect(loanEntry).toHaveCount(1);
+  await expect(loanEntry).toContainText('Loan approved');
+  await expect(loanEntry).toContainText(LOAN_REASON);
   await shot(page, 'adm-05-audit');
 
   // The same rows in Arabic. The sentence is composed where it is read, so the audit trail is not
@@ -166,6 +192,12 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(page.getByRole('heading', { name: 'سجل التدقيق' })).toBeVisible({ timeout: 30000 });
   await expect(page.locator('tbody tr').filter({ hasText: 'تسجيل الدخول من' }).first()).toBeVisible();
   await expect(page.getByText('Signed in from')).toHaveCount(0);
+  const loanEntryArabic = page.locator('tbody tr',
+    { hasText: new RegExp('الموافقة على القرض ' + loanId + ' بمبلغ \\d') });
+  await expect(loanEntryArabic).toHaveCount(1);
+  await expect(loanEntryArabic).toContainText('الموافقة على قرض');
+  await expect(loanEntryArabic).toContainText(LOAN_REASON);
+  await expect(page.locator('tbody tr', { hasText: /Approved loan \d+ for \d/ })).toHaveCount(0);
   await shot(page, 'adm-06-audit-arabic');
   await page.getByRole('button', { name: 'English' }).click();
 
