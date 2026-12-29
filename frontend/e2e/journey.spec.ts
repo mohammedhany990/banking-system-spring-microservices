@@ -679,15 +679,6 @@ test('complete banking journey', async ({ page }) => {
     });
     expect(byStaff.status()).toBe(403);
 
-    // a transfer over the bank's ceiling needs the code even though this customer never asked
-    const overCeiling = await steal.post('/transaction-service/api/v1/transactions/transfer-to-account', {
-      headers: { Authorization: `Bearer ${token}` },
-      data: { fromAccountId: mine.id, toAccountNumber: otherAccount.accountNumber, amount: 30000,
-              description: 'Over the ceiling' }
-    });
-    expect(overCeiling.status()).toBe(422);
-    expect((await overCeiling.json()).code).toBe('TRANSFER_CONFIRMATION_REQUIRED');
-
     // this customer's own token must not be able to add money to that account
     const token = await page.evaluate(() => localStorage.getItem('accessToken'));
     const me = await page.evaluate(() => localStorage.getItem('customerId'));
@@ -712,6 +703,15 @@ test('complete banking journey', async ({ page }) => {
       data: { amount: 1000 }
     });
     expect(own.status()).toBe(403);
+
+    // a transfer over the bank's ceiling needs the code even though this customer never asked
+    const overCeiling = await steal.post('/transaction-service/api/v1/transactions/transfer-to-account', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { fromAccountId: mine.id, toAccountNumber: otherAccount.accountNumber, amount: 30000,
+              description: 'Over the ceiling' }
+    });
+    expect(overCeiling.status()).toBe(422);
+    expect((await overCeiling.json()).code).toBe('TRANSFER_CONFIRMATION_REQUIRED');
 
     // the bank still credits, through an administrator acting as the bank
     const adminLogin = await steal.post('/user-service/api/v1/auth/login', { data: ADMIN });
