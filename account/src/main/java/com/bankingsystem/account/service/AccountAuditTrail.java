@@ -31,12 +31,20 @@ public class AccountAuditTrail {
 
     @Transactional
     public void record(Long accountId, Long customerId, String action, String details, String reason) {
+        record(accountId, customerId, action, details, null, null, reason);
+    }
+
+    @Transactional
+    public void record(Long accountId, Long customerId, String action, String details, String detailsCode,
+            String detailsParam, String reason) {
         AuthenticatedCaller caller = CallerContext.current();
         accountAuditEventRepository.save(AccountAuditEvent.builder()
                 .accountId(accountId)
                 .customerId(customerId)
                 .action(action)
                 .details(details)
+                .detailsCode(detailsCode)
+                .detailsParam(detailsParam)
                 .reason(reason)
                 .actingUsername(caller == null ? "system" : caller.username())
                 .actingUserId(caller == null ? null : caller.userId())
@@ -66,7 +74,7 @@ public class AccountAuditTrail {
                 Sort.by(Sort.Direction.DESC, "occurredAt"));
         return accountAuditEventRepository.findAll(filter, request).map(event -> new AuditEntryDto(
                 event.getId(), SOURCE, event.getOccurredAt(), event.getActingUsername(), event.getActingUserId(),
-                event.getCustomerId(), null, event.getAction(), event.getDetails(), null, null,
-                event.getReason(), null));
+                event.getCustomerId(), null, event.getAction(), event.getDetails(), event.getDetailsCode(),
+                event.getDetailsParam(), event.getReason(), null));
     }
 }

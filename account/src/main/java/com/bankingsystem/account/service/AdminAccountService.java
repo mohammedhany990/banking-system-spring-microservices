@@ -71,13 +71,15 @@ public class AdminAccountService {
     @Transactional
     public List<AccountDto> freezeCustomerAccounts(Long customerId, String reason) {
         CallerIdentity.requireAdmin();
-        return setCustomerAccountsActive(customerId, false, reason, "ACCOUNTS_FROZEN", "Froze every account of customer ");
+        return setCustomerAccountsActive(customerId, false, reason, "ACCOUNTS_FROZEN",
+                "Froze every account of customer ", "accounts_frozen");
     }
 
     @Transactional
     public List<AccountDto> reactivateCustomerAccounts(Long customerId, String reason) {
         CallerIdentity.requireAdmin();
-        return setCustomerAccountsActive(customerId, true, reason, "ACCOUNTS_REACTIVATED", "Reactivated every account of customer ");
+        return setCustomerAccountsActive(customerId, true, reason, "ACCOUNTS_REACTIVATED",
+                "Reactivated every account of customer ", "accounts_reactivated");
     }
 
     @Transactional(readOnly = true)
@@ -98,7 +100,7 @@ public class AdminAccountService {
     }
 
     private List<AccountDto> setCustomerAccountsActive(Long customerId, boolean active, String reason,
-            String action, String detailsPrefix) {
+            String action, String detailsPrefix, String detailsCode) {
         if (reason == null || reason.isBlank()) {
             throw new InvalidAccountOperationException("A reason is required");
         }
@@ -110,7 +112,7 @@ public class AdminAccountService {
             account.setActive(active);
             accountRepository.save(account);
             accountAuditTrail.record(account.getId(), customerId, action,
-                    detailsPrefix + account.getAccountNumber(), reason);
+                    detailsPrefix + account.getAccountNumber(), detailsCode, account.getAccountNumber(), reason);
         }
         notifyCustomer(customerId,
                 active ? "Your accounts are active again" : "Your accounts are frozen",

@@ -37,6 +37,12 @@ public class AccountAuditEvent {
     @Column(length = 500)
     private String details;
 
+    @Column(name = "details_code", length = 64)
+    private String detailsCode;
+
+    @Column(name = "details_param", length = 255)
+    private String detailsParam;
+
     @Column(length = 500)
     private String reason;
 

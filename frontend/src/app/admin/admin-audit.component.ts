@@ -79,7 +79,17 @@ export class AdminAuditComponent implements OnInit {
     if (!entry.detailsCode) {
       return entry.details;
     }
-    return this.translate.t(`auditDetail.${entry.detailsCode}`).replace('{0}', entry.detailsParam ?? '');
+    return this.translate.t(`auditDetail.${entry.detailsCode}`).replace('{0}', this.paramOf(entry.detailsParam));
+  }
+
+  /** A parameter that is one of the bank's own values is shown in the reader's language, not raw. */
+  private paramOf(param: string | null | undefined): string {
+    if (!param) {
+      return '';
+    }
+    const key = `accountType.${param.toLowerCase()}`;
+    const text = this.translate.t(key);
+    return text === key ? param : text;
   }
 
   ngOnInit() {

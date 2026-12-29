@@ -95,7 +95,8 @@ public class AccountApplicationService {
         AccountApplication saved = applicationRepository.saveAndFlush(application);
 
         accountAuditTrail.record(null, customerId, "ACCOUNT_APPLICATION_SUBMITTED",
-                "Applied for a " + saved.getAccountType() + " account", null);
+                "Applied for a " + saved.getAccountType() + " account",
+                "account_application_submitted", saved.getAccountType().name(), null);
         notifyCustomer(customerId, "Application received", MessageFormat.format(NOTIFICATION_SUBMITTED,
                 saved.getFullName(), saved.getAccountType()));
 
@@ -133,7 +134,8 @@ public class AccountApplicationService {
         AccountApplication saved = applicationRepository.saveAndFlush(application);
 
         accountAuditTrail.record(null, saved.getCustomerId(), "ACCOUNT_APPLICATION_REVIEW_STARTED",
-                "Started reviewing the " + saved.getAccountType() + " account application", null);
+                "Started reviewing the " + saved.getAccountType() + " account application",
+                "account_application_review_started", saved.getAccountType().name(), null);
 
         return toDto(saved);
     }
@@ -171,7 +173,8 @@ public class AccountApplicationService {
 
             accountAuditTrail.record(account.getId(), saved.getCustomerId(), "ACCOUNT_APPLICATION_APPROVED",
                     "Approved the " + saved.getAccountType() + " account application and opened account "
-                            + account.getAccountNumber(), note);
+                            + account.getAccountNumber(),
+                    "account_application_approved", saved.getAccountType().name(), note);
             notifyCustomer(saved.getCustomerId(), "Your account is ready", MessageFormat.format(
                     NOTIFICATION_APPROVED, saved.getFullName(), saved.getAccountType(), account.getAccountNumber()));
             return toDto(saved);
@@ -181,7 +184,8 @@ public class AccountApplicationService {
         AccountApplication saved = applicationRepository.saveAndFlush(application);
 
         accountAuditTrail.record(null, saved.getCustomerId(), "ACCOUNT_APPLICATION_REJECTED",
-                "Rejected the " + saved.getAccountType() + " account application", note);
+                "Rejected the " + saved.getAccountType() + " account application",
+                "account_application_rejected", saved.getAccountType().name(), note);
         notifyCustomer(saved.getCustomerId(), "Your account application was declined", MessageFormat.format(
                 NOTIFICATION_REJECTED, saved.getFullName(), saved.getAccountType(), note));
 
@@ -211,7 +215,8 @@ public class AccountApplicationService {
         applicationRepository.saveAndFlush(application);
 
         accountAuditTrail.record(account.getId(), application.getCustomerId(), "ACCOUNT_OPENED",
-                "Opened account " + account.getAccountNumber() + " from application " + application.getId(), null);
+                "Opened account " + account.getAccountNumber() + " from application " + application.getId(),
+                "account_opened", account.getAccountNumber(), null);
 
         return accountMapper.toDto(account);
     }
