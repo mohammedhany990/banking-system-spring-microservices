@@ -83,7 +83,7 @@ jobs:
         run: |
           volume=$(docker volume ls -q --filter name=banking-secrets)
           [ -n "$volume" ] || { echo "FAIL no banking-secrets volume"; exit 1; }
-          for name in jwt_secret internal_service_token internal_notification_token totp_secret_key; do
+          for name in jwt_secret internal_service_token internal_notification_token totp_secret_key email_verification_hash_key; do
             size=$(docker run --rm -v "$volume:/secrets:ro" alpine:3.20 sh -c "wc -c < /secrets/$name")
             echo "$name: $size characters"
             [ "$size" -ge 32 ] || { echo "FAIL $name is too short to be a secret"; exit 1; }

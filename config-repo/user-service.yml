@@ -21,6 +21,7 @@ banking:
     # already has enrolments keeps this value with the other generated secrets.
     secret-key: ${TOTP_SECRET_KEY:}
   email-verification:
+    hash-key: ${EMAIL_VERIFICATION_HASH_KEY:}
     code-lifetime: ${EMAIL_VERIFICATION_CODE_LIFETIME:PT10M}
     resend-cooldown: ${EMAIL_VERIFICATION_RESEND_COOLDOWN:PT60S}
     attempts-per-code: ${EMAIL_VERIFICATION_ATTEMPTS_PER_CODE:5}

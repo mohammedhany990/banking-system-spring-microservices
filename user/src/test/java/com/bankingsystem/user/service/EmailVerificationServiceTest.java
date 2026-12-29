@@ -35,7 +35,7 @@ import com.bankingsystem.user.repository.UserRepository;
 
 class EmailVerificationServiceTest {
 
-    private static final String JWT_SECRET = "a-long-enough-secret-for-the-tests-only-0123456789";
+    private static final String HASH_KEY = "a-long-enough-hash-key-for-the-tests-only-0123456789";
     private static final String NOTIFICATION_TOKEN = "a-long-enough-notification-token-for-tests-01";
     private static final String EMAIL = "journey@example.com";
     private static final String IP = "203.0.113.9";
@@ -62,7 +62,7 @@ class EmailVerificationServiceTest {
 
     private EmailVerificationService serviceWith(int attemptsPerCode, int userAttempts, int networkAttempts,
             int networkSends) {
-        return new EmailVerificationService(store, users, client, clock, JWT_SECRET, NOTIFICATION_TOKEN,
+        return new EmailVerificationService(store, users, client, clock, HASH_KEY, NOTIFICATION_TOKEN,
                 Duration.ofMinutes(10), Duration.ofSeconds(60), attemptsPerCode, userAttempts, Duration.ofMinutes(15),
                 networkAttempts, Duration.ofMinutes(15), networkSends, Duration.ofHours(1));
     }

@@ -67,7 +67,7 @@ public class EmailVerificationService {
             UserRepository userRepository,
             EmailVerificationNotificationClient notificationClient,
             Clock clock,
-            @Value("${jwt.secret:}") String jwtSecret,
+            @Value("${banking.email-verification.hash-key:}") String hashKey,
             @Value("${INTERNAL_NOTIFICATION_TOKEN:${PASSWORD_RESET_NOTIFICATION_TOKEN:}}") String notificationToken,
             @Value("${banking.email-verification.code-lifetime:PT10M}") Duration lifetime,
             @Value("${banking.email-verification.resend-cooldown:PT60S}") Duration resendCooldown,
@@ -82,7 +82,7 @@ public class EmailVerificationService {
         this.userRepository = userRepository;
         this.notificationClient = notificationClient;
         this.clock = clock;
-        this.hashKey = deriveHashKey(jwtSecret);
+        this.hashKey = deriveHashKey(ServiceSecret.require("EMAIL_VERIFICATION_HASH_KEY", hashKey, 32));
         this.notificationToken = ServiceSecret.require("INTERNAL_NOTIFICATION_TOKEN", notificationToken, 32);
         this.lifetime = lifetime;
         this.resendCooldown = resendCooldown;
@@ -220,9 +220,6 @@ public class EmailVerificationService {
     }
 
     private String hash(Long userId, String code) {
-        if (hashKey == null) {
-            throw new IllegalStateException("A JWT secret is required to protect confirmation codes.");
-        }
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(hashKey);
@@ -232,13 +229,10 @@ public class EmailVerificationService {
         }
     }
 
-    private static SecretKeySpec deriveHashKey(String jwtSecret) {
-        if (jwtSecret == null || jwtSecret.isBlank()) {
-            return null;
-        }
+    private static SecretKeySpec deriveHashKey(String secret) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             return new SecretKeySpec(
                     mac.doFinal("hany-bank/email-verification-otp/v1".getBytes(StandardCharsets.UTF_8)),
                     "HmacSHA256");
