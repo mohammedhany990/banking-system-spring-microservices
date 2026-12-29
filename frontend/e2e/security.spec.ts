@@ -31,7 +31,11 @@ test('security: devices, attempts, and a password change', async ({ page }) => {
   });
   expect(registered.ok()).toBeTruthy();
   const confirmed = await verifyEmailAddress(api, USER.email);
-  await api.post('/user-service/api/v1/auth/logout', { data: { refreshToken: confirmed.refreshToken } });
+  // Signing out needs the token the confirmation issued: the gateway does not open logout.
+  await api.post('/user-service/api/v1/auth/logout', {
+    headers: { Authorization: 'Bearer ' + confirmed.accessToken },
+    data: { refreshToken: confirmed.refreshToken },
+  });
 
   const phoneSignIn = await api.post('/user-service/api/v1/auth/login', {
     data: { email: USER.email, password: USER.password, clientTimeZone: 'Africa/Cairo' },

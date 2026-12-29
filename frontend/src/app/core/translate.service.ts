@@ -829,7 +829,7 @@ const AR: Record<string, string> = {
   'auth.verify.heroTagline': 'رمز من ستة أرقام يثبت أن العنوان لك. قبل ذلك لا يصدر البنك أي جلسة دخول.',
   'auth.verify.featureIdentity': 'الرمز هو الطريق الوحيد للدخول',
   'auth.verify.featureNoSession': 'لا جلسة قبل التأكيد',
-  'auth.verify.featureExpiry': 'الرمز ينتهي ويُستخدم مرة واحدة',
+  'auth.verify.featureExpiry': 'الرمز يعمل مرة واحدة',
   'auth.verify.title': 'أكّد بريدك الإلكتروني',
   'auth.verify.subtitle': 'أرسلنا رمزًا من ستة أرقام إلى هذا العنوان:',
   'auth.verify.expires': 'صلاحية الرمز 10 دقائق. تأكيده يفتح حسابك ويسجّل دخولك.',

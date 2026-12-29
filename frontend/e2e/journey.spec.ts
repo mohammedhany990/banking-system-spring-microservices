@@ -1252,6 +1252,7 @@ test('complete banking journey', async ({ page }) => {
   const openApi = await request.newContext({ baseURL: journeyBase });
   await openApi.post('/user-service/api/v1/auth/register',
     { data: { fullName: 'Landlord Person', email: landlord.email, password: landlord.password } });
+  await verifyEmailAddress(openApi, landlord.email);
   const landlordLogin = await (await openApi.post('/user-service/api/v1/auth/login',
     { data: { email: landlord.email, password: landlord.password } })).json();
   const landlordApi = await request.newContext({
