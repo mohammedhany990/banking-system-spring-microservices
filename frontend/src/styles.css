@@ -760,7 +760,16 @@ button.tab.on { background: var(--surface); color: var(--text); box-shadow: var(
 @media (max-width: 480px) {
   .panel { padding: 16px; }
   .statement-page { padding: 22px 18px; }
-  .tx-msg { white-space: normal; }
+  .tx-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .tx-type { grid-column: 1; grid-row: 1; justify-self: start; }
+  .tx-amount { grid-column: 2; grid-row: 1; justify-self: end; }
+  .tx-row .small-text { grid-column: 3; grid-row: 1; }
+  .tx-msg { grid-column: 1 / -1; grid-row: 2; white-space: normal; overflow: visible; }
   .user-name { display: none; }
   .topbar { gap: 8px; padding: 8px 12px; }
   .topbar-brand { font-size: .9rem; gap: 8px; }

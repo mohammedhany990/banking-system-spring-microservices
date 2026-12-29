@@ -1,6 +1,7 @@
 package com.bankingsystem.loan.service;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,7 +45,8 @@ public class AdminLoanService {
                 approved ? "LOAN_APPROVED" : "LOAN_REJECTED",
                 (approved ? "Approved loan " : "Rejected loan ") + loanId + " for " + loan.getAmount(),
                 approved ? "loan_approved" : "loan_rejected",
-                String.valueOf(loanId), String.valueOf(loan.getAmount()), recordedReason);
+                String.valueOf(loanId), String.format(Locale.US, "%,.2f", loan.getAmount()),
+                recordedReason);
         return loan;
     }
 }
