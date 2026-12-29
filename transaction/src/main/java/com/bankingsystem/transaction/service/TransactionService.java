@@ -1,5 +1,6 @@
 package com.bankingsystem.transaction.service;
 
+import com.bankingsystem.contract.MoneyText;
 import com.bankingsystem.transaction.client.AccountClient;
 import com.bankingsystem.transaction.client.CustomerClient;
 import com.bankingsystem.transaction.client.NotificationClient;
@@ -97,8 +98,8 @@ public class TransactionService {
                 LedgerLeg.treasury(TreasuryAccount.CASH_AT_BRANCH, request.getAmount()));
 
         notify(customer, "Withdrawal Successful",
-                "Dear " + customer.getFirstName() + ", your withdrawal of " + request.getAmount()
-                        + " was successful.");
+                "Dear " + customer.getFirstName() + ", your withdrawal of "
+                        + MoneyText.amount(request.getAmount()) + " EGP was successful.");
 
         return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
                 "Withdrawal successful");
@@ -139,8 +140,9 @@ public class TransactionService {
                 LedgerLeg.customer(account.getId(), request.getAmount()));
 
         notify(customer, "Loan paid out",
-                "Dear " + customer.getFirstName() + ", your loan of " + request.getAmount()
-                        + " was paid into account " + mask(account.getAccountNumber()) + ".");
+                "Dear " + customer.getFirstName() + ", your loan of "
+                        + MoneyText.amount(request.getAmount()) + " EGP was paid into account "
+                        + mask(account.getAccountNumber()) + ".");
 
         return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
                 "Loan paid out");
@@ -180,8 +182,9 @@ public class TransactionService {
                 LedgerLeg.treasury(TreasuryAccount.LOANS_RECEIVABLE, request.getAmount()));
 
         notify(customer, "Loan repayment received",
-                "Dear " + customer.getFirstName() + ", your repayment of " + request.getAmount()
-                        + " on account " + mask(account.getAccountNumber()) + " was received.");
+                "Dear " + customer.getFirstName() + ", your repayment of "
+                        + MoneyText.amount(request.getAmount()) + " EGP on account "
+                        + mask(account.getAccountNumber()) + " was received.");
 
         return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
                 "Loan repayment received");
@@ -354,11 +357,13 @@ public class TransactionService {
                 LedgerLeg.customer(receiver.getId(), amount));
 
         notify(senderCustomer, "Transfer Successful",
-                "Dear " + senderCustomer.getFirstName() + ", your transfer of " + amount
-                        + " to account " + mask(receiver.getAccountNumber()) + " was successful.");
+                "Dear " + senderCustomer.getFirstName() + ", your transfer of "
+                        + MoneyText.amount(amount) + " EGP to account "
+                        + mask(receiver.getAccountNumber()) + " was successful.");
         notify(receiverCustomer, "Received Transfer",
-                "Dear " + receiverCustomer.getFirstName() + ", you have received " + amount
-                        + " from account " + mask(sender.getAccountNumber()) + ".");
+                "Dear " + receiverCustomer.getFirstName() + ", you have received "
+                        + MoneyText.amount(amount) + " EGP from account "
+                        + mask(sender.getAccountNumber()) + ".");
 
         return buildResponse(senderTransaction, updatedSender.getBalance(), sender.getAccountNumber(),
                 senderCustomer, "Transfer successful");

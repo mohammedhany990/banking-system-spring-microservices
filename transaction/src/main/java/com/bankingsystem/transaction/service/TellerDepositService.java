@@ -1,5 +1,6 @@
 package com.bankingsystem.transaction.service;
 
+import com.bankingsystem.contract.MoneyText;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -79,7 +80,7 @@ public class TellerDepositService {
         com.bankingsystem.transaction.dto.CustomerDto customer = asBank(() -> bankMoney.customer(account.getCustomerId()));
         String operator = CallerIdentity.username();
         String narration = request.getNarration() == null || request.getNarration().isBlank()
-                ? "Deposit of " + request.getAmount() + " in " + label(request.getSource())
+                ? "Deposit of " + MoneyText.amount(request.getAmount()) + " EGP in " + label(request.getSource())
                 : request.getNarration().trim();
 
         Transaction reserved;
@@ -133,7 +134,7 @@ public class TellerDepositService {
         }
 
         notify(customer, "Deposit received",
-                "Dear " + customer.getFirstName() + ", " + request.getAmount() + " was paid into account "
+                "Dear " + customer.getFirstName() + ", " + MoneyText.amount(request.getAmount()) + " EGP was paid into account "
                         + mask(account.getAccountNumber()) + " in " + label(request.getSource())
                         + ", reference " + reference + ".");
 
