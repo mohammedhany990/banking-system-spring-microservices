@@ -167,7 +167,7 @@ class UserServiceLoginTest {
         verify(sessions, never()).open(any(), any());
         verify(refreshTokens, never()).issue(any(), any());
         verify(jwt, never()).generateAccessToken(any(), any());
-        verify(audit).record(unconfirmed, "LOGIN_FAILED", "Email not verified");
+        verify(audit).record(unconfirmed, "LOGIN_FAILED", "Email not verified", "email_not_verified");
     }
 
     private void signedIn(User account) {

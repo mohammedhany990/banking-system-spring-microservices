@@ -157,10 +157,11 @@ public class UserService {
         User user = emailVerificationService.consume(request.getEmail(), request.getCode(), auditService.clientIp());
         user.setEmailVerified(true);
         User verified = userRepository.save(user);
-        auditService.record(verified, "EMAIL_VERIFIED", "Email address confirmed");
+        auditService.record(verified, "EMAIL_VERIFIED", "Email address confirmed", "email_verified");
         DeviceSession session = sessionService.open(verified, device);
         signInHistory.record(verified.getEmail(), verified, true, null, device);
-        auditService.record(verified, "LOGIN_SUCCESS", "Signed in from " + device.label());
+        auditService.record(verified, "LOGIN_SUCCESS", "Signed in from " + device.label(), "signed_in_from",
+                device.label());
         return issueTokens(verified, session);
     }
 
@@ -244,7 +245,7 @@ public class UserService {
 
         if (!user.isEmailVerified()) {
             signInHistory.record(identifier, user, false, "EMAIL_NOT_VERIFIED", device);
-            auditService.record(user, "LOGIN_FAILED", "Email not verified");
+            auditService.record(user, "LOGIN_FAILED", "Email not verified", "email_not_verified");
             throw new EmailNotVerifiedException();
         }
 

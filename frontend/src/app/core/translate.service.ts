@@ -741,6 +741,8 @@ const EN: Record<string, string> = {
   'auditDetail.authenticator_code_reused': 'Authenticator code already used',
   'auditDetail.sign_in_refused': 'Sign-in refused',
   'auditDetail.account_registered': 'Account registered',
+  'auditDetail.email_verified': 'Email address confirmed',
+  'auditDetail.email_not_verified': 'Sign-in refused: the email address was not confirmed',
   'auditDetail.two_factor_enabled': 'Two-factor authentication enabled',
   'auditDetail.two_factor_disabled': 'Two-factor authentication disabled',
   'auditDetail.password_changed': 'Password changed',
@@ -1492,7 +1494,9 @@ const AR: Record<string, string> = {
   'auditDetail.password_changed': 'تم تغيير كلمة المرور',
   'auditDetail.password_changed_sessions': 'تم تغيير كلمة المرور وإنهاء {0} جلسة أخرى',
   'auditDetail.password_reset': 'تمت إعادة تعيين كلمة المرور',
-  'auditDetail.sign_in_address_changed': 'تم تغيير عنوان الدخول'
+  'auditDetail.sign_in_address_changed': 'تم تغيير عنوان الدخول',
+  'auditDetail.email_verified': 'تم تأكيد البريد الإلكتروني',
+  'auditDetail.email_not_verified': 'تسجيل الدخول مرفوض: البريد الإلكتروني غير مؤكد',
 };
 
 @Injectable({ providedIn: 'root' })
