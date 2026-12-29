@@ -90,6 +90,18 @@ public class StandingOrderRunner {
         return "the bank could not complete the payment";
     }
 
+    /**
+     * Which sentence the notice is. The destination is either a name the customer saved or an
+     * account number, and the two read differently in a sentence ("for Ahmed" against "to account
+     * 1002..."), so they are different notices rather than one with a word swapped in.
+     */
+    private static String notificationType(boolean retrying, boolean namedDestination) {
+        if (retrying) {
+            return namedDestination ? "STANDING_ORDER_FAILED" : "STANDING_ORDER_FAILED_ACCOUNT";
+        }
+        return namedDestination ? "STANDING_ORDER_STOPPED" : "STANDING_ORDER_STOPPED_ACCOUNT";
+    }
+
     private void notifyFailure(StandingOrder order) {
         try {
             ApiResponse<CustomerDto> response = customerClient.getCustomerById(order.getCustomerId());
@@ -97,8 +109,8 @@ public class StandingOrderRunner {
             if (customer == null) {
                 return;
             }
-            String destination = order.getToAccountName() != null ? order.getToAccountName()
-                    : "account " + order.getToAccountNumber();
+            boolean namedDestination = order.getToAccountName() != null;
+            String destination = namedDestination ? order.getToAccountName() : order.getToAccountNumber();
             String message = order.isActive()
                     ? "Your standing order of " + MoneyText.amount(order.getAmount()) + " EGP to " + destination
                             + " did not go through: " + order.getLastFailureReason()
@@ -111,8 +123,11 @@ public class StandingOrderRunner {
                     .customerId(customer.getId())
                     .customerEmail(customer.getEmail())
                     .title(order.isActive() ? "Standing order did not go through" : "Standing order stopped")
-                    .type("TRANSACTION")
+                    .type(notificationType(order.isActive(), namedDestination))
                     .message(message)
+                    .params(java.util.Map.of(
+                            "amount", MoneyText.amount(order.getAmount()),
+                            "destination", destination))
                     .build());
         } catch (Exception e) {
             log.warn("Could not tell customer {} that standing order {} failed", order.getCustomerId(), order.getId(), e);

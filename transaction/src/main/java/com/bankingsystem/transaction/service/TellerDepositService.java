@@ -33,6 +33,7 @@ import com.bankingsystem.transaction.helper.BankMoney;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.LedgerEntryRepository;
 import com.bankingsystem.transaction.repository.TransactionRepository;
+import com.bankingsystem.transaction.helper.AccountMask;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -79,9 +80,10 @@ public class TellerDepositService {
 
         com.bankingsystem.transaction.dto.CustomerDto customer = asBank(() -> bankMoney.customer(account.getCustomerId()));
         String operator = CallerIdentity.username();
-        String narration = request.getNarration() == null || request.getNarration().isBlank()
-                ? "Deposit of " + MoneyText.amount(request.getAmount()) + " EGP in " + label(request.getSource())
-                : request.getNarration().trim();
+        boolean ownNarration = request.getNarration() != null && !request.getNarration().isBlank();
+        String narration = ownNarration
+                ? request.getNarration().trim()
+                : "Deposit of " + MoneyText.amount(request.getAmount()) + " EGP in " + label(request.getSource());
 
         Transaction reserved;
         try {
@@ -92,6 +94,11 @@ public class TellerDepositService {
                     .type(TransactionType.DEPOSIT)
                     .direction(TransactionDirection.IN)
                     .description(narration)
+                    // The bank's own sentence is written from these on screen and on the printed
+                    // statement; a teller's own words are his, and are printed as he wrote them.
+                    .descriptionCode(ownNarration ? null
+                            : "teller_deposit_" + request.getSource().name().toLowerCase(java.util.Locale.ROOT))
+                    .descriptionParam(ownNarration ? null : MoneyText.amount(request.getAmount()))
                     .transactionDate(LocalDateTime.now())
                     .referenceNumber(newReference())
                     .idempotencyKey(idempotencyKey)
@@ -133,10 +140,12 @@ public class TellerDepositService {
             throw postingFailure;
         }
 
-        notify(customer, "Deposit received",
+        notify(customer, "DEPOSIT", "Deposit received",
                 "Dear " + customer.getFirstName() + ", " + MoneyText.amount(request.getAmount()) + " EGP was paid into account "
                         + mask(account.getAccountNumber()) + " in " + label(request.getSource())
-                        + ", reference " + reference + ".");
+                        + ", reference " + reference + ".",
+                java.util.Map.of("amount", MoneyText.amount(request.getAmount()),
+                        "account", mask(account.getAccountNumber())));
 
         Transaction posted = transactionRepository.findById(reserved.getId()).orElse(reserved);
         return viewOf(posted, account.getAccountNumber(), updated.getBalance(), entry, "Deposit posted");
@@ -173,6 +182,8 @@ public class TellerDepositService {
                     .type(TransactionType.DEPOSIT_REVERSAL)
                     .direction(TransactionDirection.OUT)
                     .description("Reversal of " + original.getReferenceNumber())
+                    .descriptionCode("teller_reversal")
+                    .descriptionParam(original.getReferenceNumber())
                     .transactionDate(LocalDateTime.now())
                     .referenceNumber(newReference())
                     .idempotencyKey("reversal-of-" + transactionId)
@@ -213,9 +224,12 @@ public class TellerDepositService {
             throw postingFailure;
         }
 
-        notify(customer, "Deposit reversed",
-                "Dear " + customer.getFirstName() + ", the deposit of " + original.getAmount()
-                        + " on account " + mask(account.getAccountNumber()) + " was reversed. Reason: " + reason + ".");
+        notify(customer, "DEPOSIT_REVERSED", "Deposit reversed",
+                "Dear " + customer.getFirstName() + ", the deposit of " + MoneyText.amount(original.getAmount())
+                        + " EGP on account " + mask(account.getAccountNumber()) + " was reversed. Reason: " + reason + ".",
+                java.util.Map.of("amount", MoneyText.amount(original.getAmount()),
+                        "account", mask(account.getAccountNumber()),
+                        "reason", reason));
 
         Transaction posted = transactionRepository.findById(reserved.getId()).orElse(reserved);
         return viewOf(posted, account.getAccountNumber(), updated.getBalance(), entry, "Reversal posted");
@@ -267,13 +281,19 @@ public class TellerDepositService {
     }
 
     private void notify(com.bankingsystem.transaction.dto.CustomerDto customer, String title, String message) {
+        notify(customer, "TRANSACTION", title, message, java.util.Map.of());
+    }
+
+    private void notify(com.bankingsystem.transaction.dto.CustomerDto customer, String type, String title,
+            String message, java.util.Map<String, String> facts) {
         try {
             notificationClient.createNotification(CreateNotificationDto.builder()
                     .customerId(customer.getId())
                     .customerEmail(customer.getEmail())
                     .title(title)
-                    .type("TRANSACTION")
+                    .type(type)
                     .message(message)
+                    .params(facts)
                     .build());
         } catch (Exception e) {
             log.error("Failed to send a deposit notification to customer {}", customer.getId(), e);
@@ -296,7 +316,7 @@ public class TellerDepositService {
         if (accountNumber == null || accountNumber.length() <= 4) {
             return accountNumber;
         }
-        return "****" + accountNumber.substring(accountNumber.length() - 4);
+        return AccountMask.of(accountNumber);
     }
 
     private <T> T asBank(java.util.function.Supplier<T> work) {

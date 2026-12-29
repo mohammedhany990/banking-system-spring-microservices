@@ -24,6 +24,7 @@ import com.bankingsystem.transaction.statement.StatementPdfService;
 import com.bankingsystem.transaction.helper.AccountStatementBuilder;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.TransactionRepository;
+import com.bankingsystem.transaction.helper.AccountMask;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -97,9 +98,11 @@ public class TransactionService {
                 LedgerLeg.customer(account.getId(), request.getAmount()),
                 LedgerLeg.treasury(TreasuryAccount.CASH_AT_BRANCH, request.getAmount()));
 
-        notify(customer, "Withdrawal Successful",
+        notify(customer, "WITHDRAWAL", "Withdrawal Successful",
                 "Dear " + customer.getFirstName() + ", your withdrawal of "
-                        + MoneyText.amount(request.getAmount()) + " EGP was successful.");
+                        + MoneyText.amount(request.getAmount()) + " EGP was successful.",
+                java.util.Map.of("amount", MoneyText.amount(request.getAmount()),
+                        "account", mask(account.getAccountNumber())));
 
         return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
                 "Withdrawal successful");
@@ -130,6 +133,8 @@ public class TransactionService {
                 .direction(TransactionDirection.IN)
                 .status(TransactionStatus.COMPLETED)
                 .description(describe(request, "Loan payout"))
+                .descriptionCode(request.getLoanId() == null ? null : "loan_payout")
+                .descriptionParam(request.getLoanId() == null ? null : String.valueOf(request.getLoanId()))
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
@@ -139,10 +144,12 @@ public class TransactionService {
                 LedgerLeg.treasury(TreasuryAccount.LOANS_RECEIVABLE, request.getAmount()),
                 LedgerLeg.customer(account.getId(), request.getAmount()));
 
-        notify(customer, "Loan paid out",
+        notify(customer, "LOAN_PAYOUT", "Loan paid out",
                 "Dear " + customer.getFirstName() + ", your loan of "
                         + MoneyText.amount(request.getAmount()) + " EGP was paid into account "
-                        + mask(account.getAccountNumber()) + ".");
+                        + mask(account.getAccountNumber()) + ".",
+                java.util.Map.of("amount", MoneyText.amount(request.getAmount()),
+                        "account", mask(account.getAccountNumber())));
 
         return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
                 "Loan paid out");
@@ -172,6 +179,9 @@ public class TransactionService {
                 .direction(TransactionDirection.OUT)
                 .status(TransactionStatus.COMPLETED)
                 .description(describe(request, "Loan repayment"))
+                .descriptionCode(request.getLoanId() == null ? null : "loan_installment")
+                .descriptionParam(request.getLoanId() == null ? null : String.valueOf(request.getLoanId()))
+                .descriptionParam2(request.getInstallment() == null ? null : String.valueOf(request.getInstallment()))
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
@@ -181,10 +191,12 @@ public class TransactionService {
                 LedgerLeg.customer(account.getId(), request.getAmount()),
                 LedgerLeg.treasury(TreasuryAccount.LOANS_RECEIVABLE, request.getAmount()));
 
-        notify(customer, "Loan repayment received",
+        notify(customer, "LOAN_REPAYMENT", "Loan repayment received",
                 "Dear " + customer.getFirstName() + ", your repayment of "
                         + MoneyText.amount(request.getAmount()) + " EGP on account "
-                        + mask(account.getAccountNumber()) + " was received.");
+                        + mask(account.getAccountNumber()) + " was received.",
+                java.util.Map.of("amount", MoneyText.amount(request.getAmount()),
+                        "account", mask(account.getAccountNumber())));
 
         return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
                 "Loan repayment received");
@@ -251,14 +263,21 @@ public class TransactionService {
             throw new InvalidTransactionException("Cannot transfer to the same account");
         }
         requireTransferCode(sender, receiver, request.getAmount(), confirmationId, transferCode);
-        String description = request.getDescription() == null || request.getDescription().isBlank()
+        boolean composed = request.getDescription() == null || request.getDescription().isBlank();
+        String description = composed
                 ? "Transfer to " + request.getToAccountNumber().trim()
                 : request.getDescription();
-        return transferInternal(sender, receiver, request.getAmount(), description, idempotencyKey);
+        return transferInternal(sender, receiver, request.getAmount(), description, idempotencyKey,
+                composed ? "transfer_to" : null, composed ? request.getToAccountNumber().trim() : null);
     }
 
     public TransactionResponse transferInternal(AccountDto sender, AccountDto receiver, BigDecimal amount,
             String description, String idempotencyKey) {
+        return transferInternal(sender, receiver, amount, description, idempotencyKey, null, null);
+    }
+
+    public TransactionResponse transferInternal(AccountDto sender, AccountDto receiver, BigDecimal amount,
+            String description, String idempotencyKey, String descriptionCode, String descriptionParam) {
         Transaction alreadySent = findDuplicate(sender.getCustomerId(), idempotencyKey);
         if (alreadySent != null) {
             return duplicateResponse(alreadySent);
@@ -297,6 +316,8 @@ public class TransactionService {
                             .direction(TransactionDirection.OUT)
                             .status(TransactionStatus.PENDING)
                             .description(description)
+                            .descriptionCode(descriptionCode)
+                            .descriptionParam(descriptionParam)
                             .transactionDate(LocalDateTime.now())
                             .referenceNumber(newReference())
                             .idempotencyKey(idempotencyKey)
@@ -356,14 +377,18 @@ public class TransactionService {
                 LedgerLeg.customer(sender.getId(), amount),
                 LedgerLeg.customer(receiver.getId(), amount));
 
-        notify(senderCustomer, "Transfer Successful",
+        notify(senderCustomer, "TRANSFER_SENT", "Transfer Successful",
                 "Dear " + senderCustomer.getFirstName() + ", your transfer of "
                         + MoneyText.amount(amount) + " EGP to account "
-                        + mask(receiver.getAccountNumber()) + " was successful.");
-        notify(receiverCustomer, "Received Transfer",
+                        + mask(receiver.getAccountNumber()) + " was successful.",
+                java.util.Map.of("amount", MoneyText.amount(amount),
+                        "account", mask(receiver.getAccountNumber())));
+        notify(receiverCustomer, "TRANSFER_RECEIVED", "Received Transfer",
                 "Dear " + receiverCustomer.getFirstName() + ", you have received "
                         + MoneyText.amount(amount) + " EGP from account "
-                        + mask(sender.getAccountNumber()) + ".");
+                        + mask(sender.getAccountNumber()) + ".",
+                java.util.Map.of("amount", MoneyText.amount(amount),
+                        "account", mask(sender.getAccountNumber())));
 
         return buildResponse(senderTransaction, updatedSender.getBalance(), sender.getAccountNumber(),
                 senderCustomer, "Transfer successful");
@@ -432,7 +457,7 @@ public class TransactionService {
      * is answered from the ledger instead of being charged a second time.
      */
     public void executeBillDebit(Long customerId, Long accountId, BigDecimal amount, String description,
-            String idempotencyKey) {
+            String descriptionCode, String billerName, String billReference, String idempotencyKey) {
         if (billDebitApplied(customerId, idempotencyKey)) {
             log.info("The bill debit {} on account {} is already in the ledger", idempotencyKey, accountId);
             return;
@@ -446,6 +471,9 @@ public class TransactionService {
                 .direction(TransactionDirection.OUT)
                 .status(TransactionStatus.COMPLETED)
                 .description(description)
+                .descriptionCode(descriptionCode)
+                .descriptionParam(billerName)
+                .descriptionParam2(billReference)
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
@@ -843,14 +871,21 @@ public class TransactionService {
                 .build();
     }
 
-    private void notify(CustomerDto customer, String title, String message) {
+    /**
+     * The notice the customer reads. The type names the sentence and the facts fill it in, so the
+     * inbox entry can say what happened in the reader's language instead of falling back to the
+     * generic line; the composed message stays as the record of what was sent.
+     */
+    private void notify(CustomerDto customer, String type, String title, String message,
+            java.util.Map<String, String> facts) {
         try {
             notificationClient.createNotification(CreateNotificationDto.builder()
                     .customerId(customer.getId())
                     .customerEmail(customer.getEmail())
                     .title(title)
-                    .type("TRANSACTION")
+                    .type(type)
                     .message(message)
+                    .params(facts)
                     .build());
         } catch (Exception e) {
             log.error("Failed to send notification to customer {}", customer.getId(), e);
@@ -874,7 +909,7 @@ public class TransactionService {
         if (accountNumber == null || accountNumber.length() <= 4) {
             return accountNumber;
         }
-        return "****" + accountNumber.substring(accountNumber.length() - 4);
+        return AccountMask.of(accountNumber);
     }
 
     private String nullSafe(String value) {

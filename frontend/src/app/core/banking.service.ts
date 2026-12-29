@@ -77,6 +77,10 @@ export interface StatementLine {
   status: string;
   direction: string;
   description: string | null;
+  /** The code and values the description is written from, when the row carries them. */
+  descriptionCode?: string | null;
+  descriptionParam?: string | null;
+  descriptionParam2?: string | null;
   source: string | null;
   sourceReference: string | null;
   operator: string | null;
@@ -188,8 +192,14 @@ export interface StandingOrder {
   lastFailureAt: string | null;
 }
 
+export interface BillerView {
+  code: string;
+  name: string;
+  nameAr: string;
+}
+
 export interface Billers {
-  billers: string[];
+  billers: BillerView[];
   maxAmount: number;
 }
 
@@ -294,6 +304,8 @@ export interface AppNotification {
   message: string;
   type: string;
   reasonCode: string | null;
+  /** The facts behind the notice, so the sentence can be written in the reader's language. */
+  params?: Record<string, string> | null;
   read: boolean;
   createdAt: string;
 }

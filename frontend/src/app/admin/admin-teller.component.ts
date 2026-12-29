@@ -137,7 +137,7 @@ import { NoticeComponent } from '../core/notice.component';
       <thead><tr>
         <th>{{ 'common.date' | t }}</th><th>{{ 'adm.teller.source' | t }}</th><th>{{ 'adm.teller.reference' | t }}</th>
         <th>{{ 'adm.amount' | t }}</th><th>{{ 'adm.status' | t }}</th><th>{{ 'adm.actor' | t }}</th>
-        <th>{{ 'adm.teller.entry' | t }}</th><th></th>
+        <th>{{ 'adm.teller.entry' | t }}</th><th>{{ 'adm.teller.note' | t }}</th>
       </tr></thead>
       <tbody>
         <tr *ngFor="let d of deposits">
@@ -150,9 +150,11 @@ import { NoticeComponent } from '../core/notice.component';
           <td class="num">{{ d.entryNumber }}</td>
           <td>
             <ng-container *ngIf="d.status === 'COMPLETED' && !d.reversalOf">
-              <input [(ngModel)]="reasons[d.transactionId]" [name]="'reason' + d.transactionId"
-                     [placeholder]="'adm.reasonHint' | t">
-              <button class="action danger" (click)="reverse(d)" [disabled]="reversing">{{ 'adm.teller.reverse' | t }}</button>
+              <div class="note-cell">
+                <textarea [(ngModel)]="reasons[d.transactionId]" [name]="'reason' + d.transactionId" rows="2"
+                          [placeholder]="'adm.reasonHint' | t" [title]="reasons[d.transactionId] || ''"></textarea>
+                <button class="action danger" (click)="askReverse(d)" [disabled]="reversing">{{ 'adm.teller.reverse' | t }}</button>
+              </div>
             </ng-container>
             <span class="muted" *ngIf="d.reversalOf">{{ 'adm.teller.reversalOf' | t }} {{ d.reversalOf }}</span>
           </td>
@@ -160,6 +162,21 @@ import { NoticeComponent } from '../core/notice.component';
       </tbody>
     </table></div>
     <p class="muted" *ngIf="deposits.length === 0">{{ 'adm.teller.noPostings' | t }}</p>
+    <div class="confirm" *ngIf="pendingReversal">
+      <strong>{{ 'adm.teller.confirmReverse' | t }}</strong>
+      <dl>
+        <dt>{{ 'adm.amount' | t }}</dt><dd class="num">{{ pendingReversal.amount | money }}</dd>
+        <dt>{{ 'adm.teller.account' | t }}</dt><dd class="num">{{ account?.accountNumber | acctNo }}</dd>
+        <dt>{{ 'adm.teller.reference' | t }}</dt><dd class="num">{{ pendingReversal.reference }}</dd>
+        <dt>{{ 'adm.teller.entry' | t }}</dt><dd class="num">{{ pendingReversal.entryNumber }}</dd>
+        <dt>{{ 'adm.reason' | t }}</dt><dd>{{ pendingReason }}</dd>
+      </dl>
+      <p class="muted">{{ 'adm.teller.confirmReverseHint' | t }}</p>
+      <div class="actions">
+        <button class="action danger" (click)="reverse(pendingReversal)" [disabled]="reversing">{{ 'common.confirm' | t }}</button>
+        <button class="action" (click)="cancelReverse()" [disabled]="reversing">{{ 'common.cancel' | t }}</button>
+      </div>
+    </div>
     <p class="error" *ngIf="reverseError">{{ reverseError | t }}</p>
     <p class="success" *ngIf="reversed">{{ reversed | t }}</p>
   </div>`,
@@ -177,6 +194,20 @@ import { NoticeComponent } from '../core/notice.component';
     }
     .receipt dd { margin: 0; }
     .postings td.num { white-space: nowrap; }
+    /* The note is free text of any length: it wraps instead of being cut, and the whole of it stays
+       with the button that acts on it, on whichever side the row starts. */
+    .note-cell { display: flex; gap: 8px; align-items: flex-start; justify-content: flex-start; flex-wrap: wrap; }
+    .note-cell textarea { width: 168px; max-width: 100%; font: inherit; line-height: 1.35; padding: 6px 8px;
+      border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: inherit;
+      resize: vertical; overflow-wrap: anywhere; }
+    /* Clear of the row above it: this is a decision, not part of the postings table. */
+    .confirm { margin-top: 20px; border: 1px solid var(--danger, #b42318); border-radius: 12px; padding: 12px 16px; background: var(--surface-2); width: fit-content; max-width: 100%; }
+    /* A label and its value are read as one line, so they sit together and the pair starts at the edge. */
+    .confirm dl { display: grid; grid-template-columns: max-content max-content; gap: 4px 10px; margin: 8px 0; font-size: 14px; justify-content: start; }
+    .confirm dt { color: var(--muted); }
+    .confirm dd { margin: 0; }
+    .confirm p { margin: 8px 0; max-width: 46ch; }
+    .confirm .actions { display: flex; gap: 8px; flex-wrap: wrap; }
   `]
 })
 export class AdminTellerComponent implements OnInit {
@@ -205,6 +236,8 @@ export class AdminTellerComponent implements OnInit {
   deposits: TellerDeposit[] = [];
   reasons: Record<string, string> = {};
   reversing = false;
+  pendingReversal: TellerDeposit | null = null;
+  pendingReason = '';
   reverseError = '';
   reversed = '';
 
@@ -336,10 +369,26 @@ export class AdminTellerComponent implements OnInit {
     });
   }
 
-  reverse(deposit: TellerDeposit) {
+  /** A reversal takes money back out of an account, so the row is read back before it is posted. */
+  askReverse(deposit: TellerDeposit) {
     const reason = (this.reasons[deposit.transactionId] || '').trim();
     this.reverseError = '';
     this.reversed = '';
+    if (!reason) {
+      this.reverseError = 'adm.reasonRequired';
+      return;
+    }
+    this.pendingReason = reason;
+    this.pendingReversal = deposit;
+  }
+
+  cancelReverse() {
+    this.pendingReversal = null;
+    this.pendingReason = '';
+  }
+
+  reverse(deposit: TellerDeposit) {
+    const reason = this.pendingReason.trim();
     if (!reason) {
       this.reverseError = 'adm.reasonRequired';
       return;
@@ -350,6 +399,8 @@ export class AdminTellerComponent implements OnInit {
         this.reversing = false;
         this.reversed = 'adm.teller.reversed';
         this.reasons[deposit.transactionId] = '';
+        this.pendingReversal = null;
+        this.pendingReason = '';
         this.reloadAccount();
         this.loadDeposits();
         this.loadTreasury();

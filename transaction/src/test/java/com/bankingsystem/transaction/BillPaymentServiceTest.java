@@ -1,6 +1,7 @@
 package com.bankingsystem.transaction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -87,7 +88,7 @@ class BillPaymentServiceTest {
         InOrder order = inOrder(ledger, transactionService);
         order.verify(ledger).recordPending(any());
         order.verify(transactionService).executeBillDebit(eq(CUSTOMER), eq(ACCOUNT), eq(new BigDecimal("75.00")),
-                anyString(), eq("key-1"));
+                anyString(), eq("bill_payment"), anyString(), anyString(), eq("key-1"));
         order.verify(ledger).recordCompleted(any());
         assertEquals(BillPaymentLedger.COMPLETED, paid.getStatus());
         verify(ledger, never()).recordFailed(any());
@@ -100,7 +101,7 @@ class BillPaymentServiceTest {
                 .amount(new BigDecimal("75.00")).status(BillPaymentLedger.PENDING).idempotencyKey("key-1").build();
         when(payments.findByCustomerIdAndIdempotencyKey(CUSTOMER, "key-1")).thenReturn(Optional.of(pending));
         org.mockito.Mockito.doThrow(new IllegalStateException("The account service answered 504"))
-                .when(transactionService).executeBillDebit(anyLong(), anyLong(), any(), anyString(), anyString());
+                .when(transactionService).executeBillDebit(anyLong(), anyLong(), any(), anyString(), anyString(), anyString(), anyString(), anyString());
         when(transactionService.billDebitApplied(CUSTOMER, "key-1")).thenReturn(true);
 
         BillPayment paid = pay("key-1");
@@ -114,7 +115,7 @@ class BillPaymentServiceTest {
     void aRefusedDebitMarksThePaymentFailedAndIsReported() {
         when(payments.findByCustomerIdAndIdempotencyKey(CUSTOMER, "key-1")).thenReturn(Optional.empty());
         org.mockito.Mockito.doThrow(new InsufficientBalanceException("Insufficient balance"))
-                .when(transactionService).executeBillDebit(anyLong(), anyLong(), any(), anyString(), anyString());
+                .when(transactionService).executeBillDebit(anyLong(), anyLong(), any(), anyString(), anyString(), anyString(), anyString(), anyString());
         when(transactionService.billDebitApplied(CUSTOMER, "key-1")).thenReturn(false);
 
         assertThrows(InsufficientBalanceException.class, () -> pay("key-1"));
@@ -133,7 +134,7 @@ class BillPaymentServiceTest {
 
         assertSame(completed, paid);
         verifyNoInteractions(ledger);
-        verify(transactionService, never()).executeBillDebit(anyLong(), anyLong(), any(), anyString(), anyString());
+        verify(transactionService, never()).executeBillDebit(anyLong(), anyLong(), any(), anyString(), anyString(), anyString(), anyString(), anyString());
     }
 
     @Test
@@ -143,7 +144,8 @@ class BillPaymentServiceTest {
         pay("shared-key");
 
         verify(payments).findByCustomerIdAndIdempotencyKey(CUSTOMER, "shared-key");
-        verify(transactionService).executeBillDebit(eq(CUSTOMER), eq(ACCOUNT), any(), anyString(), eq("shared-key"));
+        verify(transactionService).executeBillDebit(eq(CUSTOMER), eq(ACCOUNT), any(), anyString(),
+                eq("bill_payment"), anyString(), anyString(), eq("shared-key"));
     }
 
     @Test
@@ -153,14 +155,18 @@ class BillPaymentServiceTest {
 
         verifyNoInteractions(ledger);
         verify(payments, never()).saveAndFlush(any());
-        verify(transactionService, never()).executeBillDebit(anyLong(), anyLong(), any(), anyString(), anyString());
+        verify(transactionService, never()).executeBillDebit(anyLong(), anyLong(), any(), anyString(), anyString(), anyString(), anyString(), anyString());
     }
 
     @Test
-    void theBillerCatalogueIsCodesTheScreensTranslate() {
+    void theBillerCatalogueCarriesTheBankNameForEachLanguage() {
         BillersResponse catalogue = service.billers();
 
-        assertEquals(java.util.List.of("ELEC", "INTERNET", "MOBILE", "WATER"), catalogue.billers());
+        assertEquals(java.util.List.of("ELEC", "INTERNET", "MOBILE", "WATER"),
+                catalogue.billers().stream().map(com.bankingsystem.transaction.dto.BillerView::code).toList());
+        // Every biller has a name in both languages, so a screen never falls back to a code.
+        assertTrue(catalogue.billers().stream().allMatch(b ->
+                b.name() != null && !b.name().isBlank() && b.nameAr() != null && !b.nameAr().isBlank()));
         assertEquals(0, new BigDecimal("50000").compareTo(catalogue.maxAmount()));
     }
 }

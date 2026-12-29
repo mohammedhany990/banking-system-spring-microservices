@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.bankingsystem.transaction.entity.ScheduledTransfer;
+import com.bankingsystem.transaction.helper.AccountMask;
 
 /**
  * A transfer the customer dated, as the customer's own screens see it. The destination is masked
@@ -41,6 +42,6 @@ public record ScheduledTransferResponse(
 
     private static String mask(String accountNumber) {
         return accountNumber == null ? null
-                : "****" + accountNumber.substring(Math.max(0, accountNumber.length() - 4));
+                : AccountMask.of(accountNumber);
     }
 }

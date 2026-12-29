@@ -117,7 +117,11 @@ public class AdminAccountService {
         notifyCustomer(customerId,
                 active ? "Your accounts are active again" : "Your accounts are frozen",
                 MessageFormat.format(active ? NOTIFICATION_REACTIVATED : NOTIFICATION_FROZEN,
-                        customerName(customerId), reason));
+                        customerName(customerId), reason),
+                active ? "ACCOUNT_REACTIVATED" : "ACCOUNT_FROZEN",
+                // The reason is the operator's own words: it is passed as it was typed and printed
+                // as written, in either language.
+                java.util.Map.of("reason", reason));
         return accounts.stream().map(accountMapper::toDto).toList();
     }
 
@@ -134,6 +138,11 @@ public class AdminAccountService {
     }
 
     private void notifyCustomer(Long customerId, String title, String message) {
+        notifyCustomer(customerId, title, message, "ACCOUNT", java.util.Map.of());
+    }
+
+    private void notifyCustomer(Long customerId, String title, String message, String type,
+            java.util.Map<String, String> facts) {
         try {
             ApiResponse<CustomerDto> response = customerClient.getCustomerById(customerId);
             if (response == null || !response.isSuccess() || response.getData() == null) {
@@ -144,7 +153,8 @@ public class AdminAccountService {
                     .customerEmail(response.getData().getEmail())
                     .title(title)
                     .message(message)
-                    .type("ACCOUNT")
+                    .type(type)
+                    .params(facts)
                     .build());
         } catch (Exception e) {
             log.warn("Notification for customer {} could not be sent", customerId, e);

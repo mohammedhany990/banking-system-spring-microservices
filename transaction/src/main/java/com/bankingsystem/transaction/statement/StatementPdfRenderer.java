@@ -236,7 +236,9 @@ public final class StatementPdfRenderer {
      */
     private Phrase typePhrase(StatementLine line) {
         Phrase phrase = typeface.phrase(labels.type(line.getType()), 7.5f, INK);
-        String description = nullToEmpty(line.getDescription()).trim();
+        String narrated = StatementLabels.narration(language, line.getDescriptionCode(),
+                line.getDescriptionParam(), line.getDescriptionParam2());
+        String description = narrated != null ? narrated : nullToEmpty(line.getDescription()).trim();
         if (!description.isEmpty()) {
             phrase.add(Chunk.NEWLINE);
             phrase.add(typeface.phrase(shorten(description, 56), 6.8f, MUTED));

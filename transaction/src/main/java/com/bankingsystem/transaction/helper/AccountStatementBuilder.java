@@ -111,9 +111,18 @@ public final class AccountStatementBuilder {
         return transaction.getType() == TransactionType.DEPOSIT ? TransactionDirection.IN : TransactionDirection.OUT;
     }
 
-    /** Only a completed row moved money; a pending, rejected or reversed one did not. */
+    /**
+     * Whether this row moved money.
+     *
+     * A completed row did. A reversed one did too: the money left (or arrived) when it was posted,
+     * and the reversal is a second row of its own that moves it back. Leaving the reversed row out
+     * counted the reversal without the deposit it reverses, so the period's opening balance came
+     * out a whole deposit too high and the running balance walked off by the same amount. A pending
+     * or rejected row never moved anything and still counts for nothing.
+     */
     private static boolean movesMoney(Transaction transaction) {
-        return transaction.getStatus() == TransactionStatus.COMPLETED;
+        return transaction.getStatus() == TransactionStatus.COMPLETED
+                || transaction.getStatus() == TransactionStatus.REVERSED;
     }
 
     private static StatementLine line(Transaction transaction, BigDecimal balance) {
@@ -124,6 +133,9 @@ public final class AccountStatementBuilder {
                 .status(transaction.getStatus() == null ? null : transaction.getStatus().name())
                 .direction(direction(transaction).name())
                 .description(transaction.getDescription())
+                .descriptionCode(transaction.getDescriptionCode())
+                .descriptionParam(transaction.getDescriptionParam())
+                .descriptionParam2(transaction.getDescriptionParam2())
                 .source(transaction.getDepositSource() == null ? null : transaction.getDepositSource().name())
                 .sourceReference(transaction.getSourceReference())
                 .operator(transaction.getOperatorUsername())

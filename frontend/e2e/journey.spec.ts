@@ -1312,6 +1312,12 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.panel.notif', { hasText: 'We have reversed the payment this morning.' }))
     .toBeVisible();
   await expect(page.locator('.panel.notif', { hasText: 'تمت الموافقة على دفتر الشيكات' })).toBeVisible();
+  // A transfer notice names the money and the account it went to: the sentence is written from the
+  // facts the notification kept, not from the generic "something moved" line the inbox used to show.
+  await expect(page.locator('.panel.notif', { hasText: /EGP left your account and is on its way to account/ }).first())
+    .toBeVisible();
+  // A fact the sentence needed that never arrived would show as its placeholder.
+  await expect(page.getByText(/\{\w+\}/)).toHaveCount(0);
   await shot(page, '09-notifications');
 
   // 8a. The count sits on the Notifications link, so it is visible without opening the page
@@ -1519,12 +1525,12 @@ test('complete banking journey', async ({ page }) => {
 
   // The click asks first: biller, reference and amount, with nothing charged yet.
   await expect(page.getByText('Pay this bill?')).toBeVisible();
-  const confirmRow = page.locator('.confirm-row');
+  const confirmRow = page.locator('.confirm');
   await expect(confirmRow).toContainText('Electricity Company');
   await expect(confirmRow).toContainText('INV-1001');
   await expect(confirmRow).toContainText('75.00');
   await confirmRow.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.locator('.confirm-row')).toHaveCount(0);
+  await expect(page.locator('.confirm')).toHaveCount(0);
   await expect(page.locator('.table tbody tr')).toHaveCount(0);
 
   // A mistyped amount is refused on the screen, before anything is sent.
@@ -1534,7 +1540,7 @@ test('complete banking journey', async ({ page }) => {
 
   await page.getByLabel('Amount').fill('75');
   await page.getByRole('button', { name: 'Pay bill' }).click();
-  await page.locator('.confirm-row').getByRole('button', { name: 'Confirm' }).click();
+  await page.locator('.confirm').getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('Bill paid.')).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toContainText('INV-1001');
   await expect(page.locator('.table tbody tr').first()).toContainText('Electricity Company');

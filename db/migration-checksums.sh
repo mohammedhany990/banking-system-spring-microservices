@@ -40,5 +40,15 @@ if [ -n "$missing" ]; then
     failures=$((failures + 1))
 fi
 
+# Two files with one version stop the service outright: Flyway refuses to start with "Found more than
+# one migration with version 7" and the service never registers, which no compile can see. It cost a
+# seven-minute e2e wait to find once; this makes it a red check in seconds.
+duplicates=$(list | sed -E 's|^(.*)/V([0-9]+)__.*|\1 V\2|' | sort | uniq -d)
+if [ -n "$duplicates" ]; then
+    echo "FAIL two migrations share a version, so Flyway will not start that service:"
+    echo "$duplicates" | sed 's/^/     /'
+    failures=$((failures + 1))
+fi
+
 [ "$failures" -eq 0 ] && echo "ok   every released migration is unchanged, and every migration is recorded"
 exit "$failures"

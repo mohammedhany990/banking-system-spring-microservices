@@ -98,7 +98,8 @@ public class AccountApplicationService {
                 "Applied for a " + saved.getAccountType() + " account",
                 "account_application_submitted", saved.getAccountType().name(), null);
         notifyCustomer(customerId, "Application received", MessageFormat.format(NOTIFICATION_SUBMITTED,
-                saved.getFullName(), saved.getAccountType()));
+                saved.getFullName(), saved.getAccountType()), "APPLICATION_RECEIVED",
+                java.util.Map.of("accountType", saved.getAccountType().name()));
 
         return toDto(saved);
     }
@@ -175,8 +176,13 @@ public class AccountApplicationService {
                     "Approved the " + saved.getAccountType() + " account application and opened account "
                             + account.getAccountNumber(),
                     "account_application_approved", saved.getAccountType().name(), note);
+            // The full account number is printed here on purpose: telling the customer his new number is
+            // the whole point of this notice. Every other notice masks it, through AccountMask.
             notifyCustomer(saved.getCustomerId(), "Your account is ready", MessageFormat.format(
-                    NOTIFICATION_APPROVED, saved.getFullName(), saved.getAccountType(), account.getAccountNumber()));
+                    NOTIFICATION_APPROVED, saved.getFullName(), saved.getAccountType(), account.getAccountNumber()),
+                    "APPLICATION_APPROVED",
+                    java.util.Map.of("accountType", saved.getAccountType().name(),
+                            "accountNumber", account.getAccountNumber()));
             return toDto(saved);
         }
 
@@ -187,7 +193,10 @@ public class AccountApplicationService {
                 "Rejected the " + saved.getAccountType() + " account application",
                 "account_application_rejected", saved.getAccountType().name(), note);
         notifyCustomer(saved.getCustomerId(), "Your account application was declined", MessageFormat.format(
-                NOTIFICATION_REJECTED, saved.getFullName(), saved.getAccountType(), note));
+                NOTIFICATION_REJECTED, saved.getFullName(), saved.getAccountType(), note),
+                "APPLICATION_REJECTED",
+                // The note is the operator's own words, printed as written.
+                java.util.Map.of("accountType", saved.getAccountType().name(), "reason", note));
 
         return toDto(saved);
     }
@@ -322,6 +331,11 @@ public class AccountApplicationService {
     }
 
     private void notifyCustomer(Long customerId, String title, String message) {
+        notifyCustomer(customerId, title, message, "ACCOUNT", java.util.Map.of());
+    }
+
+    private void notifyCustomer(Long customerId, String title, String message, String type,
+            java.util.Map<String, String> facts) {
         try {
             ApiResponse<CustomerDto> response = customerClient.getCustomerById(customerId);
             if (response == null || !response.isSuccess() || response.getData() == null) {
@@ -332,8 +346,9 @@ public class AccountApplicationService {
                     .customerId(customerId)
                     .customerEmail(customer.getEmail())
                     .title(title)
-                    .type("ACCOUNT")
+                    .type(type)
                     .message(message)
+                    .params(facts)
                     .build());
         } catch (Exception e) {
             log.warn("Notification for customer {} could not be sent", customerId, e);

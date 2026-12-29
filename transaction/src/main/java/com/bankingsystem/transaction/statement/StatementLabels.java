@@ -2,6 +2,8 @@ package com.bankingsystem.transaction.statement;
 
 import java.util.Map;
 
+import com.bankingsystem.transaction.biller.BillerCatalogue;
+
 /**
  * Every word a statement prints, in the language it is printed in. The Arabic follows the words
  * the screen already uses, so a customer who reads the statement in Arabic meets the same terms
@@ -36,6 +38,26 @@ final class StatementLabels {
             "CASH", "نقدا بالفرع",
             "CHEQUE", "شيك",
             "INCOMING_TRANSFER", "تحويل وارد");
+
+    private static final Map<String, String> NARRATION_EN = Map.of(
+            "bill_payment", "Bill payment to {0}, reference {1}",
+            "transfer_to", "Transfer to account {0}",
+            "teller_deposit_cash", "Cash deposit of {0} EGP at the branch",
+            "teller_deposit_cheque", "Cheque deposit of {0} EGP",
+            "teller_deposit_incoming_transfer", "Deposit of {0} EGP by transfer",
+            "teller_reversal", "Reversal of {0}",
+            "loan_payout", "Loan {0} paid out",
+            "loan_installment", "Loan {0} installment {1}");
+
+    private static final Map<String, String> NARRATION_AR = Map.of(
+            "bill_payment", "سداد فاتورة {0} برقم {1}",
+            "transfer_to", "تحويل إلى الحساب {0}",
+            "teller_deposit_cash", "إيداع نقدي بمبلغ {0} ج.م في الفرع",
+            "teller_deposit_cheque", "إيداع بشيك بمبلغ {0} ج.م",
+            "teller_deposit_incoming_transfer", "إيداع بتحويل بمبلغ {0} ج.م",
+            "teller_reversal", "عكس القيد رقم {0}",
+            "loan_payout", "صرف قرض رقم {0}",
+            "loan_installment", "القسط رقم {1} من قرض رقم {0}");
 
     private static final Map<String, String> STATUSES_EN = Map.of(
             "PENDING", "Pending",
@@ -135,6 +157,29 @@ final class StatementLabels {
 
     String type(String value) {
         return value == null ? "" : types.getOrDefault(value, value);
+    }
+
+    /**
+     * The row's own sentence in the language the statement is printed in, when the row carries the
+     * code and the values for it; null when it does not, and the stored sentence is printed instead.
+     */
+    static String narration(StatementLanguage language, String code, String first, String second) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        String key = code.trim().toLowerCase(java.util.Locale.ROOT);
+        Map<String, String> table = language == StatementLanguage.AR ? NARRATION_AR : NARRATION_EN;
+        String sentence = table.get(key);
+        if (sentence == null) {
+            return null;
+        }
+        // A bill payment keeps the biller's code, so the statement writes the biller's name in the
+        // language it is being read in instead of carrying the name in whichever language it was paid.
+        String biller = "bill_payment".equals(key)
+                ? BillerCatalogue.name(first, language == StatementLanguage.AR)
+                : (first == null ? "" : first);
+        return sentence.replace("{0}", biller == null ? "" : biller)
+                .replace("{1}", second == null ? "" : second);
     }
 
     static String source(StatementLanguage language, String value) {

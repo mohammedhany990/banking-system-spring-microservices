@@ -2,7 +2,8 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { BankingService, Account, BillPayment } from '../../core/banking.service';
+import { BankingService, Account, BillPayment, BillerView } from '../../core/banking.service';
+import { TranslateService } from '../../core/translate.service';
 import { TranslatePipe } from '../../core/translate.pipe';
 import { LabelPipe } from '../../core/label.pipe';
 import { LocalDatePipe, MoneyPipe } from '../../core/local-format.pipe';
@@ -23,7 +24,7 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
       <label>{{ 'bills.biller' | t }}
         <select [(ngModel)]="billerCode" (ngModelChange)="reset()" [disabled]="billersState !== 'ready'">
           <option *ngIf="billersState !== 'ready'" [ngValue]="null" disabled>{{ providerHint }}</option>
-          <option *ngFor="let code of billers" [ngValue]="code">{{ code | label:'biller' }}</option>
+          <option *ngFor="let b of billers" [ngValue]="b.code">{{ name(b.code) }}</option>
         </select>
       </label>
       <label>{{ 'common.account' | t }}
@@ -48,13 +49,20 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
     <p class="muted" *ngIf="maxAmount">{{ 'bills.limit' | t }} {{ maxAmount | money }}</p>
     <button (click)="ask()" [disabled]="busy || !valid || overLimit">{{ 'bills.pay' | t }}</button>
     <app-notice kind="error" *ngIf="overLimit">{{ 'bills.overLimit' | t }}</app-notice>
-    <div class="confirm-row" *ngIf="pending">
-      <span class="small-text">{{ 'bills.confirmAsk' | t }}</span>
-      <strong>{{ billerCode | label:'biller' }}</strong>
-      <strong>{{ billReference }}</strong>
-      <strong>{{ amount | money }}</strong>
-      <button class="inline-btn" (click)="pay()" [disabled]="busy">{{ 'common.confirm' | t }}</button>
-      <button class="link" (click)="pending = false">{{ 'common.cancel' | t }}</button>
+    <div class="confirm" *ngIf="pending">
+      <strong>{{ 'bills.confirmAsk' | t }}</strong>
+      <dl>
+        <dt>{{ 'bills.biller' | t }}</dt><dd>{{ billerCode ? name(billerCode) : '' }}</dd>
+        <dt>{{ 'bills.reference' | t }}</dt><dd>{{ billReference }}</dd>
+        <dt>{{ 'common.amount' | t }}</dt><dd class="num">{{ amount | money }}</dd>
+        <dt *ngIf="chosenAccount">{{ 'common.account' | t }}</dt>
+        <dd *ngIf="chosenAccount" class="num">{{ chosenAccount.accountType | label:'accountType' }} · {{ chosenAccount.accountNumber }}</dd>
+        <dt *ngIf="maxAmount">{{ 'bills.limit' | t }}</dt><dd *ngIf="maxAmount" class="num">{{ maxAmount | money }}</dd>
+      </dl>
+      <div class="actions">
+        <button class="inline-btn" (click)="pay()" [disabled]="busy">{{ 'common.confirm' | t }}</button>
+        <button class="link" (click)="pending = false">{{ 'common.cancel' | t }}</button>
+      </div>
     </div>
     <app-notice kind="success" *ngIf="paid">{{ 'bills.paid' | t }}</app-notice>
     <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
@@ -70,7 +78,7 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
       <tbody>
         <tr *ngFor="let p of payments">
           <td>{{ p.paidAt | localDate:'datetime' }}</td>
-          <td>{{ p.billerCode | label:'biller' }}</td>
+          <td>{{ name(p.billerCode) }}</td>
           <td>{{ p.billReference }}</td>
           <td>{{ p.amount | money }}</td>
           <td><span class="badge" [class.off]="p.status !== 'COMPLETED' && p.status !== 'PENDING'" [class.muted]="p.status === 'PENDING'">{{ p.status | label:'billStatus' }}</span></td>
@@ -79,18 +87,26 @@ import { SectionState, SectionStateComponent } from '../../core/section-state.co
     </table>
   </div>`,
   styles: [`
-    .confirm-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px;
-      border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
-    .confirm-row .inline-btn { flex: 0 0 auto; width: auto; }
+    /* The same shape as the reversal confirmation: the question, then one fact per line, then the
+       buttons. The heading comes first in the reading direction, not in a row that can run backwards. */
+    .confirm { margin-top: 14px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px 16px;
+      background: var(--surface-2); width: fit-content; max-width: 100%; }
+    .confirm dl { display: grid; grid-template-columns: max-content max-content; gap: 4px 10px; margin: 8px 0;
+      font-size: 14px; justify-content: start; }
+    .confirm dt { color: var(--muted); }
+    .confirm dd { margin: 0; }
+    .confirm .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .confirm .actions .inline-btn, .confirm .actions .link { width: auto; flex: 0 0 auto; }
     .form-row .link { width: auto; }
   `]
 })
 export class BillsComponent implements OnInit {
   private auth = inject(AuthService);
   private banking = inject(BankingService);
+  private translate = inject(TranslateService);
 
   accounts: Account[] = [];
-  billers: string[] = [];
+  billers: BillerView[] = [];
   payments: BillPayment[] = [];
   maxAmount = 0;
   billerCode = '';
@@ -117,6 +133,23 @@ export class BillsComponent implements OnInit {
 
   get accountHint(): string {
     return this.accountsState === 'failed' ? 'bills.accountsFailed' : 'section.loading';
+  }
+
+  /**
+   * A biller's name as the bank writes it in the language on screen. The catalogue carries both, so
+   * this prints the one it is given rather than translating anything here.
+   */
+  name(code: string): string {
+    const biller = this.billers.find(b => b.code === code);
+    if (!biller) {
+      return code;
+    }
+    return this.translate.lang === 'ar' && biller.nameAr ? biller.nameAr : biller.name;
+  }
+
+  /** The account the money leaves, so the confirmation can name it instead of pointing back up the form. */
+  get chosenAccount(): Account | null {
+    return this.activeAccounts.find(a => a.id === this.accountId) ?? null;
   }
 
   get valid(): boolean {
@@ -165,7 +198,7 @@ export class BillsComponent implements OnInit {
         this.maxAmount = b.maxAmount;
         this.billersState = this.billers.length > 0 ? 'ready' : 'empty';
         if (!this.billerCode && this.billers.length) {
-          this.billerCode = this.billers[0];
+          this.billerCode = this.billers[0].code;
         }
       },
       error: () => {
