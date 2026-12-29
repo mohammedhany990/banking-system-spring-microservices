@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { LoginComponent } from './pages/login/login.component';
 import { RegisterComponent } from './pages/register/register.component';
 import { ForgotPasswordComponent } from './pages/forgot-password/forgot-password.component';
+import { VerifyEmailComponent } from './pages/verify-email/verify-email.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { AccountsComponent } from './pages/accounts/accounts.component';
 import { AccountDetailComponent } from './pages/account-detail/account-detail.component';
@@ -26,6 +27,8 @@ import { AdminLoansComponent } from './admin/admin-loans.component';
 import { AdminAuditComponent } from './admin/admin-audit.component';
 import { AdminUsersComponent } from './admin/admin-users.component';
 import { OperatorLoginComponent } from './admin/operator-login.component';
+
+import { AdminTellerComponent } from './admin/admin-teller.component';
 // --- Stage 3: transfer limits (agent one) ---
 import { TransferLimitsComponent } from './pages/transfer-limits/transfer-limits.component';
 // --- end Stage 3: transfer limits ---
@@ -35,6 +38,8 @@ export const routes: Routes = [
   { path: 'register', component: RegisterComponent },
   { path: 'forgot-password', component: ForgotPasswordComponent },
   { path: 'admin/login', component: OperatorLoginComponent },
+
+  { path: 'verify-email', component: VerifyEmailComponent },
   // The admin area has its own frame and its own navigation, and sits before the customer shell
   // so /admin never renders inside it. Hiding it is cosmetic; the guard and the service checks
   // are what keep a customer out.
@@ -45,6 +50,7 @@ export const routes: Routes = [
     children: [
       { path: '', component: AdminOverviewComponent },
       { path: 'requests', component: AdminRequestsComponent },
+      { path: 'teller', component: AdminTellerComponent },
       { path: 'customers', component: AdminCustomersComponent },
       { path: 'loans', component: AdminLoansComponent },
       { path: 'audit', component: AdminAuditComponent },

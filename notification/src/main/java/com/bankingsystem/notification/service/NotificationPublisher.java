@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import com.bankingsystem.notification.config.NotificationConfig;
 import com.bankingsystem.notification.dto.NotificationDto;
+import com.bankingsystem.notification.dto.EmailVerificationEmailRequest;
 import com.bankingsystem.notification.dto.PasswordResetEmailRequest;
 import com.bankingsystem.notification.dto.TransferCodeEmailRequest;
 import com.bankingsystem.notification.email.EmailLanguage;
@@ -40,6 +41,22 @@ public class NotificationPublisher {
                 .message(request.getCode())
                 .type(NotificationType.PASSWORD_RESET)
                 .template(EmailMessage.PASSWORD_RESET.name())
+                .params(params)
+                .language(request.getLanguage())
+                .build();
+        sendNotification(notification);
+    }
+
+    public void sendEmailVerificationCode(EmailVerificationEmailRequest request) {
+        Map<String, String> params = new HashMap<>();
+        params.put(EmailMessage.CODE, request.getCode());
+        NotificationDto notification = NotificationDto.builder()
+                .customerId(request.getCustomerId())
+                .customerEmail(request.getRecipientEmail())
+                .title(EmailMessage.EMAIL_VERIFICATION.title(EmailLanguage.EN, params))
+                .message(request.getCode())
+                .type(NotificationType.EMAIL_VERIFICATION)
+                .template(EmailMessage.EMAIL_VERIFICATION.name())
                 .params(params)
                 .language(request.getLanguage())
                 .build();

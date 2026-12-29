@@ -129,7 +129,7 @@ public class PasswordResetService {
         refreshTokenService.revokeAll(user);
         sessionService.endAll(user.getId());
         securityNotice.passwordReset(user);
-        auditService.record(user, "PASSWORD_RESET", "Password reset; refresh sessions revoked");
+        auditService.record(user, "PASSWORD_RESET", "Password reset; refresh sessions revoked", "password_reset");
     }
 
     private String key(Long userId, String kind) {

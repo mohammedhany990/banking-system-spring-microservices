@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import com.bankingsystem.contract.WorldPolicy;
+import com.bankingsystem.contract.IdentityForwarding;
 import com.bankingsystem.security.AuthenticatedCaller;
 import com.bankingsystem.security.CallerContext;
 import com.bankingsystem.security.InternalCall;
@@ -35,17 +35,14 @@ public class FeignHeaderPropagationConfig {
     @Bean
     public RequestInterceptor forwardedIdentityHeaders() {
         return template -> {
-            boolean bankOnly = "notification-service".equals(template.feignTarget().name())
-                    || InternalCall.ROLE.equals(actingAs());
-            boolean internal = WorldPolicy.isInternalPath(template.path());
-            if (!internal && !bankOnly) {
-                var attributes = RequestContextHolder.getRequestAttributes();
-                if (attributes instanceof ServletRequestAttributes servlet) {
-                    for (String header : FORWARDED) {
-                        String value = servlet.getRequest().getHeader(header);
-                        if (value != null) {
-                            template.header(header, value);
-                        }
+            boolean forwardPerson = IdentityForwarding.forwardsPersonToken(
+                    template.feignTarget().name(), actingAs());
+            var attributes = RequestContextHolder.getRequestAttributes();
+            if (forwardPerson && attributes instanceof ServletRequestAttributes servlet) {
+                for (String header : FORWARDED) {
+                    String value = servlet.getRequest().getHeader(header);
+                    if (value != null) {
+                        template.header(header, value);
                     }
                 }
             }

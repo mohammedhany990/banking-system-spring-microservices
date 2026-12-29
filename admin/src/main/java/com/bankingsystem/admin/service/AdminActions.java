@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import com.bankingsystem.admin.client.AccountAdminClient;
 import com.bankingsystem.admin.client.CustomerAdminClient;
 import com.bankingsystem.admin.client.LoanAdminClient;
+import com.bankingsystem.admin.client.TellerClient;
 import com.bankingsystem.admin.client.UserAdminClient;
 import com.bankingsystem.admin.dto.AccountView;
 import com.bankingsystem.admin.dto.CustomerStatusRequest;
@@ -14,6 +15,9 @@ import com.bankingsystem.admin.dto.CustomerView;
 import com.bankingsystem.admin.dto.DecisionRequest;
 import com.bankingsystem.admin.dto.LoanView;
 import com.bankingsystem.admin.dto.RoleRequest;
+import com.bankingsystem.admin.dto.TellerDepositRequest;
+import com.bankingsystem.admin.dto.TellerDepositView;
+import com.bankingsystem.admin.dto.TellerReversalRequest;
 import com.bankingsystem.admin.dto.UserStatusRequest;
 import com.bankingsystem.admin.dto.UserView;
 import com.bankingsystem.contract.ApiResponse;
@@ -40,6 +44,7 @@ public class AdminActions {
     private final AccountAdminClient accountAdminClient;
     private final LoanAdminClient loanAdminClient;
     private final UserAdminClient userAdminClient;
+    private final TellerClient tellerClient;
 
     public CustomerView setCustomerStatus(Long customerId, CustomerStatusRequest request) {
         AuthenticatedCaller actor = AdminGate.require();
@@ -96,6 +101,25 @@ public class AdminActions {
                 user.username() + (Boolean.TRUE.equals(request.active()) ? " reactivated" : " suspended"),
                 request.reason(), user.customerId(), userId);
         return user;
+    }
+
+    public TellerDepositView postTellerDeposit(TellerDepositRequest request, String idempotencyKey) {
+        AuthenticatedCaller actor = AdminGate.require();
+        TellerDepositView posted = data(tellerClient.deposit(request, idempotencyKey));
+        record(actor, "TELLER_DEPOSIT_POSTED",
+                posted.amount() + " paid into account " + posted.accountNumber() + " from "
+                        + posted.source() + ", reference " + posted.reference(),
+                request.narration(), posted.customerId(), null);
+        return posted;
+    }
+
+    public TellerDepositView reverseTellerDeposit(Long transactionId, TellerReversalRequest request) {
+        AuthenticatedCaller actor = AdminGate.require();
+        TellerDepositView reversed = data(tellerClient.reverse(transactionId, request));
+        record(actor, "TELLER_DEPOSIT_REVERSED",
+                "Deposit " + transactionId + " on account " + reversed.accountNumber() + " was reversed",
+                request.reason(), reversed.customerId(), null);
+        return reversed;
     }
 
     public List<LoanView> loans(String status) {

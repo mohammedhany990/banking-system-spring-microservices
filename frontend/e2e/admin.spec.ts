@@ -1,4 +1,5 @@
 import { test, expect, Page, request } from '@playwright/test';
+import { verifyEmailAddress } from './support/verification';
 
 /**
  * Stage 9 in a real browser: a customer asks for an account, an administrator decides it with a
@@ -46,6 +47,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   });
   expect(registered.ok()).toBeTruthy();
   const customerId: number = (await registered.json()).data.customerId;
+  await verifyEmailAddress(api, CUSTOMER.email);
 
   const signInAsCustomer = await api.post('/user-service/api/v1/auth/login', {
     data: { email: CUSTOMER.email, password: CUSTOMER.password, clientTimeZone: 'Africa/Cairo' },
@@ -152,6 +154,17 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(frozenEntry).toContainText(FREEZE_REASON);
   await expect(page.locator('tbody tr', { hasText: 'Accounts frozen' }).first()).toBeVisible();
   await shot(page, 'adm-05-audit');
+
+  // The same rows in Arabic. The sentence is composed where it is read, so the audit trail is not
+  // the one screen that stays English in an Arabic session.
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.goto('/admin/audit');
+  await expect(page.getByRole('heading', { name: 'سجل التدقيق' })).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('tbody tr').filter({ hasText: 'تسجيل الدخول من' }).first()).toBeVisible();
+  await expect(page.getByText('Signed in from')).toHaveCount(0);
+  await shot(page, 'adm-06-audit-arabic');
+  await page.getByRole('button', { name: 'English' }).click();
 
   // A customer cannot reach the admin area at all.
   await page.getByRole('button', { name: 'Sign out' }).click();

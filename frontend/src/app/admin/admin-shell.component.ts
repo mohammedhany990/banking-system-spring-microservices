@@ -34,6 +34,7 @@ import { ThemeService } from '../core/theme.service';
     <nav class="admin-nav">
       <a routerLink="/admin" routerLinkActive="on" [routerLinkActiveOptions]="{exact: true}">{{ 'adm.nav.overview' | t }}</a>
       <a routerLink="/admin/requests" routerLinkActive="on">{{ 'adm.nav.requests' | t }}</a>
+      <a routerLink="/admin/teller" routerLinkActive="on">{{ 'adm.nav.teller' | t }}</a>
       <a routerLink="/admin/customers" routerLinkActive="on">{{ 'adm.nav.customers' | t }}</a>
       <a routerLink="/admin/loans" routerLinkActive="on">{{ 'adm.nav.loans' | t }}</a>
       <a routerLink="/admin/audit" routerLinkActive="on">{{ 'adm.nav.audit' | t }}</a>

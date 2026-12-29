@@ -38,6 +38,17 @@ public class AuditLog {
     @Column(length = 500)
     private String details;
 
+    /**
+     * The same fact as a stable name and one parameter, so a screen can say it in the reader's
+     * language. The prose above stays as the bank's own record, and a row written before this
+     * existed has no code and is shown as it was written.
+     */
+    @Column(name = "details_code", length = 64)
+    private String detailsCode;
+
+    @Column(name = "details_param", length = 200)
+    private String detailsParam;
+
     private String ipAddress;
 
     @Column(name = "subject_customer_id")

@@ -1,11 +1,11 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { TranslateService } from '../core/translate.service';
 import { AdminService, AdminAuditEntry, AdminLoan, AdminAccount, AdminSummary } from '../core/admin.service';
 import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
-import { AuditDetailPipe } from '../core/audit-detail.pipe';
 import { errorKey } from '../core/api-error';
 import { NoticeComponent } from '../core/notice.component';
 
@@ -16,7 +16,7 @@ import { NoticeComponent } from '../core/notice.component';
 @Component({
   selector: 'app-admin-overview',
   standalone: true,
-  imports: [NoticeComponent, CommonModule, RouterModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe, AuditDetailPipe],
+  imports: [NoticeComponent, CommonModule, RouterModule, TranslatePipe, LocalDatePipe, MoneyPipe, AccountNumberPipe, LabelPipe],
   template: `
   <h1>{{ 'adm.title' | t }}</h1>
 
@@ -66,7 +66,7 @@ import { NoticeComponent } from '../core/notice.component';
           <td>{{ e.occurredAt | localDate:'datetime' }}</td>
           <td>{{ e.actorUsername }}</td>
           <td>{{ e.action | label:'audit' }}</td>
-          <td>{{ e.details | auditDetail }}</td>
+          <td>{{ detailsOf(e) }}</td>
         </tr>
       </tbody>
     </table>
@@ -76,12 +76,20 @@ import { NoticeComponent } from '../core/notice.component';
 })
 export class AdminOverviewComponent implements OnInit {
   private admin = inject(AdminService);
+  private translate = inject(TranslateService);
 
   summary: AdminSummary | null = null;
   pendingAccounts: AdminAccount[] = [];
   pendingLoans: AdminLoan[] = [];
   audit: AdminAuditEntry[] = [];
   error = '';
+
+  detailsOf(entry: AdminAuditEntry): string {
+    if (!entry.detailsCode) {
+      return entry.details;
+    }
+    return this.translate.t(`auditDetail.${entry.detailsCode}`).replace('{0}', entry.detailsParam ?? '');
+  }
 
   ngOnInit() {
     this.admin.summary().subscribe({ next: s => this.summary = s, error: e => this.error = errorKey(e) });

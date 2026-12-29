@@ -54,7 +54,6 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import com.bankingsystem.transaction.dto.CustomerDto;
-import com.bankingsystem.transaction.dto.DepositRequest;
 
 @Mapper(componentModel = "spring")
 public interface TransactionMapper {
@@ -111,17 +110,6 @@ public interface TransactionMapper {
     @Mapping(target = "description", ignore = true)
     @Mapping(target = "referenceNumber", ignore = true)
     Transaction fromWithdrawRequest(WithdrawRequest request);
-
-    // DepositRequest → Transaction
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "transactionDate", expression = "java(java.time.LocalDateTime.now())")
-    @Mapping(target = "type", constant = "DEPOSIT")
-    @Mapping(target = "status", constant = "COMPLETED")
-    @Mapping(target = "accountId", source = "accountId")
-    @Mapping(target = "relatedAccountId", ignore = true)
-    @Mapping(target = "description", ignore = true)
-    @Mapping(target = "referenceNumber", ignore = true)
-    Transaction fromDepositRequest(DepositRequest request);
 
     // Enum → String
     @Named("enumToString")

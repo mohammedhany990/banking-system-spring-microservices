@@ -24,6 +24,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # A migration that was already applied is never edited: Flyway validates its checksum and a
+      # changed one stops every database that ran it. This build step is what makes that a red run
+      # here instead of an outage on a laptop.
+      - name: Prove no released migration was edited
+        run: bash db/migration-checksums.sh
       - name: Build and test
         run: ./mvnw -B clean verify
       - name: Keep the statement PDFs the tests printed
@@ -82,12 +87,14 @@ jobs:
           ADMIN_PASSWORD_RESET=true \
             NOTIFICATION_EMAIL_ENABLED=true \
             LOGIN_PASSWORD_WINDOW=PT20S \
+            EMAIL_VERIFICATION_CODE_LIFETIME=PT2M \
+            EMAIL_VERIFICATION_RESEND_COOLDOWN=PT20S \
             docker compose up -d
       - name: Prove the stack generated its own secrets
         run: |
           volume=$(docker volume ls -q --filter name=banking-secrets)
           [ -n "$volume" ] || { echo "FAIL no banking-secrets volume"; exit 1; }
-          for name in jwt_secret internal_service_token internal_notification_token totp_secret_key; do
+          for name in jwt_secret internal_service_token internal_notification_token totp_secret_key email_verification_hash_key; do
             size=$(docker run --rm -v "$volume:/secrets:ro" alpine:3.20 sh -c "wc -c < /secrets/$name")
             echo "$name: $size characters"
             [ "$size" -ge 32 ] || { echo "FAIL $name is too short to be a secret"; exit 1; }
@@ -140,6 +147,9 @@ jobs:
           done
           cat reg.json || true
           [ "$ok" = "1" ]
+          grep -q '"verificationRequired":true' reg.json
+          ! grep -q accessToken reg.json
+          bash scripts/verify-email.sh ci@example.com
           token=""
           for i in $(seq 1 10); do
             token=$(curl -s -X POST http://localhost:8888/user-service/api/v1/auth/login \
@@ -157,6 +167,139 @@ jobs:
             echo "frontend attempt $i: HTTP $fcode"; sleep 5
           done
           [ "$fe" = "1" ]
+      - name: Prove a new account gets no session until its email is confirmed
+        run: |
+          set -euo pipefail
+          api=http://localhost:8888/user-service/api/v1/auth
+          email="cicode$(date +%s)@example.com"
+
+          echo "--- registering issues a code, not a session ---"
+          curl -s -o reg.json -w "register -> HTTP %{http_code}\n" -X POST "$api/register" \
+            -H "Content-Type: application/json" \
+            -d "{\"fullName\":\"Code Step\",\"email\":\"$email\",\"password\":\"Passw0rd!123\"}"
+          cat reg.json; echo
+          python3 - <<'PY'
+          import json
+          body = json.load(open('reg.json'))
+          data = body['data']
+          assert body['success'] is True, body
+          assert data['verificationRequired'] is True, data
+          assert data['codeSent'] is True, data
+          assert 'accessToken' not in data and 'refreshToken' not in data, data
+          assert 'token' not in json.dumps(data).lower(), data
+          print('ok   registration answered with no token of any kind')
+          PY
+
+          echo "--- and signing in with the right password is refused until the address is confirmed ---"
+          status=$(curl -s -o login.json -w "%{http_code}" -X POST "$api/login" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$email\",\"password\":\"Passw0rd!123\"}")
+          echo "login -> HTTP $status $(cat login.json)"
+          [ "$status" = "403" ]
+          grep -q EMAIL_NOT_VERIFIED login.json
+          ! grep -q accessToken login.json
+          echo "ok   no session was issued for an unconfirmed address"
+
+          echo "--- the account's own pages are closed without a token ---"
+          status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8888/user-service/api/v1/auth/me)
+          [ "$status" = "401" ]
+          echo "ok   /auth/me answered $status with no token"
+
+          echo "--- a wrong code is refused with a readable code, and issues nothing ---"
+          status=$(curl -s -o wrong.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$email\",\"code\":\"000000\"}")
+          echo "wrong code -> HTTP $status $(cat wrong.json)"
+          [ "$status" = "400" ]
+          grep -q EMAIL_VERIFICATION_CODE_INVALID wrong.json
+          ! grep -q accessToken wrong.json
+
+          echo "--- asking for a second code inside the cooldown is refused ---"
+          status=$(curl -s -o tooSoon.json -w "%{http_code}" -X POST "$api/verify-email/resend" \
+            -H "Content-Type: application/json" -d "{\"email\":\"$email\"}")
+          echo "resend inside the cooldown -> HTTP $status $(cat tooSoon.json)"
+          [ "$status" = "429" ]
+          grep -q EMAIL_VERIFICATION_RESEND_TOO_SOON tooSoon.json
+
+          echo "--- the right code opens the session ---"
+          bash scripts/verify-email.sh "$email"
+          token=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$email\",\"password\":\"Passw0rd!123\"}" \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          [ -n "$token" ]
+          curl -fsS -H "Authorization: Bearer $token" "$api/me" | grep -q "$email"
+          echo "ok   the confirmed account signs in and reaches its own profile"
+
+          echo "--- the confirmed address is not confirmed twice ---"
+          status=$(curl -s -o again.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$email\",\"code\":\"123456\"}")
+          echo "verify again -> HTTP $status $(cat again.json)"
+          [ "$status" = "409" ]
+          grep -q EMAIL_ALREADY_VERIFIED again.json
+
+      - name: Prove the code expires, and too many wrong guesses stop the code
+        run: |
+          set -euo pipefail
+          api=http://localhost:8888/user-service/api/v1/auth
+
+          echo "--- too many wrong guesses stop the code that was issued ---"
+          guess="ciguess$(date +%s)@example.com"
+          curl -s -o /dev/null -X POST "$api/register" -H "Content-Type: application/json" \
+            -d "{\"fullName\":\"Guesser\",\"email\":\"$guess\",\"password\":\"Passw0rd!123\"}"
+          for attempt in 1 2 3 4 5; do
+            status=$(curl -s -o guess.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
+              -d "{\"email\":\"$guess\",\"code\":\"00000$attempt\"}")
+            echo "wrong guess $attempt -> HTTP $status $(cat guess.json)"
+          done
+          grep -q EMAIL_VERIFICATION_ATTEMPTS_EXCEEDED guess.json
+          code=$(python3 - "$guess" <<'PY'
+          import json, re, sys, urllib.request
+          email = sys.argv[1].lower()
+          body = json.load(urllib.request.urlopen("http://localhost:8025/api/v2/messages?limit=80", timeout=10))
+          for item in body.get("items", []):
+              to = [str(t.get("Mailbox", "")) + "@" + str(t.get("Domain", "")) for t in (item.get("To") or [])]
+              if email not in [address.lower() for address in to]:
+                  continue
+              raw = re.sub(r"=\r?\n", "", str(item.get("Content", {}).get("Body", ""))).replace("=3D", "=")
+              found = re.search(r'data-email-code="1"[^>]*>\s*(\d{6})', raw)
+              if found:
+                  print(found.group(1))
+                  break
+          PY
+          )
+          status=$(curl -s -o used.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$guess\",\"code\":\"$code\"}")
+          echo "the right code after five wrong ones -> HTTP $status $(cat used.json)"
+          [ "$status" = "400" ]
+          grep -q EMAIL_VERIFICATION_CODE_EXPIRED used.json
+          echo "ok   five wrong guesses retire the code"
+
+          echo "--- an unused code stops working when its ten minutes are up (two in this stack) ---"
+          stale="cistale$(date +%s)@example.com"
+          curl -s -o /dev/null -X POST "$api/register" -H "Content-Type: application/json" \
+            -d "{\"fullName\":\"Stale\",\"email\":\"$stale\",\"password\":\"Passw0rd!123\"}"
+          code=$(python3 - "$stale" <<'PY'
+          import json, re, sys, urllib.request
+          email = sys.argv[1].lower()
+          body = json.load(urllib.request.urlopen("http://localhost:8025/api/v2/messages?limit=80", timeout=10))
+          for item in body.get("items", []):
+              to = [str(t.get("Mailbox", "")) + "@" + str(t.get("Domain", "")) for t in (item.get("To") or [])]
+              if email not in [address.lower() for address in to]:
+                  continue
+              raw = re.sub(r"=\r?\n", "", str(item.get("Content", {}).get("Body", ""))).replace("=3D", "=")
+              found = re.search(r'data-email-code="1"[^>]*>\s*(\d{6})', raw)
+              if found:
+                  print(found.group(1))
+                  break
+          PY
+          )
+          [ -n "$code" ]
+          sleep 125
+          status=$(curl -s -o stale.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$stale\",\"code\":\"$code\"}")
+          echo "an expired code -> HTTP $status $(cat stale.json)"
+          [ "$status" = "400" ]
+          grep -q EMAIL_VERIFICATION_CODE_EXPIRED stale.json
+          echo "ok   an expired code is refused with its own message"
+
       - name: Prove account lookup cannot be walked, and transfers to another customer still work
         run: |
           set -euo pipefail
@@ -209,6 +352,7 @@ jobs:
           }
 
           register "CI Payee" cipayee
+          bash scripts/verify-email.sh cipayee@example.com
           payer_token=$(token_of ci@example.com)
           payer_customer=$(customer_of "$payer_token")
           payee_token=$(token_of cipayee@example.com)
@@ -221,14 +365,18 @@ jobs:
             | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['id'])")
 
           # A customer's account opens empty now: the opening balance is the bank's decision, so the
-          # money the proof moves arrives through the bank's own deposit flow.
-          echo "--- the payer is funded through the deposit flow ---"
-          deposited=$(curl -s -X POST "$GW/transaction-service/api/v1/transactions/deposit" \
-            -H "Authorization: Bearer $payer_token" -H "Content-Type: application/json" \
+          # money the proof moves arrives through the teller, posted by an administrator.
+          echo "--- the payer is funded by a teller deposit ---"
+          admin_token=$(curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+            -d "{\"email\":\"admin@admin.com\",\"password\":\"${ADMIN_PASSWORD:-12345678}\"}" \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          [ -n "$admin_token" ]
+          deposited=$(curl -s -X POST "$GW/admin-service/api/v1/admin/teller/deposits" \
+            -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
             -H "Idempotency-Key: ci-lookup-proof-deposit-$payer_customer" \
-            -d "{\"accountId\":$payer_account_id,\"amount\":100,\"description\":\"Funding for the lookup proof\"}")
+            -d "{\"accountId\":$payer_account_id,\"amount\":100,\"source\":\"CASH\",\"reference\":\"CI-TILL-1\",\"narration\":\"Funding for the lookup proof\"}")
           echo "$deposited"
-          python3 -c "import json,sys; body=json.loads(sys.argv[1]); assert body.get('success') is True, body; print('ok   payer funded:', body['data'].get('balanceAfterTransaction'))" "$deposited"
+          python3 -c "import json,sys; body=json.loads(sys.argv[1]); assert body.get('success') is True, body; assert body['data']['entryNumber'], body; print('ok   payer funded through entry', body['data']['entryNumber'], 'balance', body['data'].get('balanceAfter'))" "$deposited"
 
           payee_balance_before=$(curl -s -H "Authorization: Bearer $payee_token" \
             "$GW/account-service/api/v1/accounts/customer/$payee_customer" \
@@ -282,6 +430,150 @@ jobs:
           done
           [ "$limited" = "1" ] || { echo "FAIL 30 lookups in a row were all answered"; exit 1; }
           echo "ok   the ceiling answered 429 on lookup $attempt"
+      - name: Prove money enters only through the teller and every posting balances
+        run: |
+          set -euo pipefail
+          GW=http://localhost:8888
+
+          token_of() {
+            curl -s -X POST "$GW/user-service/api/v1/auth/login" -H "Content-Type: application/json" \
+              -d "{\"email\":\"$1\",\"password\":\"$2\"}" \
+              | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])"
+          }
+          customer_of() {
+            python3 -c "import base64,json,sys; token=sys.argv[1].split('.')[1]; token+='='*(-len(token)%4); print(json.loads(base64.urlsafe_b64decode(token))['cid'])" "$1"
+          }
+          balance_of() {
+            curl -s -H "Authorization: Bearer $1" "$GW/account-service/api/v1/accounts/customer/$2" \
+              | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['balance'])"
+          }
+          tx_sql() {
+            docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d transaction -tAc "$1"
+          }
+
+          admin_token=$(token_of admin@admin.com "${ADMIN_PASSWORD:-12345678}")
+          payee_token=$(token_of cipayee@example.com 'Passw0rd!123')
+          payee_customer=$(customer_of "$payee_token")
+          payee_account_id=$(curl -s -H "Authorization: Bearer $payee_token" \
+            "$GW/account-service/api/v1/accounts/customer/$payee_customer" \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['id'])")
+          echo "payee account id $payee_account_id"
+
+          echo "--- a customer has no way to credit his own balance ---"
+          code=$(curl -s -o deposit.json -w "%{http_code}" -X POST "$GW/transaction-service/api/v1/transactions/deposit" \
+            -H "Authorization: Bearer $payee_token" -H "Content-Type: application/json" \
+            -d "{\"accountId\":$payee_account_id,\"amount\":50,\"description\":\"money from nothing\"}")
+          echo "the old customer deposit endpoint -> HTTP $code $(cat deposit.json)"
+          [ "$code" = "404" ] || { echo "FAIL the customer deposit endpoint still answers"; exit 1; }
+          echo "ok   the customer deposit endpoint is gone"
+
+          for path in transaction-service/api/v1/teller/deposits admin-service/api/v1/admin/teller/deposits; do
+            code=$(curl -s -o deposit.json -w "%{http_code}" -X POST "$GW/$path" \
+              -H "Authorization: Bearer $payee_token" -H "Content-Type: application/json" \
+              -H "Idempotency-Key: customer-trying-$payee_customer" \
+              -d "{\"accountId\":$payee_account_id,\"amount\":50,\"source\":\"CASH\",\"reference\":\"MINE\"}")
+            echo "a customer at $path -> HTTP $code"
+            [ "$code" = "403" ] || { echo "FAIL a customer token reached the teller"; exit 1; }
+          done
+          echo "ok   a customer token is refused at both teller doors"
+
+          echo "--- an operator posts a cheque, and the answer names the entry ---"
+          before=$(balance_of "$payee_token" "$payee_customer")
+          posted=$(curl -s -X POST "$GW/admin-service/api/v1/admin/teller/deposits" \
+            -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
+            -H "Idempotency-Key: ci-teller-cheque-1" \
+            -d "{\"accountId\":$payee_account_id,\"amount\":250,\"source\":\"CHEQUE\",\"reference\":\"CHQ-1001\",\"narration\":\"Salary cheque paid in at the branch\"}")
+          echo "$posted"
+          cheque_id=$(printf '%s' "$posted" | python3 -c "import sys,json; body=json.load(sys.stdin); assert body.get('success') is True, body; d=body['data']; assert d['entryNumber'] and d['source']=='CHEQUE' and d['reference']=='CHQ-1001', d; print(d['transactionId'])")
+          after_cheque=$(balance_of "$payee_token" "$payee_customer")
+          python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-250) < 0.001, (before, after); print('ok   the cheque landed: from', before, 'to', after)" "$before" "$after_cheque"
+
+          echo "--- the same request key does not post the cheque twice ---"
+          again=$(curl -s -X POST "$GW/admin-service/api/v1/admin/teller/deposits" \
+            -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
+            -H "Idempotency-Key: ci-teller-cheque-1" \
+            -d "{\"accountId\":$payee_account_id,\"amount\":250,\"source\":\"CHEQUE\",\"reference\":\"CHQ-1001\"}")
+          after_repeat=$(balance_of "$payee_token" "$payee_customer")
+          python3 -c "import sys; a=float(sys.argv[1]); b=float(sys.argv[2]); assert abs(a-b) < 0.001, (a,b); print('ok   a repeated key left the balance at', b)" "$after_cheque" "$after_repeat"
+
+          echo "--- sixteen operators post ten pounds each at the same moment ---"
+          cash_before=$(tx_sql "select coalesce(sum(case when side='DEBIT' then amount else -amount end),0) from ledger_postings where treasury_account='CASH_AT_BRANCH'")
+          seq 1 16 | xargs -P 16 -I{} sh -c '
+            code=$(curl -s -o /tmp/concurrent-{}.json -w "%{http_code}" -X POST "'"$GW"'/admin-service/api/v1/admin/teller/deposits" \
+              -H "Authorization: Bearer '"$admin_token"'" -H "Content-Type: application/json" \
+              -H "Idempotency-Key: ci-teller-cash-{}" \
+              -d "{\"accountId\":'"$payee_account_id"',\"amount\":10,\"source\":\"CASH\",\"reference\":\"TILL-{}\"}")
+            echo "{}:$code"
+          ' | sort | tee concurrent.txt
+          [ "$(grep -c ':200$' concurrent.txt)" = "16" ] || { echo "FAIL not every concurrent deposit was accepted"; exit 1; }
+          echo "ok   sixteen concurrent postings were all accepted"
+
+          after_cash=$(balance_of "$payee_token" "$payee_customer")
+          python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-160) < 0.001, (before, after); print('ok   sixteen deposits of ten added exactly 160: from', before, 'to', after)" "$after_repeat" "$after_cash"
+          cash_after=$(tx_sql "select coalesce(sum(case when side='DEBIT' then amount else -amount end),0) from ledger_postings where treasury_account='CASH_AT_BRANCH'")
+          python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-160) < 0.001, (before, after); print('ok   the cash account moved by exactly the same 160')" "$cash_before" "$cash_after"
+
+          echo "--- the migration that carries the rules is the one that ran ---"
+          version=$(tx_sql "select version from flyway_schema_history where success order by installed_rank desc limit 1")
+          echo "highest applied migration: V$version"
+          [ "$version" = "11" ] || { echo "FAIL the ledger migration is not the one that ran"; exit 1; }
+          triggers=$(tx_sql "select count(*) from pg_trigger where tgname in ('ledger_entries_balance', 'ledger_postings_guard')")
+          [ "$triggers" = "2" ] || { echo "FAIL the ledger triggers are not on the database"; exit 1; }
+          echo "ok   both ledger triggers exist on the running database"
+
+          echo "--- every entry carries two legs of the same amount ---"
+          bad=$(tx_sql "select count(*) from ledger_entries e where (select count(*) from ledger_postings p where p.entry_id = e.id) <> 2")
+          [ "$bad" = "0" ] || { echo "FAIL $bad entries do not carry exactly two legs"; exit 1; }
+          unbalanced=$(tx_sql "select count(*) from (select e.id from ledger_entries e join ledger_postings p on p.entry_id = e.id group by e.id having sum(case when p.side='DEBIT' then p.amount else 0 end) <> sum(case when p.side='CREDIT' then p.amount else 0 end)) x")
+          [ "$unbalanced" = "0" ] || { echo "FAIL $unbalanced entries do not balance"; exit 1; }
+          echo "ok   $(tx_sql "select count(*) from ledger_entries") entries, every one balanced"
+
+          echo "--- the ledger and the balances agree ---"
+          ledger_net=$(tx_sql "select coalesce(sum(case when side='CREDIT' then amount else -amount end),0) from ledger_postings where account_kind='CUSTOMER' and bank_account_id=$payee_account_id")
+          python3 -c "import sys; ledger=float(sys.argv[1]); balance=float(sys.argv[2]); assert abs(ledger-balance) < 0.001, (ledger, balance); print('ok   the ledger says', ledger, 'and the account says', balance)" "$ledger_net" "$after_cash"
+
+          echo "--- the database itself refuses an entry that does not balance ---"
+          set +e
+          out=$(docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d transaction -v ON_ERROR_STOP=1 -tAc \
+            "insert into ledger_entries (entry_number, entry_date, kind) values ('LE-UNBALANCED', now(), 'TELLER_DEPOSIT'); insert into ledger_postings (entry_id, side, account_kind, bank_account_id, amount, posted_at) values (currval(pg_get_serial_sequence('ledger_entries','id')), 'CREDIT', 'CUSTOMER', $payee_account_id, 5, now());" 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          [ "$code" -ne 0 ] || { echo "FAIL an entry with one leg was stored"; exit 1; }
+          echo "$out" | grep -q "carries 1 legs" || { echo "FAIL refused for another reason"; exit 1; }
+          echo "ok   a one-sided entry is refused by the database"
+
+          set +e
+          out=$(docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d transaction -v ON_ERROR_STOP=1 -tAc \
+            "update ledger_postings set amount = 1 where id = (select min(id) from ledger_postings)" 2>&1)
+          code=$?
+          set -e
+          [ "$code" -ne 0 ] || { echo "FAIL a posting was edited"; exit 1; }
+          echo "$out" | grep -q "never changed" || { echo "FAIL refused for another reason"; exit 1; }
+          echo "ok   a posting cannot be edited after it is written"
+
+          echo "--- the operator reverses the cheque, and it posts its own entry ---"
+          reversed=$(curl -s -X POST "$GW/admin-service/api/v1/admin/teller/deposits/$cheque_id/reversal" \
+            -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
+            -d '{"reason":"The cheque was returned unpaid by the issuing bank"}')
+          echo "$reversed"
+          printf '%s' "$reversed" | python3 -c "import sys,json; body=json.load(sys.stdin); d=body['data']; assert d['status']=='COMPLETED' and d['reversalOf']=='$cheque_id', d; print('ok   reversal posted as entry', d['entryNumber'])"
+          after_reversal=$(balance_of "$payee_token" "$payee_customer")
+          python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)+250) < 0.001, (before, after); print('ok   the 250 came back out: from', before, 'to', after)" "$after_cash" "$after_reversal"
+          original_status=$(tx_sql "select status from transactions where id = $cheque_id")
+          [ "$original_status" = "REVERSED" ] || { echo "FAIL the reversed deposit still reads $original_status"; exit 1; }
+          echo "ok   the original deposit reads REVERSED"
+          code=$(curl -s -o second.json -w "%{http_code}" -X POST "$GW/admin-service/api/v1/admin/teller/deposits/$cheque_id/reversal" \
+            -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" -d '{"reason":"A second attempt"}')
+          echo "a second reversal -> HTTP $code $(cat second.json)"
+          [ "$code" = "400" ] || { echo "FAIL a deposit was reversed twice"; exit 1; }
+          echo "ok   a deposit cannot be reversed twice"
+
+          echo "--- the customer sees where the money came from ---"
+          curl -s -H "Authorization: Bearer $payee_token" \
+            "$GW/transaction-service/api/v1/transactions/account/$payee_account_id?size=50" -o history.json
+          python3 -c "import json; rows=json.load(open('history.json'))['data']['content']; deposits=[r for r in rows if r['transactionType']=='DEPOSIT']; assert deposits, rows; d=deposits[0]; assert d['source'] and d['sourceReference'] and d['operator'], d; print('ok   the statement carries the source', d['source'], 'reference', d['sourceReference'], 'operator', d['operator'])"
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -423,6 +715,7 @@ jobs:
             -d '{"fullName":"Locked Out","email":"cilock@example.com","password":"Passw0rd!123"}')
           echo "register -> HTTP $registered"
           [ "$registered" = "201" ] || [ "$registered" = "409" ]
+          bash scripts/verify-email.sh cilock@example.com
           for attempt in 1 2 3 4 5; do
             code=$(curl -s -o attempt.json -w "%{http_code}" -X POST "$api/login" -H "Content-Type: application/json" \
               -d '{"email":"cilock@example.com","password":"WrongPassword1!"}')
@@ -465,6 +758,7 @@ jobs:
           api=http://localhost:8888/user-service/api/v1/auth
           curl -s -o /dev/null -X POST "$api/register" -H "Content-Type: application/json" \
             -d '{"fullName":"Two Step","email":"citotp@example.com","password":"Passw0rd!123"}'
+          bash scripts/verify-email.sh citotp@example.com
           token=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
             -d '{"email":"citotp@example.com","password":"Passw0rd!123"}' \
             | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
@@ -550,6 +844,55 @@ jobs:
             "select coalesce(totp_secret, 'gone') from users where email = 'citotp@example.com'")
           [ "$left" = "gone" ] || { echo "FAIL the key survived a disable: $left"; exit 1; }
           echo "ok   two-step sign-in is bound and unbound only by someone who knows the password"
+
+      # The stack has only ever been proven against a database the proof seeded first, which means a
+      # migration that never ran could hide behind the rows it was supposed to create. This takes the
+      # loan database away entirely, restarts the service, and makes it build its schema from nothing.
+      - name: Prove a service builds its schema on an empty database
+        run: |
+          set -euo pipefail
+          db() { docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" "$@"; }
+          db -d postgres -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = 'loan'" > /dev/null
+          db -d postgres -c "drop database if exists loan" > /dev/null
+          db -d postgres -c "create database loan" > /dev/null
+          docker compose restart loan
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -m 3 -w "%{http_code}" http://localhost:8888/loan-service/actuator/health || echo 000)
+            [ "$code" = "200" ] && break
+            sleep 5
+          done
+          curl -fsS http://localhost:8888/loan-service/actuator/health | grep -q '"status":"UP"'
+          made=$(db -d loan -tAc "select count(*) from information_schema.tables where table_name = 'loan_products'")
+          [ "$made" = "1" ] || { echo "FAIL loan_products was not created on an empty database"; db -d loan -tAc "select table_name from information_schema.tables where table_schema = 'public'"; exit 1; }
+          echo "ok   the loan service built its schema from nothing, and the payout migration created loan_products"
+
+      # Last, because a restart is not free: the registry keeps the stopped instance for its lease,
+      # and the gateway round-robins onto that dead address until it expires. A browser test that runs
+      # inside that window fails on a 500 from the edge with nothing wrong in the code, so the restart
+      # happens after the journey and waits for the registry to hold one instance again.
+      - name: Prove the services still start against a database that already holds their history
+        run: |
+          set -euo pipefail
+          echo "--- restarting the two services whose migrations rewrite stored words ---"
+          docker compose restart transaction loan
+          bash scripts/wait-for-stack.sh
+          for svc in transaction loan; do
+            app=$(echo "$svc" | tr '[:lower:]' '[:upper:]')-SERVICE
+            live=0
+            for i in $(seq 1 40); do
+              live=$(curl -fsS -m 3 "http://localhost:8761/eureka/apps/$app" 2>/dev/null | grep -c "<instance>" || true)
+              [ "${live:-0}" = "1" ] && break
+              echo "waiting for $app to hold one instance in the registry, saw ${live:-0}"; sleep 5
+            done
+            if [ "${live:-0}" != "1" ]; then
+              echo "FAIL $app still has ${live:-0} instances registered"
+              curl -s -m 5 "http://localhost:8761/eureka/apps" | grep -o "<name>[A-Z0-9-]*</name>" | sed 's/<[^>]*>//g' | sort -u || true
+              exit 1
+            fi
+            echo "ok   $app is registered once, so the edge can no longer reach a stopped instance"
+          done
+          docker compose logs --tail=60 transaction loan | grep -E "Successfully validated|Schema .* is up to date|Migrating schema" || true
+          echo "ok   both services started again against a database that already holds their history"
 
       - name: Upload journey screenshots
         if: always()

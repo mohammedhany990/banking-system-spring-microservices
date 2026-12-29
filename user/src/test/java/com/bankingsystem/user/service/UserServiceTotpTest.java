@@ -43,7 +43,8 @@ class UserServiceTotpTest {
     private final UserService service = new UserService(users, mock(JwtService.class), passwords,
             mock(AuthenticationManager.class), mock(RefreshTokenService.class), mock(SessionService.class),
             mock(SignInHistory.class), mock(SecurityNotice.class), totp, cipher,
-            mock(CustomerClient.class), audit, mock(SignInThrottle.class), mock(TotpReplayGuard.class));
+            mock(CustomerClient.class), audit, mock(SignInThrottle.class), mock(TotpReplayGuard.class),
+            mock(EmailVerificationService.class));
 
     private final User caller = User.builder().id(9L).username("journey").build();
     private final User account = User.builder()
@@ -107,7 +108,7 @@ class UserServiceTotpTest {
         service.enableTotp(caller, "123456", PASSWORD);
 
         assertTrue(account.isTotpEnabled());
-        verify(audit).record(account, "TOTP_ENABLED", "Two-factor authentication enabled");
+        verify(audit).record(account, "TOTP_ENABLED", "Two-factor authentication enabled", "two_factor_enabled");
     }
 
     @Test
@@ -135,6 +136,6 @@ class UserServiceTotpTest {
 
         assertFalse(account.isTotpEnabled());
         assertNull(account.getTotpSecret());
-        verify(audit).record(account, "TOTP_DISABLED", "Two-factor authentication disabled");
+        verify(audit).record(account, "TOTP_DISABLED", "Two-factor authentication disabled", "two_factor_disabled");
     }
 }

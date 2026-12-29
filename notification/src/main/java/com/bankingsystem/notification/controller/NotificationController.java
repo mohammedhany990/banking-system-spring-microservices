@@ -17,6 +17,7 @@ import com.bankingsystem.notification.service.NotificationPublisher;
 import com.bankingsystem.notification.service.NotificationService;
 import com.bankingsystem.notification.dto.CreateNotificationDto;
 import com.bankingsystem.notification.dto.NotificationDto;
+import com.bankingsystem.notification.dto.EmailVerificationEmailRequest;
 import com.bankingsystem.notification.dto.PasswordResetEmailRequest;
 import com.bankingsystem.notification.dto.TransferCodeEmailRequest;
 import com.bankingsystem.contract.ApiResponse;
@@ -101,6 +102,22 @@ public class NotificationController {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
         notificationPublisher.sendTransferCode(request);
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/internal/email-verification-email")
+    public ResponseEntity<Void> sendEmailVerificationCode(
+            @RequestHeader(value = "X-Internal-Notification-Token", required = false) String suppliedToken,
+            @Valid @RequestBody EmailVerificationEmailRequest request) {
+        if (!StringUtils.hasText(suppliedToken)
+                || !MessageDigest.isEqual(notificationToken.getBytes(StandardCharsets.UTF_8),
+                        suppliedToken.getBytes(StandardCharsets.UTF_8))) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!notificationDeliveryService.isEmailEnabled()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        notificationPublisher.sendEmailVerificationCode(request);
         return ResponseEntity.accepted().build();
     }
 

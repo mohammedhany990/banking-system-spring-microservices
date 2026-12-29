@@ -20,6 +20,7 @@ public enum EmailMessage {
 
     TRANSFER_CODE(true),
     PASSWORD_RESET(true),
+    EMAIL_VERIFICATION(true),
     WELCOME(false),
     PASSWORD_CHANGED(false),
     PASSWORD_RESET_DONE(false),
@@ -76,6 +77,8 @@ public enum EmailMessage {
                         : "Confirm your transfer of " + EmailText.plain(EmailText.value(params, AMOUNT));
             case PASSWORD_RESET:
                 return ar ? "إعادة تعيين كلمة المرور" : "Reset your Hany Bank password";
+            case EMAIL_VERIFICATION:
+                return ar ? "أكّد عنوان بريدك الإلكتروني" : "Confirm your email address";
             case WELCOME:
                 return ar ? "أهلاً بك في بنك هاني" : "Welcome to Hany Bank";
             case PASSWORD_CHANGED:
@@ -114,6 +117,14 @@ public enum EmailMessage {
                 paragraphs.add(ar
                         ? "استخدم هذا الرمز لإعادة تعيين كلمة مرور حسابك في بنك هاني. صلاحية الرمز 10 دقائق، ويُستخدم مرة واحدة فقط."
                         : "Use this code to reset your Hany Bank password. It expires in 10 minutes and can be used once.");
+                break;
+            case EMAIL_VERIFICATION:
+                paragraphs.add(ar
+                        ? "استخدم هذا الرمز لتأكيد عنوان بريدك الإلكتروني وفتح حسابك في بنك هاني. صلاحية الرمز 10 دقائق، ويُستخدم مرة واحدة فقط."
+                        : "Use this code to confirm your email address and open your Hany Bank account. It expires in 10 minutes and can be used once.");
+                paragraphs.add(ar
+                        ? "لا يُصدر البنك أي جلسة دخول قبل تأكيد العنوان، ولا يمكن فتح الحساب قبل ذلك."
+                        : "The bank issues no sign-in session until the address is confirmed, and the account cannot be used before then.");
                 break;
             case WELCOME:
                 paragraphs.add(ar
@@ -203,6 +214,10 @@ public enum EmailMessage {
                 return ar
                         ? "إذا لم تطلب إعادة تعيين كلمة المرور، فتجاهل هذه الرسالة؛ لن تتغير كلمة المرور."
                         : "If you did not ask to reset your password, ignore this email. Your password will not change.";
+            case EMAIL_VERIFICATION:
+                return ar
+                        ? "إذا لم تنشئ حسابًا في بنك هاني، فتجاهل هذه الرسالة؛ لن يُفعّل أي حساب بهذا العنوان."
+                        : "If you did not open a Hany Bank account, ignore this email. No account at this address will be activated.";
             case WELCOME:
                 return ar
                         ? "إذا لم تفتح هذا الحساب، فتواصل مع البنك فورًا."
@@ -214,6 +229,9 @@ public enum EmailMessage {
 
     /** What the box around a code is called, so the reader knows what the six digits are for. */
     public String codeLabel(EmailLanguage language) {
+        if (this == EMAIL_VERIFICATION) {
+            return language.isArabic() ? "رمز تأكيد البريد" : "Your confirmation code";
+        }
         return language.isArabic() ? "رمز التحقق" : "Your code";
     }
 

@@ -241,6 +241,13 @@ public final class StatementPdfRenderer {
             phrase.add(Chunk.NEWLINE);
             phrase.add(typeface.phrase(shorten(description, 56), 6.8f, MUTED));
         }
+        String source = StatementLabels.source(language, line.getSource());
+        String reference = nullToEmpty(line.getSourceReference()).trim();
+        if (!source.isEmpty() || !reference.isEmpty()) {
+            phrase.add(Chunk.NEWLINE);
+            phrase.add(typeface.phrase(shorten(source + (reference.isEmpty() ? "" : " · " + reference), 56),
+                    6.8f, MUTED));
+        }
         return phrase;
     }
 

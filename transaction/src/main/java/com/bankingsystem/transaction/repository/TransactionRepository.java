@@ -40,6 +40,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     /** The whole ledger in the order it happened, which is the order a statement is read in. */
     List<Transaction> findByAccountIdOrderByTransactionDateAscIdAsc(Long accountId);
 
+    Page<Transaction> findByTypeInOrderByIdDesc(List<TransactionType> types, Pageable pageable);
+
+    Page<Transaction> findByAccountIdAndTypeInOrderByIdDesc(Long accountId, List<TransactionType> types,
+            Pageable pageable);
+
+    boolean existsByReversalOfId(Long reversalOfId);
+
     /** A request this customer already made, which is what makes a retry safe. */
     Optional<Transaction> findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
 

@@ -115,6 +115,8 @@ To set your own values, copy `.env.example` to `.env` and fill them in. Two rule
 | `ADMIN_USERNAME` / `ADMIN_EMAIL` | The operator's login. An operator that already exists is moved to this login on boot; its password is never touched. |
 | `ADMIN_PASSWORD` | The operator's password, at least 12 characters. There is no default: leave it empty and the stack generates one on first start, which you read from the `banking-secrets` volume. The password this README used to print is refused outright. |
 | `ADMIN_PASSWORD_RESET` | Off. Set it to `true` for one start to set the existing operator's password from `ADMIN_PASSWORD`, then turn it off again. |
+
+| `EMAIL_VERIFICATION_HASH_KEY` | Keys the hash of the six-digit code that confirms a new account's email. At least 32 characters; empty means generate one on first start. Its own secret on purpose: rotating it invalidates the codes in flight and nothing else. |
 | `REDIS_PASSWORD` | Redis, which holds the password-reset codes. |
 | `NOTIFICATION_EMAIL_ENABLED` | `true` by default, so mail goes to Mailhog. |
 | `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailhog locally). |
@@ -129,6 +131,9 @@ To set your own values, copy `.env.example` to `.env` and fill them in. Two rule
 | Customer | `/login` | create one on `/register` | what you choose |
 
 A customer signs in with their email address and password; the sign-in screen asks for nothing else.
+Registering does not sign anyone in: the account is created waiting for its address to be confirmed,
+the code lands in Mailhog at http://localhost:8025, and the confirmation screen is what opens the
+session. Until then a sign-in with the right password is refused with `EMAIL_NOT_VERIFIED`.
 There is no username to remember, and no separate username field on the registration form.
 
 The operator account is created by the user service on first boot, and there is no default password
@@ -140,7 +145,7 @@ is moved rather than a second operator appearing beside it.
 
 Only three things answer on your machine: the app on 4200, the gateway on 8888, and the infrastructure on loopback addresses (`127.0.0.1`) so a database client can reach Postgres and nothing on the network can. The eight services publish no host ports at all; they are reachable by container name inside the compose network.
 
-Redis and RabbitMQ are part of the stack, not optional extras. Redis holds the six-digit password-reset code: ten-minute life, sixty-second resend cooldown, and five wrong attempts destroy it, all inside Lua scripts so two requests cannot race. The code itself is stored as a hash, not as the digits. RabbitMQ carries notification messages: the consumer retries three times with backoff and republishes to `notification.dlq` when it gives up, so a mail server that is down does not lose the in-app notification.
+Redis and RabbitMQ are part of the stack, not optional extras. Redis holds the six-digit codes: the one that confirms a new account's address, and the one that resets a password. ten-minute life, sixty-second resend cooldown, and five wrong attempts destroy it, all inside Lua scripts so two requests cannot race. The confirmation code has the same life and cooldown, five wrong guesses retire it, guesses are counted per account and per address, and a resend replaces the code it supersedes. Neither code is stored as digits: each is kept as a hash under its own secret. RabbitMQ carries notification messages: the consumer retries three times with backoff and republishes to `notification.dlq` when it gives up, so a mail server that is down does not lose the in-app notification.
 
 Once it is up:
 
@@ -153,7 +158,7 @@ Once it is up:
 | Mailhog | http://localhost:8025 |
 | RabbitMQ console | http://localhost:15672 |
 
-Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves the computer.
+Email is delivered by default, into MailHog rather than out of the machine: the code that confirms a new account's address, the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves the computer.
 
 There is one seeded account, the operator: the email `admin@admin.com` and a password nobody can guess from this repository. The first start generates it and keeps it in the `banking-secrets` volume; read it with
 
@@ -167,6 +172,7 @@ Sign-in takes an email address, never a username. The operator signs in on the o
 
 **Accounts**
 
+- Register with a name, an email and a password, and get a six-digit code by email. Nothing is signed in until that code comes back: registering issues no access token, no refresh token and no cookie, and a sign-in with the right password on an unconfirmed address is refused. A wrong code, an expired code and too many guesses each answer with their own message; guesses are counted per account and per address, and a resend waits out its cooldown and replaces the code before it.
 - Open a savings or current account, one per type per customer.
 - A 17-digit account number (two-digit type prefix, fourteen random digits, Luhn check digit) with an Egyptian IBAN in the ISO 13616 form. The digits are drawn rather than counted up, so holding one number says nothing about the next.
 - A payer can check an account number before sending and get back a masked name, the last four digits and whether the account is active. The lookup is rate limited to twenty a minute, which costs a customer nothing and makes a sweep impractical.
@@ -174,7 +180,8 @@ Sign-in takes an email address, never a username. The operator signs in on the o
 
 **Money**
 
-- Deposit, withdraw and transfer. A balance only ever changes through a single statement that also carries the condition: `update bank_accounts set balance = balance - :amount where id = :id and balance >= :amount and active = true`. A debit that would overdraw updates no row and is rejected, so two concurrent withdrawals cannot both succeed on the same money.
+- **Money enters through the teller, never from the customer's own screen.** There is no customer endpoint that credits a balance: `POST /api/v1/transactions/deposit` is gone, and the account service refuses a credit from anyone but the bank itself. A deposit is an operator operation in the admin area: the operator finds the account, chooses where the money came from (cash at the branch, a cheque, an incoming transfer), enters the amount and the reference of the money, and posts it. See [Teller deposits and the ledger](#teller-deposits-and-the-ledger).
+- Withdraw and transfer. A balance only ever changes through a single statement that also carries the condition: `update bank_accounts set balance = balance - :amount where id = :id and balance >= :amount and active = true`. A debit that would overdraw updates no row and is rejected, so two concurrent withdrawals cannot both succeed on the same money.
 - Transfers between own accounts and to any account number, resolved by the account service. If the credit side fails, the sender is credited back and the transfer is recorded as rejected.
 - Looking an account number up is two different questions. A signed-in payer checking a payee gets the holder's name masked and the last four digits, never the account; the bank's own services ask through an endpoint that needs the internal secret and gets the account itself, because money is about to move into it. One caller asking for many numbers in a row is refused with `TOO_MANY_LOOKUPS`.
 - `Idempotency-Key` on deposit, withdraw and transfer: a retried request returns the original transaction instead of moving money twice.
@@ -257,6 +264,25 @@ Sign-in takes an email address, never a username. The operator signs in on the o
 - Twenty-three screens: fourteen for the customer, six for the administrator, three public. English and Arabic with a real RTL layout, light and dark themes, working from 375 px to a desktop.
 - An admin area for loan decisions and the audit log, behind both a route guard and the server-side role check. The server carries admin endpoints the screen does not use yet, such as the full account list.
 
+## Teller deposits and the ledger
+
+Every movement of money is written twice, on both sides, in one entry: the treasury account is debited and the customer account is credited, or the other way round, for the same amount. `ledger_entries` holds the entry and `ledger_postings` its two legs, and the database refuses anything else: a deferred constraint trigger checks at commit that an entry carries exactly two legs of equal amount, and a second trigger makes a posting append-only. A code path that never heard of the rule still cannot store an unbalanced posting.
+
+| Where the money came from | Treasury account debited |
+| --- | --- |
+| Cash at the branch | `CASH-AT-BRANCH` |
+| A cheque paid in | `CHEQUE-CLEARING` |
+| An incoming transfer | `INCOMING-TRANSFER-CLEARING` |
+| A loan paid out | `LOANS-RECEIVABLE` |
+| A withdrawal | `CASH-AT-BRANCH` (credited) |
+| A bill paid | `BILLERS-CLEARING` (credited) |
+
+- **The deposit is reserved, then posted.** The row is written as `PENDING` under the operator's `Idempotency-Key` before any money moves, so a repeated key can never credit twice; the account is credited; then the row and the ledger entry are committed in one transaction. If the credit fails the row is `REJECTED`; if the posting fails the credit is reversed and the row is `REJECTED`.
+- **The customer sees where the money came from.** A deposit row carries its source, the operator's reference and the operator, on the statement page, in the CSV (`Source`, `Source reference`) and on the PDF under the type, and the customer cannot reverse it.
+- **A reversal is its own operator operation.** It needs a reason, posts the opposite entry, marks the original `REVERSED`, and is refused a second time by a partial unique index on `reversal_of_id`. If the money has been spent, the account service refuses the debit and the reversal does not post.
+- **The account balance is the projection, and the ledger is the record.** The ledger's customer-side sum for an account is proven equal to the account service's balance in CI, after a real transfer, a real cheque deposit and sixteen concurrent cash deposits.
+- **Concurrency is proven twice.** `TellerDepositConcurrencyIT` posts eighty deposits across sixteen threads against a real PostgreSQL (Testcontainers) and asserts the credited total, the ledger total and that every entry carries two equal legs; it also races one request key from eight threads and asserts exactly one posting. The CI stack then does the same over HTTP against the running bank, and refuses a one-sided entry and an edit to a posting with the database's own words.
+
 ## Security
 
 - **Every service verifies the token itself.** `TokenVerifier` in the shared `security` module checks the signature and expiry with the same secret the user service signs with, and builds the caller from the claims. The gateway also verifies, but a service does not take the gateway's word for who is calling.
@@ -266,6 +292,7 @@ Sign-in takes an email address, never a username. The operator signs in on the o
 - **The API documentation and the metrics scrape are closed at the edge.** Both answer 404 through the gateway unless a local run switches them on, and the switches are documented in [Developer endpoints](#developer-endpoints).
 - **Refresh tokens are stored hashed.** Thirty-two random bytes, SHA-256 hashed at rest, rotated on every use, with the replacement id recorded. Reusing a rotated token revokes every session on that account in its own transaction, so the revocation survives the rejection.
 - **Card PINs are hashed, never stored or returned.** A salted PBKDF2 hash with 120,000 iterations, compared in constant time. Three wrong attempts lock the PIN for fifteen minutes, and the counter commits in its own transaction so a refused request still counts.
+- **An account's email address is confirmed before it holds a session.** Registering creates the account unconfirmed and issues nothing; the only path to a session is the six-digit code from the email. Codes are kept as an HMAC-SHA256 hash with a ten-minute life and are never logged, five wrong guesses retire one, guesses are counted per account and per IP address, and the hash key is a secret of its own so rotating it invalidates codes and nothing else.
 - **Transfer codes are hashed per challenge.** A random salt per challenge and a SHA-256 of the code, so reading the table hands nobody a working code. One use, ten minutes, five attempts.
 - **Card payments are decided by the server.** `AuthorisationPolicy` reads the stored card and answers status, expiry, international use, per-payment limit, period limit, in that order, before any money moves. Hiding a control on the screen stops nothing.
 - **Roles are checked where the data is.** Admin-only operations (listing all accounts, cross-account transaction search, loan approval, cheque book and detail-change decisions, the full audit log) check `ADMIN` inside the service that owns the row.
@@ -333,14 +360,14 @@ A deployment that anyone can reach leaves both switched off. The front-end nginx
 ## Tests
 
 ```bash
-./mvnw clean verify        # 306 tests in 57 classes
+./mvnw clean verify        # 355 tests in 59 classes
 cd frontend && npm ci && npx ng build
 cd frontend && npx playwright test    # against a running stack
 ```
 
 The Java tests cover the card number generator (Luhn, uniqueness, expiry, the reserved prefix), the PIN hash, the authorisation policy and its decline codes, the authorisation ledger, the annuity calculator, the loan product rules (the bank's rate, and which product covers which amount and term), the loan status policy (overdue, back to active, paid off), a paid installment reading as paid, the atomic debit and credit repository methods with a 32-thread race that proves concurrent debits never drive a balance negative (Testcontainers, runs where Docker is available), the gateway's token filter and its public-path rules, the filter that keeps Swagger and the metrics scrape off the edge, the filter that decides the caller's address, the audit record's address parsing, the internal-call filter, TOTP against the RFC 6238 vector, the authenticator key's encryption and the password gate on 2FA changes, JWT claim round-tripping, customer access rules, request references and the support ticket service, the statement PDF (its endpoint, its layout, and the Arabic shaping that keeps the letters joined and the lines right to left), the admin endpoints refusing a customer's token in every service that has them, sign-in throttling, and the device session and sign-in history rules.
 
-The Playwright journey drives the running stack in Chromium: register, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application at the bank's own rate, admin approval with the payout landing in the account, an installment repaid from the customer's account, standing order, bill payment confirmed on screen, cheque book and support ticket requests, notifications, 2FA enrolment and login, the statement PDF download, the session list and sign-in history, the admin area's requests, customer files and audit log, dark theme, Arabic RTL, and phone viewports.
+The Playwright journey drives the running stack in Chromium: register, read the code out of the mailbox and confirm the address, open accounts, deposit, transfer with a confirmation code read out of the email, transfer ceilings, scheduled transfer, statement and CSV, card issue, card controls, a refused and an approved card payment, loan application at the bank's own rate, admin approval with the payout landing in the account, an installment repaid from the customer's account, standing order, bill payment confirmed on screen, cheque book and support ticket requests, notifications, 2FA enrolment and login, the statement PDF download, the session list and sign-in history, the admin area's requests, customer files and audit log, dark theme, Arabic RTL, and phone viewports. A second spec walks the confirmation step on its own: that registering alone opens no session, the wrong-code message, the resend cooldown and the code it replaces, and the session the right code opens, with the code step, the wrong-code error and the session captured in both languages, both themes and at desktop and phone widths.
 
 ## Project layout
 

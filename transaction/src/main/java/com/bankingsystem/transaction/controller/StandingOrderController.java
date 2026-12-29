@@ -61,4 +61,14 @@ public class StandingOrderController {
                 .message("Standing order cancelled")
                 .build());
     }
+
+    @PostMapping("/run-due")
+    public ResponseEntity<ApiResponse<Integer>> runDue() {
+        CallerIdentity.requireBankWork();
+        return ResponseEntity.ok(ApiResponse.<Integer>builder()
+                .success(true)
+                .message("Due standing orders run")
+                .data(standingOrderService.executeDueAsBank())
+                .build());
+    }
 }

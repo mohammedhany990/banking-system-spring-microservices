@@ -24,13 +24,18 @@ import com.bankingsystem.user.dto.CustomerDto;
 import com.bankingsystem.user.dto.LoginRequest;
 import com.bankingsystem.user.dto.LoginResponse;
 import com.bankingsystem.user.dto.RegisterRequest;
+import com.bankingsystem.user.dto.RegisterResponse;
+import com.bankingsystem.user.dto.ResendVerificationRequest;
+import com.bankingsystem.user.dto.VerifyEmailRequest;
 import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.DeviceSession;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
 import com.bankingsystem.user.exception.BankWorkRequiredException;
+import com.bankingsystem.user.exception.EmailNotVerifiedException;
 import com.bankingsystem.user.exception.EmailTakenException;
+import com.bankingsystem.user.exception.EmailVerificationNotSentException;
 import com.bankingsystem.user.exception.UsernameTakenException;
 import com.bankingsystem.user.exception.InvalidTotpCodeException;
 import com.bankingsystem.user.exception.TotpCodeReusedException;
@@ -47,7 +52,9 @@ import com.bankingsystem.user.exception.CustomerProfileUnavailableException;
 import com.bankingsystem.user.exception.BankWorkRequiredException;
 import com.bankingsystem.user.exception.TotpCodeReusedException;
 import com.bankingsystem.user.exception.CurrentPasswordIncorrectException;
+import com.bankingsystem.user.exception.EmailNotVerifiedException;
 import com.bankingsystem.user.exception.EmailTakenException;
+import com.bankingsystem.user.exception.EmailVerificationNotSentException;
 import com.bankingsystem.user.exception.UsernameTakenException;
 import com.bankingsystem.user.exception.InvalidTotpCodeException;
 import com.bankingsystem.user.exception.PasswordConfirmationMismatchException;
@@ -88,9 +95,10 @@ public class UserService {
     private final AuditService auditService;
     private final SignInThrottle signInThrottle;
     private final TotpReplayGuard totpReplayGuard;
+    private final EmailVerificationService emailVerificationService;
 
     @Transactional
-    public UserResponse register(RegisterRequest request) {
+    public RegisterResponse register(RegisterRequest request) {
         String email = request.getEmail() == null ? "" : request.getEmail().trim().toLowerCase();
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new EmailTakenException(email);
@@ -102,10 +110,11 @@ public class UserService {
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(Role.CUSTOMER)
+                .emailVerified(false)
                 .totpEnabled(false)
                 .build();
         User savedUser = userRepository.saveAndFlush(user);
-        auditService.record(savedUser, "REGISTER", "Account registered");
+        auditService.record(savedUser, "REGISTER", "Account registered", "account_registered");
 
         String[] nameParts = request.getFullName().trim().split("\\s+", 2);
         CustomerDto customerRequest = CustomerDto.builder()
@@ -128,7 +137,45 @@ public class UserService {
             throw new CustomerProfileUnavailableException();
         }
 
-        return toResponse(savedUser);
+        EmailVerificationService.Issued issued;
+        try {
+            issued = emailVerificationService.issue(savedUser, language(request.getLanguage()), auditService.clientIp());
+        } catch (EmailVerificationNotSentException notSent) {
+            issued = new EmailVerificationService.Issued(false, java.time.Duration.ZERO, java.time.Duration.ZERO);
+        }
+        return RegisterResponse.builder()
+                .email(savedUser.getEmail())
+                .customerId(savedUser.getCustomerId())
+                .verificationRequired(true)
+                .codeSent(issued.codeSent())
+                .codeExpiresInSeconds(issued.lifetime().toSeconds())
+                .resendAfterSeconds(issued.resendAfter().toSeconds())
+                .build();
+    }
+
+    @Transactional
+    public LoginResponse verifyEmail(VerifyEmailRequest request, ClientDevice device) {
+        User user = emailVerificationService.consume(request.getEmail(), request.getCode(), auditService.clientIp());
+        user.setEmailVerified(true);
+        User verified = userRepository.save(user);
+        auditService.record(verified, "EMAIL_VERIFIED", "Email address confirmed", "email_verified");
+        DeviceSession session = sessionService.open(verified, device);
+        signInHistory.record(verified.getEmail(), verified, true, null, device);
+        auditService.record(verified, "LOGIN_SUCCESS", "Signed in from " + device.label(), "signed_in_from",
+                device.label());
+        return issueTokens(verified, session);
+    }
+
+    public RegisterResponse resendVerification(ResendVerificationRequest request) {
+        EmailVerificationService.Issued issued = emailVerificationService.resend(request.getEmail(),
+                request.getLanguage(), auditService.clientIp());
+        return RegisterResponse.builder()
+                .email(request.getEmail())
+                .verificationRequired(true)
+                .codeSent(issued.codeSent())
+                .codeExpiresInSeconds(issued.lifetime().toSeconds())
+                .resendAfterSeconds(issued.resendAfter().toSeconds())
+                .build();
     }
 
     /**
@@ -174,7 +221,7 @@ public class UserService {
         if (account == null) {
             signInThrottle.recordPasswordFailure(identifier, clientIp);
             signInHistory.record(identifier, null, false, "NO_ACCOUNT", device);
-            auditService.record(null, identifier, "LOGIN_FAILED", "No account uses that email");
+            auditService.record(null, identifier, "LOGIN_FAILED", "No account uses that email", "no_account_for_email");
             throw new BadCredentialsException("No account uses that email");
         }
 
@@ -190,12 +237,18 @@ public class UserService {
                 signInThrottle.recordPasswordFailure(identifier, clientIp);
             }
             signInHistory.record(identifier, account, false, failureCodeOf(e), device);
-            auditService.record(account, "LOGIN_FAILED", "Wrong password");
+            auditService.record(account, "LOGIN_FAILED", "Wrong password", "wrong_password");
             throw e;
         }
 
         User user = (User) authentication.getPrincipal();
         signInThrottle.clearPasswordFailures(identifier);
+
+        if (!user.isEmailVerified()) {
+            signInHistory.record(identifier, user, false, "EMAIL_NOT_VERIFIED", device);
+            auditService.record(user, "LOGIN_FAILED", "Email not verified", "email_not_verified");
+            throw new EmailNotVerifiedException();
+        }
 
         if (user.isTotpEnabled()) {
             if (request.getTotpCode() == null || request.getTotpCode().isBlank()) {
@@ -216,7 +269,7 @@ public class UserService {
         boolean newDevice = sessionService.isNewDevice(user.getId(), device);
         DeviceSession session = sessionService.open(user, device);
         signInHistory.record(identifier, user, true, null, device);
-        auditService.record(user, "LOGIN_SUCCESS", "Signed in from " + device.label());
+        auditService.record(user, "LOGIN_SUCCESS", "Signed in from " + device.label(), "signed_in_from", device.label());
         if (newDevice) {
             securityNotice.newDevice(user, device.label(), device.roughLocation());
         }
@@ -227,12 +280,12 @@ public class UserService {
         long step = totpService.matchedStep(totpSecretCipher.decrypt(user.getTotpSecret()), code);
         if (step < 0) {
             signInThrottle.recordTotpFailure(user.getId());
-            auditService.record(user, "LOGIN_FAILED", "Wrong authenticator code");
+            auditService.record(user, "LOGIN_FAILED", "Wrong authenticator code", "wrong_authenticator_code");
             throw new InvalidTotpCodeException();
         }
         if (totpReplayGuard.alreadyUsed(user.getId(), step)) {
             signInThrottle.recordTotpFailure(user.getId());
-            auditService.record(user, "LOGIN_FAILED", "Authenticator code already used");
+            auditService.record(user, "LOGIN_FAILED", "Authenticator code already used", "authenticator_code_reused");
             throw new TotpCodeReusedException();
         }
         totpReplayGuard.remember(user.getId(), step);
@@ -296,7 +349,7 @@ public class UserService {
         }
         managed.setTotpEnabled(true);
         userRepository.save(managed);
-        auditService.record(managed, "TOTP_ENABLED", "Two-factor authentication enabled");
+        auditService.record(managed, "TOTP_ENABLED", "Two-factor authentication enabled", "two_factor_enabled");
         securityNotice.twoFactorChanged(managed, true);
     }
 
@@ -312,7 +365,7 @@ public class UserService {
         managed.setTotpEnabled(false);
         managed.setTotpSecret(null);
         userRepository.save(managed);
-        auditService.record(managed, "TOTP_DISABLED", "Two-factor authentication disabled");
+        auditService.record(managed, "TOTP_DISABLED", "Two-factor authentication disabled", "two_factor_disabled");
         securityNotice.twoFactorChanged(managed, false);
     }
 
@@ -353,7 +406,8 @@ public class UserService {
         Long currentSession = SignedInSession.current();
         int ended = sessionService.endAllExcept(managed.getId(), currentSession);
         auditService.record(managed, "PASSWORD_CHANGED",
-                ended == 0 ? "Password changed" : "Password changed, " + ended + " other session(s) signed out");
+                ended == 0 ? "Password changed" : "Password changed, " + ended + " other session(s) signed out",
+                ended == 0 ? "password_changed" : "password_changed_sessions", String.valueOf(ended));
         securityNotice.passwordChanged(managed);
     }
 
@@ -365,7 +419,8 @@ public class UserService {
                     signInThrottle.checkTotpAllowed(userId);
                 }
             } catch (ApiFailure refusal) {
-                auditService.record(userId, identifier, "LOGIN_FAILED", "Sign-in refused: " + refusal.getMessage());
+                auditService.record(userId, identifier, "LOGIN_FAILED", "Sign-in refused: " + refusal.getMessage(),
+                        "sign_in_refused", null);
                 throw refusal;
             }
         }
@@ -394,7 +449,7 @@ public class UserService {
         });
         user.setEmail(address);
         userRepository.save(user);
-        auditService.record(user, "SIGN_IN_ADDRESS_CHANGED", "Sign-in address changed after a reviewed details request");
+        auditService.record(user, "SIGN_IN_ADDRESS_CHANGED", "Sign-in address changed after a reviewed details request", "sign_in_address_changed");
     }
 
     private LoginResponse issueTokens(User user, DeviceSession session) {
