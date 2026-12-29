@@ -39,6 +39,11 @@ public class RedisLoginAttemptStore implements LoginAttemptStore {
     }
 
     @Override
+    public boolean rememberIfAbsent(String key, String value, Duration ttl) {
+        return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, value, ttl));
+    }
+
+    @Override
     public String recall(String key) {
         return redisTemplate.opsForValue().get(key);
     }

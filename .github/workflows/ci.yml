@@ -76,6 +76,8 @@ jobs:
           # is supplied, because the journey signs in as the administrator the first boot creates.
           ADMIN_PASSWORD=12345678 NOTIFICATION_EMAIL_ENABLED=true \
             LOGIN_PASSWORD_WINDOW=PT20S \
+            EMAIL_VERIFICATION_CODE_LIFETIME=PT2M \
+            EMAIL_VERIFICATION_RESEND_COOLDOWN=PT20S \
             docker compose up -d
       - name: Prove the stack generated its own secrets
         run: |
@@ -129,6 +131,9 @@ jobs:
           done
           cat reg.json || true
           [ "$ok" = "1" ]
+          grep -q '"verificationRequired":true' reg.json
+          ! grep -q accessToken reg.json
+          bash scripts/verify-email.sh ci@example.com
           token=""
           for i in $(seq 1 10); do
             token=$(curl -s -X POST http://localhost:8888/user-service/api/v1/auth/login \
@@ -146,6 +151,139 @@ jobs:
             echo "frontend attempt $i: HTTP $fcode"; sleep 5
           done
           [ "$fe" = "1" ]
+      - name: Prove a new account gets no session until its email is confirmed
+        run: |
+          set -euo pipefail
+          api=http://localhost:8888/user-service/api/v1/auth
+          email="cicode$(date +%s)@example.com"
+
+          echo "--- registering issues a code, not a session ---"
+          curl -s -o reg.json -w "register -> HTTP %{http_code}\n" -X POST "$api/register" \
+            -H "Content-Type: application/json" \
+            -d "{\"fullName\":\"Code Step\",\"email\":\"$email\",\"password\":\"Passw0rd!123\"}"
+          cat reg.json; echo
+          python3 - <<'PY'
+          import json
+          body = json.load(open('reg.json'))
+          data = body['data']
+          assert body['success'] is True, body
+          assert data['verificationRequired'] is True, data
+          assert data['codeSent'] is True, data
+          assert 'accessToken' not in data and 'refreshToken' not in data, data
+          assert 'token' not in json.dumps(data).lower(), data
+          print('ok   registration answered with no token of any kind')
+          PY
+
+          echo "--- and signing in with the right password is refused until the address is confirmed ---"
+          status=$(curl -s -o login.json -w "%{http_code}" -X POST "$api/login" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$email\",\"password\":\"Passw0rd!123\"}")
+          echo "login -> HTTP $status $(cat login.json)"
+          [ "$status" = "403" ]
+          grep -q EMAIL_NOT_VERIFIED login.json
+          ! grep -q accessToken login.json
+          echo "ok   no session was issued for an unconfirmed address"
+
+          echo "--- the account's own pages are closed without a token ---"
+          status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8888/user-service/api/v1/auth/me)
+          [ "$status" = "401" ]
+          echo "ok   /auth/me answered $status with no token"
+
+          echo "--- a wrong code is refused with a readable code, and issues nothing ---"
+          status=$(curl -s -o wrong.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$email\",\"code\":\"000000\"}")
+          echo "wrong code -> HTTP $status $(cat wrong.json)"
+          [ "$status" = "400" ]
+          grep -q EMAIL_VERIFICATION_CODE_INVALID wrong.json
+          ! grep -q accessToken wrong.json
+
+          echo "--- asking for a second code inside the cooldown is refused ---"
+          status=$(curl -s -o tooSoon.json -w "%{http_code}" -X POST "$api/verify-email/resend" \
+            -H "Content-Type: application/json" -d "{\"email\":\"$email\"}")
+          echo "resend inside the cooldown -> HTTP $status $(cat tooSoon.json)"
+          [ "$status" = "429" ]
+          grep -q EMAIL_VERIFICATION_RESEND_TOO_SOON tooSoon.json
+
+          echo "--- the right code opens the session ---"
+          bash scripts/verify-email.sh "$email"
+          token=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$email\",\"password\":\"Passw0rd!123\"}" \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
+          [ -n "$token" ]
+          curl -fsS -H "Authorization: Bearer $token" "$api/me" | grep -q "$email"
+          echo "ok   the confirmed account signs in and reaches its own profile"
+
+          echo "--- the confirmed address is not confirmed twice ---"
+          status=$(curl -s -o again.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$email\",\"code\":\"123456\"}")
+          echo "verify again -> HTTP $status $(cat again.json)"
+          [ "$status" = "409" ]
+          grep -q EMAIL_ALREADY_VERIFIED again.json
+
+      - name: Prove the code expires, and too many wrong guesses stop the code
+        run: |
+          set -euo pipefail
+          api=http://localhost:8888/user-service/api/v1/auth
+
+          echo "--- too many wrong guesses stop the code that was issued ---"
+          guess="ciguess$(date +%s)@example.com"
+          curl -s -o /dev/null -X POST "$api/register" -H "Content-Type: application/json" \
+            -d "{\"fullName\":\"Guesser\",\"email\":\"$guess\",\"password\":\"Passw0rd!123\"}"
+          for attempt in 1 2 3 4 5; do
+            status=$(curl -s -o guess.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
+              -d "{\"email\":\"$guess\",\"code\":\"00000$attempt\"}")
+            echo "wrong guess $attempt -> HTTP $status $(cat guess.json)"
+          done
+          grep -q EMAIL_VERIFICATION_ATTEMPTS_EXCEEDED guess.json
+          code=$(python3 - "$guess" <<'PY'
+          import json, re, sys, urllib.request
+          email = sys.argv[1].lower()
+          body = json.load(urllib.request.urlopen("http://localhost:8025/api/v2/messages?limit=80", timeout=10))
+          for item in body.get("items", []):
+              to = [str(t.get("Mailbox", "")) + "@" + str(t.get("Domain", "")) for t in (item.get("To") or [])]
+              if email not in [address.lower() for address in to]:
+                  continue
+              raw = re.sub(r"=\r?\n", "", str(item.get("Content", {}).get("Body", ""))).replace("=3D", "=")
+              found = re.search(r'data-email-code="1"[^>]*>\s*(\d{6})', raw)
+              if found:
+                  print(found.group(1))
+                  break
+          PY
+          )
+          status=$(curl -s -o used.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$guess\",\"code\":\"$code\"}")
+          echo "the right code after five wrong ones -> HTTP $status $(cat used.json)"
+          [ "$status" = "400" ]
+          grep -q EMAIL_VERIFICATION_CODE_EXPIRED used.json
+          echo "ok   five wrong guesses retire the code"
+
+          echo "--- an unused code stops working when its ten minutes are up (two in this stack) ---"
+          stale="cistale$(date +%s)@example.com"
+          curl -s -o /dev/null -X POST "$api/register" -H "Content-Type: application/json" \
+            -d "{\"fullName\":\"Stale\",\"email\":\"$stale\",\"password\":\"Passw0rd!123\"}"
+          code=$(python3 - "$stale" <<'PY'
+          import json, re, sys, urllib.request
+          email = sys.argv[1].lower()
+          body = json.load(urllib.request.urlopen("http://localhost:8025/api/v2/messages?limit=80", timeout=10))
+          for item in body.get("items", []):
+              to = [str(t.get("Mailbox", "")) + "@" + str(t.get("Domain", "")) for t in (item.get("To") or [])]
+              if email not in [address.lower() for address in to]:
+                  continue
+              raw = re.sub(r"=\r?\n", "", str(item.get("Content", {}).get("Body", ""))).replace("=3D", "=")
+              found = re.search(r'data-email-code="1"[^>]*>\s*(\d{6})', raw)
+              if found:
+                  print(found.group(1))
+                  break
+          PY
+          )
+          [ -n "$code" ]
+          sleep 125
+          status=$(curl -s -o stale.json -w "%{http_code}" -X POST "$api/verify-email" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$stale\",\"code\":\"$code\"}")
+          echo "an expired code -> HTTP $status $(cat stale.json)"
+          [ "$status" = "400" ]
+          grep -q EMAIL_VERIFICATION_CODE_EXPIRED stale.json
+          echo "ok   an expired code is refused with its own message"
+
       - name: Prove account lookup cannot be walked, and transfers to another customer still work
         run: |
           set -euo pipefail
@@ -198,6 +336,7 @@ jobs:
           }
 
           register "CI Payee" cipayee
+          bash scripts/verify-email.sh cipayee@example.com
           payer_token=$(token_of ci@example.com)
           payer_customer=$(customer_of "$payer_token")
           payee_token=$(token_of cipayee@example.com)
@@ -348,6 +487,7 @@ jobs:
             -d '{"fullName":"Locked Out","email":"cilock@example.com","password":"Passw0rd!123"}')
           echo "register -> HTTP $registered"
           [ "$registered" = "201" ] || [ "$registered" = "409" ]
+          bash scripts/verify-email.sh cilock@example.com
           for attempt in 1 2 3 4 5; do
             code=$(curl -s -o attempt.json -w "%{http_code}" -X POST "$api/login" -H "Content-Type: application/json" \
               -d '{"email":"cilock@example.com","password":"WrongPassword1!"}')
@@ -390,6 +530,7 @@ jobs:
           api=http://localhost:8888/user-service/api/v1/auth
           curl -s -o /dev/null -X POST "$api/register" -H "Content-Type: application/json" \
             -d '{"fullName":"Two Step","email":"citotp@example.com","password":"Passw0rd!123"}'
+          bash scripts/verify-email.sh citotp@example.com
           token=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
             -d '{"email":"citotp@example.com","password":"Passw0rd!123"}' \
             | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")

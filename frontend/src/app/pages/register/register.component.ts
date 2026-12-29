@@ -49,7 +49,7 @@ import { NoticeComponent } from '../../core/notice.component';
           </label>
           <app-notice kind="error" *ngIf="errorKey">{{ errorKey | t }}</app-notice>
     <app-problem-reference></app-problem-reference>
-          <app-notice kind="success" *ngIf="done">{{ 'auth.register.created' | t }} <a routerLink="/login">{{ 'auth.register.signIn' | t }}</a>.</app-notice>
+          <app-notice kind="success" *ngIf="done">{{ 'auth.register.created' | t }}</app-notice>
           <button type="submit" [disabled]="loading">{{ loading ? ('auth.register.loading' | t) : ('auth.register.submit' | t) }}</button>
         </form>
         <p class="muted center"><a routerLink="/forgot-password">{{ 'auth.forgotPassword' | t }}</a></p>
@@ -74,12 +74,15 @@ export class RegisterComponent {
     this.loading = true;
     this.errorKey = '';
     this.auth.register(this.fullName, this.email, this.password, this.translate.lang).subscribe({
-      next: () => {
+      next: result => {
         this.done = true;
         this.loading = false;
-        this.auth.login(this.email, this.password).subscribe({
-          next: () => this.router.navigate(['/']),
-          error: () => {}
+        this.router.navigate(['/verify-email'], {
+          queryParams: {
+            email: this.email,
+            sent: result?.codeSent ? '1' : '0',
+            wait: result?.resendAfterSeconds ?? 0
+          }
         });
       },
       error: err => {

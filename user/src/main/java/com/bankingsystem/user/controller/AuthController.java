@@ -17,6 +17,9 @@ import com.bankingsystem.user.dto.LoginRequest;
 import com.bankingsystem.user.dto.LoginResponse;
 import com.bankingsystem.user.dto.RefreshRequest;
 import com.bankingsystem.user.dto.RegisterRequest;
+import com.bankingsystem.user.dto.RegisterResponse;
+import com.bankingsystem.user.dto.ResendVerificationRequest;
+import com.bankingsystem.user.dto.VerifyEmailRequest;
 import com.bankingsystem.user.dto.ResetPasswordRequest;
 import com.bankingsystem.user.dto.TotpCodeRequest;
 import com.bankingsystem.user.dto.TotpPasswordRequest;
@@ -44,11 +47,32 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
 
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<UserResponse>> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.<UserResponse>builder()
+    public ResponseEntity<ApiResponse<RegisterResponse>> register(@Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.<RegisterResponse>builder()
                 .success(true)
-                .message("User registered successfully")
+                .message("Account created; confirm your email address to sign in")
                 .data(userService.register(request))
+                .build());
+    }
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<ApiResponse<LoginResponse>> verifyEmail(@Valid @RequestBody VerifyEmailRequest request,
+            HttpServletRequest servletRequest) {
+        ClientDevice device = ClientDevice.from(servletRequest, request.getClientTimeZone());
+        return ResponseEntity.ok(ApiResponse.<LoginResponse>builder()
+                .success(true)
+                .message("Email address confirmed")
+                .data(userService.verifyEmail(request, device))
+                .build());
+    }
+
+    @PostMapping("/verify-email/resend")
+    public ResponseEntity<ApiResponse<RegisterResponse>> resendVerification(
+            @Valid @RequestBody ResendVerificationRequest request) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.<RegisterResponse>builder()
+                .success(true)
+                .message("If that address is waiting for confirmation, a new code is on its way")
+                .data(userService.resendVerification(request))
                 .build());
     }
 

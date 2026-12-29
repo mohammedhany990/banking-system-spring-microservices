@@ -27,6 +27,14 @@ export interface LoginResponse {
   totpEnabled: boolean;
 }
 
+export interface RegisterResult {
+  email: string;
+  verificationRequired: boolean;
+  codeSent: boolean;
+  codeExpiresInSeconds: number;
+  resendAfterSeconds: number;
+}
+
 export interface UserProfile {
   id: number;
   fullName: string;
@@ -69,7 +77,28 @@ export class AuthService {
   }
 
   register(fullName: string, email: string, password: string, language?: string) {
-    return this.api.post<UserProfile>('/user-service/api/v1/auth/register', { fullName, email, password, language });
+    return this.api.post<RegisterResult>('/user-service/api/v1/auth/register',
+      { fullName, email, password, language });
+  }
+
+  /**
+   * The code from the email is the only way to a session for a new account: this call is what
+   * issues the tokens, and it stores them exactly as a sign-in does.
+   */
+  verifyEmail(email: string, code: string) {
+    return this.http.post<{ success: boolean; message: string; data: LoginResponse }>(
+      `${API}/user-service/api/v1/auth/verify-email`,
+      { email, code, clientTimeZone: browserTimeZone() }).pipe(
+      tap(r => {
+        if (r.success && r.data) {
+          this.store(r.data);
+        }
+      })
+    );
+  }
+
+  resendVerificationCode(email: string, language?: string) {
+    return this.api.post<RegisterResult>('/user-service/api/v1/auth/verify-email/resend', { email, language });
   }
 
   /**

@@ -61,6 +61,7 @@ public class AdminSeeder implements ApplicationRunner {
                     .email(configuredEmail)
                     .password(passwordEncoder.encode(configuredPassword))
                     .role(Role.ADMIN)
+                    .emailVerified(true)
                     .totpEnabled(false)
                     .build());
             log.info("Seeded the administrator account '{}'", configuredEmail);

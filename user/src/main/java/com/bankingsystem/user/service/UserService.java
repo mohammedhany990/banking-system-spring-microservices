@@ -24,13 +24,18 @@ import com.bankingsystem.user.dto.CustomerDto;
 import com.bankingsystem.user.dto.LoginRequest;
 import com.bankingsystem.user.dto.LoginResponse;
 import com.bankingsystem.user.dto.RegisterRequest;
+import com.bankingsystem.user.dto.RegisterResponse;
+import com.bankingsystem.user.dto.ResendVerificationRequest;
+import com.bankingsystem.user.dto.VerifyEmailRequest;
 import com.bankingsystem.user.dto.TotpSetupResponse;
 import com.bankingsystem.user.dto.UserResponse;
 import com.bankingsystem.user.entity.DeviceSession;
 import com.bankingsystem.user.entity.Role;
 import com.bankingsystem.user.entity.User;
 import com.bankingsystem.user.exception.BankWorkRequiredException;
+import com.bankingsystem.user.exception.EmailNotVerifiedException;
 import com.bankingsystem.user.exception.EmailTakenException;
+import com.bankingsystem.user.exception.EmailVerificationNotSentException;
 import com.bankingsystem.user.exception.UsernameTakenException;
 import com.bankingsystem.user.exception.InvalidTotpCodeException;
 import com.bankingsystem.user.exception.TotpCodeReusedException;
@@ -47,7 +52,9 @@ import com.bankingsystem.user.exception.CustomerProfileUnavailableException;
 import com.bankingsystem.user.exception.BankWorkRequiredException;
 import com.bankingsystem.user.exception.TotpCodeReusedException;
 import com.bankingsystem.user.exception.CurrentPasswordIncorrectException;
+import com.bankingsystem.user.exception.EmailNotVerifiedException;
 import com.bankingsystem.user.exception.EmailTakenException;
+import com.bankingsystem.user.exception.EmailVerificationNotSentException;
 import com.bankingsystem.user.exception.UsernameTakenException;
 import com.bankingsystem.user.exception.InvalidTotpCodeException;
 import com.bankingsystem.user.exception.PasswordConfirmationMismatchException;
@@ -87,9 +94,10 @@ public class UserService {
     private final AuditService auditService;
     private final SignInThrottle signInThrottle;
     private final TotpReplayGuard totpReplayGuard;
+    private final EmailVerificationService emailVerificationService;
 
     @Transactional
-    public UserResponse register(RegisterRequest request) {
+    public RegisterResponse register(RegisterRequest request) {
         String email = request.getEmail() == null ? "" : request.getEmail().trim().toLowerCase();
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new EmailTakenException(email);
@@ -101,6 +109,7 @@ public class UserService {
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(Role.CUSTOMER)
+                .emailVerified(false)
                 .totpEnabled(false)
                 .build();
         User savedUser = userRepository.saveAndFlush(user);
@@ -127,7 +136,44 @@ public class UserService {
             throw new CustomerProfileUnavailableException();
         }
 
-        return toResponse(savedUser);
+        EmailVerificationService.Issued issued;
+        try {
+            issued = emailVerificationService.issue(savedUser, language(request.getLanguage()), auditService.clientIp());
+        } catch (EmailVerificationNotSentException notSent) {
+            issued = new EmailVerificationService.Issued(false, java.time.Duration.ZERO, java.time.Duration.ZERO);
+        }
+        return RegisterResponse.builder()
+                .email(savedUser.getEmail())
+                .customerId(savedUser.getCustomerId())
+                .verificationRequired(true)
+                .codeSent(issued.codeSent())
+                .codeExpiresInSeconds(issued.lifetime().toSeconds())
+                .resendAfterSeconds(issued.resendAfter().toSeconds())
+                .build();
+    }
+
+    @Transactional
+    public LoginResponse verifyEmail(VerifyEmailRequest request, ClientDevice device) {
+        User user = emailVerificationService.consume(request.getEmail(), request.getCode(), auditService.clientIp());
+        user.setEmailVerified(true);
+        User verified = userRepository.save(user);
+        auditService.record(verified, "EMAIL_VERIFIED", "Email address confirmed");
+        DeviceSession session = sessionService.open(verified, device);
+        signInHistory.record(verified.getEmail(), verified, true, null, device);
+        auditService.record(verified, "LOGIN_SUCCESS", "Signed in from " + device.label());
+        return issueTokens(verified, session);
+    }
+
+    public RegisterResponse resendVerification(ResendVerificationRequest request) {
+        EmailVerificationService.Issued issued = emailVerificationService.resend(request.getEmail(),
+                request.getLanguage(), auditService.clientIp());
+        return RegisterResponse.builder()
+                .email(request.getEmail())
+                .verificationRequired(true)
+                .codeSent(issued.codeSent())
+                .codeExpiresInSeconds(issued.lifetime().toSeconds())
+                .resendAfterSeconds(issued.resendAfter().toSeconds())
+                .build();
     }
 
     /**
@@ -195,6 +241,12 @@ public class UserService {
 
         User user = (User) authentication.getPrincipal();
         signInThrottle.clearPasswordFailures(identifier);
+
+        if (!user.isEmailVerified()) {
+            signInHistory.record(identifier, user, false, "EMAIL_NOT_VERIFIED", device);
+            auditService.record(user, "LOGIN_FAILED", "Email not verified");
+            throw new EmailNotVerifiedException();
+        }
 
         if (user.isTotpEnabled()) {
             if (request.getTotpCode() == null || request.getTotpCode().isBlank()) {

@@ -1,6 +1,7 @@
 import { test, expect, Locator, Page, APIRequestContext, request } from '@playwright/test';
 import crypto from 'crypto';
 import fs from 'fs';
+import { verifyEmailAddress, verificationCodeFromMail } from './support/verification';
 
 const RUN = Date.now().toString(36);
 const USER = {
@@ -30,8 +31,14 @@ async function openSecondCustomerAccount(base: string): Promise<string> {
     for (let attempt = 0; attempt < 20; attempt++) {
       const registered = await ctx.post(`${base}/user-service/api/v1/auth/register`, { data: PAYEE, timeout: 15000 });
       if ([200, 201, 409].includes(registered.status())) {
-        const login = await ctx.post(`${base}/user-service/api/v1/auth/login`,
+        let login = await ctx.post(`${base}/user-service/api/v1/auth/login`,
           { data: { email: PAYEE.email, password: PAYEE.password }, timeout: 15000 });
+        if (!login.ok()) {
+          // The address has to be confirmed before a sign-in is issued, and the code travels by email.
+          await verifyEmailAddress(ctx, PAYEE.email);
+          login = await ctx.post(`${base}/user-service/api/v1/auth/login`,
+            { data: { email: PAYEE.email, password: PAYEE.password }, timeout: 15000 });
+        }
         if (login.ok()) {
           const token = (await login.json()).data.accessToken;
           const opened = await ctx.post(`${base}/account-service/api/v1/accounts`, {
@@ -343,6 +350,11 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Password', { exact: true }).fill(USER.password);
   await shot(page, '01-register');
   await page.getByRole('button', { name: 'Create account' }).click();
+  // Creating the account opens no session: the page asks for the code the bank emailed.
+  await expect(page.getByRole('heading', { name: 'Confirm your email' })).toBeVisible({ timeout: 60000 });
+  await shot(page, '01b-verify-email');
+  await page.getByLabel('Six-digit code').fill(await verificationCodeFromMail(USER.email));
+  await page.getByRole('button', { name: 'Confirm and open my account' }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible({ timeout: 60000 });
   await shot(page, '02-dashboard');
 
