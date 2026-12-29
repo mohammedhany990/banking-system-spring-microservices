@@ -59,6 +59,37 @@ jobs:
           npm ci
           npx ng build --configuration production
 
+  # Pinned to 24.04 on purpose: wkhtmltopdf has no package on the newest runner image, and the
+  # report cannot be rendered without it.
+  report:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the report's tools
+        run: sudo apt-get update && sudo apt-get install -y pandoc wkhtmltopdf
+      # The report says its numbers are counted from the source. This is that sentence, checked:
+      # the facts are regenerated and compared, and the document is rendered, so a count that
+      # moved is a red build naming the number rather than a stale PDF nobody noticed.
+      - name: Count the report's facts again
+        run: |
+          before=$(cat docs/report-facts.json)
+          bash docs/build-report.sh
+          if ! git diff --quiet docs/report-facts.json; then
+            echo "FAIL the report's numbers no longer match the code:"
+            git diff docs/report-facts.json
+            echo
+            echo "Run bash docs/build-report.sh and commit docs/Engineering-Report.pdf with the facts."
+            exit 1
+          fi
+          echo "ok   the report's numbers still match the code"
+          echo "$before"
+      - name: Keep the report this run built
+        uses: actions/upload-artifact@v4
+        with:
+          name: engineering-report
+          path: docs/Engineering-Report.pdf
+          if-no-files-found: error
+
   e2e-smoke:
     runs-on: ubuntu-latest
     needs: [build, frontend]
