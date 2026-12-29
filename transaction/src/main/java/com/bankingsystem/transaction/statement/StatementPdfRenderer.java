@@ -286,7 +286,12 @@ public final class StatementPdfRenderer {
 
     private String signed(BigDecimal value) {
         BigDecimal amount = value == null ? BigDecimal.ZERO : value;
-        return (amount.signum() < 0 ? "-" : "+") + numbers.format(amount.abs()) + " " + labels.currency;
+        // The sign belongs to the number, not to the line: in a right-to-left run a minus resolves as a
+        // separator and ends up after the digits, so a debit printed as "15,679.50-" and read as a
+        // trailing dash. The sign and the digits are one left-to-right run inside the line, and the
+        // currency stays outside it, in the line's own direction, where the amount column puts it too.
+        return "\u2066" + (amount.signum() < 0 ? "-" : "+") + numbers.format(amount.abs()) + "\u2069"
+                + " " + labels.currency;
     }
 
     /** The same widths read from the other edge, so the labels sit against the margin they start from. */

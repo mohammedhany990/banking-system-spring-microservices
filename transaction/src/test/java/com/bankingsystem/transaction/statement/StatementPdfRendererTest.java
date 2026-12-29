@@ -63,6 +63,8 @@ class StatementPdfRendererTest {
         assertThat(text).contains("رصيد بداية الفترة", "رصيد نهاية الفترة", "المرجع", "الحالة");
         assertThat(text).contains("راتب ديسمبر", "تحويل إلى حساب التوفير", "بالإشارة");
         assertThat(text).contains("12,500.00", "9,320.50", "TXN-4F2A9C1B8E0D");
+        // A debit is read as a minus in front of the number, not as a dash after it.
+        assertThat(text).contains("-15,679.50").contains("+12,500.00");
         assertThat(text).contains("صفحة 1 من 1");
 
         assertThat(text).doesNotContain("?").doesNotContain("\uFFFD");
