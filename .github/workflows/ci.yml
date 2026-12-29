@@ -246,6 +246,11 @@ jobs:
                 -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
                 -d "{\"fullName\":\"CI Applicant\",\"nationalId\":\"$national_id\",\"dateOfBirth\":\"1990-01-01\",\"address\":\"1 CI Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"contactEmail\":\"ci@example.com\",\"accountType\":\"$type\"}" \
                 | python3 -c "import sys,json;body=json.load(sys.stdin);print((body.get('data') or {}).get('id') or '')" 2>/dev/null || true)
+              if [ -z "$application" ]; then
+                echo "the application was refused: $(curl -s -X POST "$GW/account-service/api/v1/accounts/applications" \
+                  -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+                  -d "{\"fullName\":\"CI Applicant\",\"nationalId\":\"$national_id\",\"dateOfBirth\":\"1990-01-01\",\"address\":\"1 CI Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"contactEmail\":\"ci@example.com\",\"accountType\":\"$type\"}")" >&2
+              fi
               if [ -n "$application" ]; then
                 number=$(curl -s -X POST "$GW/account-service/api/v1/admin/accounts/applications/$application/decision" \
                   -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
