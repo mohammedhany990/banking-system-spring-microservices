@@ -23,8 +23,8 @@
   pre { background: #101b3e; color: #e7ecff; padding: 12px 14px; border-radius: 10px; font-family: "Courier New", monospace; font-size: 8.6pt; line-height: 1.45; overflow-x: hidden; white-space: pre-wrap; }
   .note { background: #f2f3ff; border-left: 4px solid #4634b8; padding: 10px 14px; border-radius: 8px; margin: 12px 0; }
   .ok { color: #146c43; font-weight: 700; }
-  .figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 16px; }
-  figure { margin: 0; width: 48%; border: 1px solid #dfe4f0; border-radius: 10px; overflow: hidden; }
+  .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 16px; }
+  figure { margin: 0; border: 1px solid #dfe4f0; border-radius: 10px; overflow: hidden; break-inside: avoid; }
   figure img { width: 100%; display: block; }
   figcaption { font-size: 8.6pt; color: #5b6478; padding: 6px 8px; background: #f7f9fd; }
   .page-break { page-break-before: always; }
@@ -126,9 +126,11 @@ label; the digits themselves are Latin, as the bank writes every number.</div>
   <figure><img src="screenshots/otp-02-wrong-code-en-light-desktop.png" alt="A wrong code, English, light, desktop"><figcaption>A wrong code &middot; English &middot; light &middot; 1280px</figcaption></figure>
   <figure><img src="screenshots/otp-01-code-ar-dark-desktop.png" alt="The code step, Arabic, dark, desktop"><figcaption>The code step &middot; Arabic &middot; dark &middot; 1280px</figcaption></figure>
   <figure><img src="screenshots/otp-02-wrong-code-ar-dark-desktop.png" alt="A wrong code, Arabic, dark, desktop"><figcaption>A wrong code &middot; Arabic &middot; dark &middot; 1280px</figcaption></figure>
+  <figure><img src="screenshots/otp-03-session-en-light-desktop.png" alt="The session the code opened, English, light, desktop"><figcaption>The session it opened &middot; English &middot; light &middot; 1280px</figcaption></figure>
   <figure><img src="screenshots/otp-03-session-ar-dark-desktop.png" alt="The session the code opened, Arabic, dark, desktop"><figcaption>The session it opened &middot; Arabic &middot; dark &middot; 1280px</figcaption></figure>
   <figure><img src="screenshots/otp-01-code-en-light-phone.png" alt="The code step, English, light, phone"><figcaption>The code step &middot; English &middot; light &middot; 390px</figcaption></figure>
   <figure><img src="screenshots/otp-02-wrong-code-ar-light-phone.png" alt="A wrong code, Arabic, light, phone"><figcaption>A wrong code &middot; Arabic &middot; light &middot; 390px</figcaption></figure>
+  <figure><img src="screenshots/otp-01-code-ar-dark-phone.png" alt="The code step, Arabic, dark, phone"><figcaption>The code step &middot; Arabic &middot; dark &middot; 390px</figcaption></figure>
   <figure><img src="screenshots/otp-03-session-en-dark-phone.png" alt="The session the code opened, English, dark, phone"><figcaption>The session it opened &middot; English &middot; dark &middot; 390px</figcaption></figure>
 </div>
 

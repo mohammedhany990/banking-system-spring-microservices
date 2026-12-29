@@ -134,6 +134,8 @@ for (const combination of COMBINATIONS) {
       await page.locator('form button[type="submit"]').click();
       await expect(page.locator('.layout')).toBeVisible({ timeout: 60000 });
       expect(await sessionToken(page), 'the token the confirmed code issued').toBeTruthy();
+      // The session's own page, once it has read the account: a picture of a skeleton proves nothing.
+      await expect(page.locator('.stat-value').first()).toBeVisible({ timeout: 60000 });
       await page.screenshot({ path: `e2e/screenshots/otp-03-session-${suffix}.png`, fullPage: true });
     });
 }
