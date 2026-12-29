@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hany Bank - confirming an email address before any session</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: #1b2233; font-size: 10.5pt; line-height: 1.55; }
+  h1 { font-size: 22pt; line-height: 1.2; margin: 0 0 6px; color: #101b3e; }
+  h2 { font-size: 14pt; margin: 22px 0 8px; color: #101b3e; border-bottom: 2px solid #4634b8; padding-bottom: 4px; }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; color: #2a2f45; }
+  p { margin: 0 0 9px; }
+  .lede { font-size: 11.5pt; color: #3c465e; }
+  .banner { background: #101b3e; color: #fff; padding: 22px 24px; border-radius: 14px; margin-bottom: 18px; }
+  .banner h1 { color: #fff; }
+  .banner p { color: #c8d2f5; margin: 0; }
+  .accent { height: 4px; background: #4634b8; border-radius: 2px; margin: 14px 0 18px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 9.5pt; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #dfe4f0; padding: 6px 8px; }
+  th { background: #f2f3ff; color: #2a2f45; font-weight: 700; }
+  code, .mono { font-family: "Courier New", monospace; font-size: 9pt; background: #f4f6fc; padding: 1px 4px; border-radius: 4px; }
+  pre { background: #101b3e; color: #e7ecff; padding: 12px 14px; border-radius: 10px; font-family: "Courier New", monospace; font-size: 8.6pt; line-height: 1.45; overflow-x: hidden; white-space: pre-wrap; }
+  .note { background: #f2f3ff; border-left: 4px solid #4634b8; padding: 10px 14px; border-radius: 8px; margin: 12px 0; }
+  .ok { color: #146c43; font-weight: 700; }
+  .figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 16px; }
+  figure { margin: 0; width: 48%; border: 1px solid #dfe4f0; border-radius: 10px; overflow: hidden; }
+  figure img { width: 100%; display: block; }
+  figcaption { font-size: 8.6pt; color: #5b6478; padding: 6px 8px; background: #f7f9fd; }
+  .page-break { page-break-before: always; }
+  ul, ol { margin: 0 0 10px 18px; padding: 0; }
+  li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+
+<div class="banner">
+  <h1>Confirming an email address before any session</h1>
+  <p>Hany Bank &middot; a change to registration, sign-in and the user service &middot; 29 December 2026</p>
+</div>
+
+<p class="lede">Registration used to hand the browser a working session the moment the form was submitted. A bank does not
+do that: nothing is issued until the person has proved the address belongs to them. This document describes what changed,
+what the API answers now, how the codes are stored and limited, and how the result was proved on the real stack.</p>
+<div class="accent"></div>
+
+<h2>1. What was wrong</h2>
+<p>The account was created, the customer profile was created beside it, and the screen signed the new customer in with the
+password they had just typed. Nothing in that chain established that the address on the account could receive mail, so an
+address nobody owned held a live bank session: an access token, a refresh token, a device session, and every screen behind
+them.</p>
+<p>It also meant the bank's own mail was the only place a wrong address would ever surface, and by then the account was in
+use. The fix moves the session behind the code.</p>
+
+<h2>2. The flow</h2>
+<ol>
+  <li><b>Register.</b> <code>POST /api/v1/auth/register</code> creates the account with <code>email_verified = false</code>,
+  creates the customer profile, and sends a six-digit code to the address. It answers <code>201</code> with the address, the
+  customer id, the life of the code and how long the resend button waits. No token, no cookie, no session.</li>
+  <li><b>Confirm.</b> <code>POST /api/v1/auth/verify-email</code> takes the address and the code. Only a correct code marks the
+  account confirmed and issues the session: the same <code>LoginResponse</code> sign-in returns, with an access token, a
+  refresh token and a device session.</li>
+  <li><b>Ask again if the mail did not arrive.</b> <code>POST /api/v1/auth/verify-email/resend</code> issues a new code after
+  the cooldown and replaces the old one, which stops working immediately.</li>
+  <li><b>Sign in.</b> For a confirmed account nothing changed: the same email and password, the same two-step path when it is
+  switched on. An unconfirmed account is refused with <code>403 EMAIL_NOT_VERIFIED</code> and no session.</li>
+</ol>
+
+<h3>The contract</h3>
+<table>
+  <tr><th>Call</th><th>Answer</th><th>When it refuses</th></tr>
+  <tr><td><code>POST /auth/register</code></td><td><code>201</code> with <code>{email, customerId, verificationRequired, codeSent, codeExpiresInSeconds, resendAfterSeconds}</code></td><td><code>409 EMAIL_TAKEN</code>; <code>503 EMAIL_VERIFICATION_NOT_SENT</code> is not fatal: the account exists and the screen offers a resend</td></tr>
+  <tr><td><code>POST /auth/verify-email</code></td><td><code>200</code> with the session</td><td><code>400 EMAIL_VERIFICATION_CODE_INVALID</code>, <code>400 EMAIL_VERIFICATION_CODE_EXPIRED</code>, <code>429 EMAIL_VERIFICATION_ATTEMPTS_EXCEEDED</code>, <code>429 EMAIL_VERIFICATION_THROTTLED</code>, <code>409 EMAIL_ALREADY_VERIFIED</code></td></tr>
+  <tr><td><code>POST /auth/verify-email/resend</code></td><td><code>202</code> with the same shape as registration</td><td><code>429 EMAIL_VERIFICATION_RESEND_TOO_SOON</code>, <code>429 EMAIL_VERIFICATION_THROTTLED</code>, <code>503 EMAIL_VERIFICATION_NOT_SENT</code></td></tr>
+</table>
+<p>A resend for an address that does not exist, or is already confirmed, answers <code>202</code> with <code>codeSent: false</code>
+and sends nothing, so the endpoint cannot be used to ask which addresses have accounts.</p>
+
+<div class="page-break"></div>
+<h2>3. The codes</h2>
+<p>A code is six digits, drawn from <code>SecureRandom</code>. What is stored is an HMAC-SHA256 of the account id and the code,
+keyed by a secret of its own, with the expiry written beside it and a Redis TTL that removes it. The digits exist in two
+places and nowhere else: the email that carries them, and the request that types them back. They are never logged, never
+returned by any endpoint, and never written in plain text.</p>
+<table>
+  <tr><th>Limit</th><th>Default</th><th>What it stops</th></tr>
+  <tr><td>Code life</td><td>10 minutes</td><td>A code found in an old mailbox</td></tr>
+  <tr><td>Wrong guesses per code</td><td>5, then the code is retired</td><td>Walking the million possible codes</td></tr>
+  <tr><td>Attempts per account</td><td>10 in 15 minutes</td><td>Asking for a new code to buy five more guesses, over and over</td></tr>
+  <tr><td>Attempts per IP address</td><td>30 in 15 minutes</td><td>One machine working through many accounts</td></tr>
+  <tr><td>Resend cooldown</td><td>60 seconds</td><td>Mail-bombing an address, and making the newest email the only one that works</td></tr>
+  <tr><td>Codes sent per IP address</td><td>20 an hour</td><td>Using the resend as a mail relay</td></tr>
+</table>
+<p>Every one of those is a property in <code>config-repo/user-service.yml</code> and an environment variable, so a stack can be
+run with shorter windows to prove them; the CI stack runs with a two-minute life and a twenty-second cooldown for exactly
+that reason.</p>
+
+<h3>The hash key</h3>
+<p>The code hash is keyed by <code>EMAIL_VERIFICATION_HASH_KEY</code>, not by the JWT signing secret. Two trust boundaries do not
+share a key: rotating the signing secret must not kill the codes in flight, and someone who learns the signing secret must
+not be able to attack the stored hashes. Compose generates this secret into the <code>banking-secrets</code> volume on first
+start, the user service refuses to start without one, refuses one shorter than 32 characters and refuses any value this
+repository publishes. Rotating it invalidates the codes in flight and nothing else.</p>
+
+<h2>4. The email</h2>
+<p>The code travels through the notification service, in the same shell as every other message the bank sends, in the language
+the reader signed up in. The Arabic message is laid out right to left and the code is isolated so the six digits stay in one
+piece inside an Arabic sentence.</p>
+<div class="note">A customer who registers in Arabic receives the Arabic message with an Arabic heading and an Arabic code
+label; the digits themselves are Latin, as the bank writes every number.</div>
+
+<h2>5. What did not change</h2>
+<ul>
+  <li>Sign-in for a confirmed account: same request, same response, same device session, same two-step path.</li>
+  <li>The refresh, logout, password-change and two-step endpoints.</li>
+  <li>The administrator the demo seeds, and every account that existed before this change: the migration marks them confirmed,
+  because they were in use long before it.</li>
+  <li>The transfer confirmation code, which is a different code with its own storage and its own rules.</li>
+</ul>
+
+<div class="page-break"></div>
+<h2>6. The screens</h2>
+<p>Captured from the running stack by the browser test, in both languages, both themes and at desktop and phone widths.</p>
+<div class="figures">
+  <figure><img src="screenshots/otp-01-code-en-light-desktop.png" alt="The code step, English, light, desktop"><figcaption>The code step &middot; English &middot; light &middot; 1280px</figcaption></figure>
+  <figure><img src="screenshots/otp-02-wrong-code-en-light-desktop.png" alt="A wrong code, English, light, desktop"><figcaption>A wrong code &middot; English &middot; light &middot; 1280px</figcaption></figure>
+  <figure><img src="screenshots/otp-01-code-ar-dark-desktop.png" alt="The code step, Arabic, dark, desktop"><figcaption>The code step &middot; Arabic &middot; dark &middot; 1280px</figcaption></figure>
+  <figure><img src="screenshots/otp-02-wrong-code-ar-dark-desktop.png" alt="A wrong code, Arabic, dark, desktop"><figcaption>A wrong code &middot; Arabic &middot; dark &middot; 1280px</figcaption></figure>
+  <figure><img src="screenshots/otp-03-session-ar-dark-desktop.png" alt="The session the code opened, Arabic, dark, desktop"><figcaption>The session it opened &middot; Arabic &middot; dark &middot; 1280px</figcaption></figure>
+  <figure><img src="screenshots/otp-01-code-en-light-phone.png" alt="The code step, English, light, phone"><figcaption>The code step &middot; English &middot; light &middot; 390px</figcaption></figure>
+  <figure><img src="screenshots/otp-02-wrong-code-ar-light-phone.png" alt="A wrong code, Arabic, light, phone"><figcaption>A wrong code &middot; Arabic &middot; light &middot; 390px</figcaption></figure>
+  <figure><img src="screenshots/otp-03-session-en-dark-phone.png" alt="The session the code opened, English, dark, phone"><figcaption>The session it opened &middot; English &middot; dark &middot; 390px</figcaption></figure>
+</div>
+
+<h2>7. How it was proved</h2>
+<h3>Unit tests</h3>
+<p>Fourteen tests in <code>EmailVerificationServiceTest</code>, plus one in the sign-in tests and two in the registration tests,
+against an in-memory store and a fixed clock: the code is stored as a hash and not as digits, the right code confirms, a wrong
+code is counted, five wrong guesses retire the code, an expired code is refused, a second code replaces the first, a resend
+waits out its cooldown, a confirmed address is not confirmed twice, an unknown address is answered like a wrong code, one
+address cannot guess forever, one address cannot ask for code after code, and a code that could not be sent leaves nothing
+behind. The registration tests assert that creating an account issues no token and that the row is created unconfirmed; the
+sign-in test asserts that an unconfirmed account gets no session and no refresh token.</p>
+
+<h3>On the stack, over HTTP</h3>
+<p>Two CI steps drive the running stack through the gateway: registration answering with no token of any kind, sign-in refused
+until the address is confirmed, <code>/auth/me</code> refused without a token, a wrong code refused with its own message,
+a resend inside the cooldown refused, the right code read from the real mailbox opening the session, the confirmed address not
+confirmed twice, five wrong guesses retiring a code, and an unused code refused once its life has run out.</p>
+
+<h3>In a real browser</h3>
+<p><code>frontend/e2e/email-verification.spec.ts</code> registers through the page, proves that the session storage is empty and
+that the dashboard sends an unconfirmed account back to sign-in, types a wrong code and reads the message, waits out the resend
+button, proves the replaced code no longer works, then types the code from the real email and lands on the dashboard with a
+session. A second test runs the same three moments for every combination of language, theme and width and keeps the pictures
+shown above. The rest of the journey, the security and the admin specs now confirm their addresses through the same mailbox,
+so the old journeys still run on the new rule.</p>
+
+<h3>Reproducing it locally</h3>
+<pre>docker compose up --build -d
+# register at http://localhost:4200/register
+# read the code at http://localhost:8025 and type it on the confirmation screen
+cd frontend &amp;&amp; npx playwright test e2e/email-verification.spec.ts</pre>
+
+<h2>8. Files</h2>
+<table>
+  <tr><th>Where</th><th>What</th></tr>
+  <tr><td><code>user/.../service/EmailVerificationService.java</code></td><td>Issuing, consuming, hashing, the limits and the resend cooldown</td></tr>
+  <tr><td><code>user/.../service/UserService.java</code></td><td>Registration without a session, the session the confirmation issues, sign-in refusing an unconfirmed account</td></tr>
+  <tr><td><code>user/.../controller/AuthController.java</code></td><td><code>/verify-email</code> and <code>/verify-email/resend</code></td></tr>
+  <tr><td><code>user/src/main/resources/db/migration/V3__email_verification.sql</code></td><td><code>email_verified</code>, and every existing account marked confirmed</td></tr>
+  <tr><td><code>notification/.../email/EmailMessage.java</code></td><td>The confirmation message in English and Arabic</td></tr>
+  <tr><td><code>frontend/src/app/pages/verify-email/</code></td><td>The confirmation screen, its countdown and its messages</td></tr>
+  <tr><td><code>frontend/e2e/email-verification.spec.ts</code></td><td>The browser proof and the screenshots</td></tr>
+  <tr><td><code>scripts/verify-email.sh</code></td><td>Confirms an address from a shell, reading the code from the mailbox</td></tr>
+</table>
+
+</body>
+</html>

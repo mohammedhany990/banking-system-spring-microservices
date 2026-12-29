@@ -22,6 +22,19 @@ async function sessionToken(page: Page): Promise<string | null> {
   return page.evaluate(() => localStorage.getItem('accessToken'));
 }
 
+/** The mailbox still holds the first email, so a new code is the one that differs from it. */
+async function codeDifferentFrom(email: string, previous: string, timeoutMs = 120000): Promise<string> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const code = await verificationCodeFromMail(email, 10000);
+    if (code !== previous) {
+      return code;
+    }
+    await new Promise(r => setTimeout(r, 2000));
+  }
+  throw new Error('a second code never arrived for ' + email);
+}
+
 test('registration alone opens no session, and the emailed code is what opens one', async ({ page }) => {
   test.setTimeout(300000);
   const customer = newCustomer('otpflow');
@@ -59,7 +72,7 @@ test('registration alone opens no session, and the emailed code is what opens on
     .toContainText('That code is not correct', { timeout: 30000 });
   expect(await sessionToken(page), 'a token after the replaced code').toBeNull();
 
-  const secondCode = await verificationCodeFromMail(customer.email, 60000);
+  const secondCode = await codeDifferentFrom(customer.email, firstCode);
   expect(secondCode, 'the new code is a different code').not.toBe(firstCode);
   await page.getByLabel('Six-digit code').fill(secondCode);
   await page.getByRole('button', { name: 'Confirm and open my account' }).click();
