@@ -735,7 +735,7 @@ const EN: Record<string, string> = {
   'adm.loans.none': 'No applications in this state.',
   'adm.audit.title': 'Audit log',
   'adm.audit.action': 'Action',
-  'adm.audit.actionHint': 'For example LOAN_APPROVED',
+  'adm.audit.actionHint': 'An action name or its code, such as a loan approval',
   'adm.audit.actor': 'Who did it',
   'adm.audit.actorHint': 'Username',
   'adm.audit.apply': 'Apply',
@@ -1602,7 +1602,7 @@ const AR: Record<string, string> = {
   'adm.loans.none': 'لا توجد طلبات في هذه الحالة.',
   'adm.audit.title': 'سجل التدقيق',
   'adm.audit.action': 'الإجراء',
-  'adm.audit.actionHint': 'مثل LOAN_APPROVED',
+  'adm.audit.actionHint': 'اسم الإجراء أو رمزه، مثل الموافقة على قرض',
   'adm.audit.actor': 'من قام به',
   'adm.audit.actorHint': 'اسم المستخدم',
   'adm.audit.apply': 'تطبيق',
@@ -1763,6 +1763,26 @@ export class TranslateService {
   t(key: string): string {
     const dict = this.langSubject.value === 'ar' ? AR : EN;
     return dict[key] ?? EN[key] ?? key;
+  }
+
+  /**
+   * The value a reader sees for a key in a group, turned back into the key's own name: the audit
+   * screen filters by the stable name, and an operator should be able to type what they can read.
+   */
+  keyForValue(group: string, value: string): string | null {
+    const wanted = value.trim().toLowerCase();
+    if (!wanted) {
+      return null;
+    }
+    const prefix = group + '.';
+    for (const dict of [EN, AR]) {
+      for (const [key, text] of Object.entries(dict)) {
+        if (key.startsWith(prefix) && text.trim().toLowerCase() === wanted) {
+          return key.slice(prefix.length).toUpperCase();
+        }
+      }
+    }
+    return null;
   }
 
   private initialLang(): Lang {

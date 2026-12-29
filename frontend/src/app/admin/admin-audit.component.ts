@@ -103,7 +103,9 @@ export class AdminAuditComponent implements OnInit {
 
   run(page: number) {
     this.error = '';
-    this.admin.audit({ eventType: this.eventType.trim(), actor: this.actor.trim(), page, size: 25 }).subscribe({
+    const typed = this.eventType.trim();
+    const action = typed ? (this.translate.keyForValue('audit', typed) ?? typed) : '';
+    this.admin.audit({ eventType: action, actor: this.actor.trim(), page, size: 25 }).subscribe({
       next: result => {
         this.entries = result.entries;
         this.page = result.number;
