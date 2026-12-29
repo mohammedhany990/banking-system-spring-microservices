@@ -42,8 +42,8 @@ class StatementPdfRendererTest {
         String text = textOf(pdf);
         assertThat(text).contains("Hany Bank", "Account statement", "Mohammed Hany", "****4417");
         assertThat(text).contains("Opening balance", "Closing balance", "12,500.00", "9,320.50");
-        assertThat(text).contains("TXN-4F2A9C1B8E0D", "15,679.50", "-15,679.50", "+12,500.00");
-        assertThat(text).contains("Salary for December", "Transfer to savings", "Signed amount (+/-)");
+        assertThat(text).contains("TXN-4F2A9C1B8E0D", "15,679.50", "(15,679.50)", "12,500.00");
+        assertThat(text).contains("Salary for December", "Transfer to savings", "Signed amount");
         assertThat(text).contains("Page 1 of 1");
         assertThat(Files.size(file)).isGreaterThan(1_000L);
     }
@@ -63,8 +63,8 @@ class StatementPdfRendererTest {
         assertThat(text).contains("رصيد بداية الفترة", "رصيد نهاية الفترة", "المرجع", "الحالة");
         assertThat(text).contains("راتب ديسمبر", "تحويل إلى حساب التوفير", "بالإشارة");
         assertThat(text).contains("12,500.00", "9,320.50", "TXN-4F2A9C1B8E0D");
-        // A debit is read as a minus in front of the number, not as a dash after it.
-        assertThat(text).contains("-15,679.50").contains("+12,500.00");
+        // A debit is in brackets, which read the same in either direction.
+        assertThat(text).contains("(15,679.50)");
         assertThat(text).contains("صفحة 1 من 1");
 
         assertThat(text).doesNotContain("?").doesNotContain("\uFFFD");

@@ -165,7 +165,7 @@ public final class StatementPdfRenderer {
             table.addCell(cell(typeface.phrase(labels.status(line.getStatus()), 7.5f, INK), false, shaded));
             table.addCell(cell(typeface.phrase(nullToEmpty(line.getReference()), 7f, MUTED), false, shaded));
             table.addCell(cell(typeface.phrase(money(line.getAmount()), 7.5f, INK), true, shaded));
-            table.addCell(cell(signedPhrase(line.getSignedAmount(),
+            table.addCell(cell(typeface.phrase(signed(line.getSignedAmount()), 7.5f,
                     isNegative(line.getSignedAmount()) ? OUTGOING : INCOMING), true, shaded));
             table.addCell(cell(typeface.phrase(money(line.getBalance()), 7.5f, INK), true, shaded));
         }
@@ -285,18 +285,18 @@ public final class StatementPdfRenderer {
     }
 
     /**
-     * The signed amount: the sign and the digits drawn exactly as written, then the currency in the
-     * statement's own script. The number is not handed to the bidi algorithm at all, because a minus at
-     * the start of a right-to-left run is a separator with nothing to attach to and the line is free to
-     * move it after the digits, which printed a debit as "15,679.50-" and read as a trailing dash.
+     * The signed amount. A debit is written in brackets, the way a ledger has always written one: brackets
+     * are symmetric, so there is nothing in "(15,679.50)" for a right-to-left line to reorder, and the cell
+     * reads the same in both languages. A sign in front of the digits was the one thing here that could not
+     * be held in place - a minus is a separator to the bidi algorithm and moves to the other end of the
+     * number in Arabic, whatever isolate or mark is put around it.
      */
-    private Phrase signedPhrase(BigDecimal value, Color color) {
+    private String signed(BigDecimal value) {
         BigDecimal amount = value == null ? BigDecimal.ZERO : value;
-        String number = (amount.signum() < 0 ? "-" : "+") + numbers.format(amount.abs());
-        Phrase phrase = new Phrase();
-        phrase.add(typeface.literalChunk(number + " ", 7.5f, color));
-        phrase.add(typeface.scriptChunk(labels.currency, 7.5f, color));
-        return phrase;
+        String digits = numbers.format(amount.abs());
+        return amount.signum() < 0
+                ? "(" + digits + ") " + labels.currency
+                : digits + " " + labels.currency;
     }
 
     /** The same widths read from the other edge, so the labels sit against the margin they start from. */
