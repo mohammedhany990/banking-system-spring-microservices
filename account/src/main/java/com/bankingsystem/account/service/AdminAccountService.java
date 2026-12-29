@@ -55,7 +55,7 @@ public class AdminAccountService {
 
     @Transactional(readOnly = true)
     public List<AccountDto> pendingOpenings() {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return accountRepository.findByOpeningStatusOrderByIdAsc(AccountOpeningStatus.PENDING_REVIEW).stream()
                 .map(accountMapper::toDto)
                 .toList();
@@ -63,7 +63,7 @@ public class AdminAccountService {
 
     @Transactional
     public AccountDto decideOpening(Long accountId, boolean approved, String reason) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         if (reason == null || reason.isBlank()) {
             throw new InvalidAccountOperationException("A reason is required for the decision");
         }
@@ -96,7 +96,7 @@ public class AdminAccountService {
 
     @Transactional(readOnly = true)
     public AccountDto byNumber(String accountNumber) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         if (accountNumber == null || accountNumber.isBlank()) {
             throw new InvalidAccountOperationException("An account number is required");
         }
@@ -110,25 +110,25 @@ public class AdminAccountService {
 
     @Transactional(readOnly = true)
     public List<AccountDto> accountsOfCustomer(Long customerId) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return accountRepository.findByCustomerId(customerId).stream().map(accountMapper::toDto).toList();
     }
 
     @Transactional
     public List<AccountDto> freezeCustomerAccounts(Long customerId, String reason) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return setCustomerAccountsActive(customerId, false, reason, "ACCOUNTS_FROZEN", "Froze every account of customer ");
     }
 
     @Transactional
     public List<AccountDto> reactivateCustomerAccounts(Long customerId, String reason) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         return setCustomerAccountsActive(customerId, true, reason, "ACCOUNTS_REACTIVATED", "Reactivated every account of customer ");
     }
 
     @Transactional(readOnly = true)
     public AccountSummaryDto summary() {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         List<Account> accounts = accountRepository.findAll();
         BigDecimal totalBalance = accounts.stream()
                 .map(Account::getBalance)

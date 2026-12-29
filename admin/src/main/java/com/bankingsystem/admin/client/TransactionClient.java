@@ -9,7 +9,7 @@ import com.bankingsystem.admin.dto.PageView;
 import com.bankingsystem.admin.dto.TransactionView;
 import com.bankingsystem.contract.ApiResponse;
 
-@FeignClient(name = "transaction-service", path = "/api/v1/transactions")
+@FeignClient(name = "transaction-service", path = "/api/v1/admin/transactions")
 public interface TransactionClient {
 
     @GetMapping("/account/{accountId}")

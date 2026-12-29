@@ -21,6 +21,7 @@ import org.springframework.web.server.ServerWebExchange;
 
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.contract.ServiceSecret;
+import com.bankingsystem.contract.WorldPolicy;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -109,6 +110,11 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             return reject(inbound, CODE_INVALID_TOKEN, "Invalid or expired token");
         }
 
+        String role = claims.get("role") == null ? null : String.valueOf(claims.get("role"));
+        if (WorldPolicy.refuses(role, path)) {
+            return refuse(inbound, WorldPolicy.refusalCode(role), WorldPolicy.refusalMessage(role));
+        }
+
         ServerHttpRequest mutated = inbound.getRequest().mutate()
                 .headers(headers -> {
                     headers.remove("X-User-Name");
@@ -133,8 +139,16 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     }
 
     private Mono<Void> reject(ServerWebExchange exchange, String code, String message) {
+        return answer(exchange, HttpStatus.UNAUTHORIZED, code, message);
+    }
+
+    private Mono<Void> refuse(ServerWebExchange exchange, String code, String message) {
+        return answer(exchange, HttpStatus.FORBIDDEN, code, message);
+    }
+
+    private Mono<Void> answer(ServerWebExchange exchange, HttpStatus status, String code, String message) {
         var response = exchange.getResponse();
-        response.setStatusCode(HttpStatus.UNAUTHORIZED);
+        response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         byte[] body;
         try {

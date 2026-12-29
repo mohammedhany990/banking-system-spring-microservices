@@ -45,15 +45,4 @@ public class PersonalDetailsChangeController {
         return ResponseEntity.ok(ApiResponse.ok(personalDetailsChangeService.withdraw(id)));
     }
 
-    @PutMapping("/{id}/approve")
-    public ResponseEntity<ApiResponse<PersonalDetailsChangeDto>> approve(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(personalDetailsChangeService.approve(id)));
-    }
-
-    @PutMapping("/{id}/reject")
-    public ResponseEntity<ApiResponse<PersonalDetailsChangeDto>> reject(@PathVariable Long id,
-            @Valid @RequestBody(required = false) DecisionRequest decision) {
-        return ResponseEntity.ok(ApiResponse.ok(
-                personalDetailsChangeService.reject(id, decision == null ? null : decision.getReason())));
-    }
 }

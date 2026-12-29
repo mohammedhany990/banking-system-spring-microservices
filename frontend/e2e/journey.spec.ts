@@ -333,6 +333,19 @@ async function signOut(page: Page) {
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 }
 
+async function signInOperator(page: Page, email: string, password: string) {
+  await page.goto('/admin/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in to operations' }).click();
+  await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible({ timeout: 60000 });
+}
+
+async function signOutOperator(page: Page) {
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Operations sign-in' })).toBeVisible();
+}
+
 async function signIn(page: Page, email: string, password: string, totpSecret?: string) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
@@ -413,8 +426,11 @@ test('complete banking journey', async ({ page }) => {
     baseURL: process.env.BASE_URL || 'http://localhost:4200',
   });
   const tellerPage = await adminContext.newPage();
-  await tellerPage.goto('/login');
-  await signIn(tellerPage, ADMIN.email, ADMIN.password);
+  await tellerPage.goto('/admin/login');
+  await tellerPage.getByLabel('Email').fill(ADMIN.email);
+  await tellerPage.getByLabel('Password', { exact: true }).fill(ADMIN.password);
+  await tellerPage.getByRole('button', { name: 'Sign in to operations' }).click();
+  await expect(tellerPage.getByRole('heading', { name: 'Administration' })).toBeVisible({ timeout: 60000 });
   await tellerPage.goto('/admin/teller');
   await expect(tellerPage.getByRole('heading', { name: 'Teller operations' })).toBeVisible();
   await tellerPage.getByLabel('Account number').fill(firstAcctNumber);
@@ -820,7 +836,8 @@ test('complete banking journey', async ({ page }) => {
       headers: { Authorization: `Bearer ${adminToken}` },
       data: { amount: 5 }
     });
-    expect(byAdmin.ok()).toBeTruthy();
+    expect(byAdmin.status()).toBe(403);
+    expect(await byAdmin.text()).toContain('OPERATOR_SESSION_ON_CUSTOMER_API');
 
     // and a normal transfer to that customer still goes through (the code is proved in 5g, so it
     // is off here: this step is about the credit path)
@@ -1123,7 +1140,7 @@ test('complete banking journey', async ({ page }) => {
 
   const myChanges = await (await requestsApi.get('/customer-service/api/v1/details-changes')).json();
   const approvedChange = await adminApi.put(
-    '/customer-service/api/v1/details-changes/' + myChanges.data[0].id + '/approve');
+    '/customer-service/api/v1/admin/details-changes/' + myChanges.data[0].id + '/approve');
   expect(approvedChange.status()).toBe(200);
 
   // An approved change is the only way the address moves, and it moves in one place: the sign-in
@@ -1149,7 +1166,7 @@ test('complete banking journey', async ({ page }) => {
 
   const myCheques = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
   const approvedCheque = await adminApi.put(
-    '/customer-service/api/v1/cheque-book-requests/' + myCheques.data[0].id + '/approve');
+    '/customer-service/api/v1/admin/cheque-book-requests/' + myCheques.data[0].id + '/approve');
   expect(approvedCheque.status()).toBe(200);
   await page.reload();
   await expect(detailsPanel.locator('.table tbody tr').first()).toContainText('Approved');
@@ -1161,7 +1178,7 @@ test('complete banking journey', async ({ page }) => {
     { data: { address: 'Second address, held for a rejection' } });
   expect(secondChange.status()).toBe(201);
   const secondChangeId = (await secondChange.json()).data.id;
-  const rejectedChange = await adminApi.put('/customer-service/api/v1/details-changes/' + secondChangeId + '/reject');
+  const rejectedChange = await adminApi.put('/customer-service/api/v1/admin/details-changes/' + secondChangeId + '/reject');
   expect(rejectedChange.status()).toBe(200);
   expect((await rejectedChange.json()).data.decisionReason).toBe('REJECTED_BY_BANK');
   await page.reload();
@@ -1179,7 +1196,7 @@ test('complete banking journey', async ({ page }) => {
   // The bank answers a ticket without the customer reloading anything.
   const myTickets = await (await requestsApi.get('/customer-service/api/v1/tickets')).json();
   const ticketId = myTickets.data[0].id;
-  const bankReply = await adminApi.post('/customer-service/api/v1/tickets/' + ticketId + '/bank-replies',
+  const bankReply = await adminApi.post('/customer-service/api/v1/admin/support-tickets/' + ticketId + '/replies',
     { data: { body: 'We have reversed the payment this morning.' } });
   expect(bankReply.status()).toBe(200);
 
@@ -1193,7 +1210,7 @@ test('complete banking journey', async ({ page }) => {
   const afterCancel = await (await requestsApi.get('/customer-service/api/v1/cheque-book-requests')).json();
   const arabicRequest = afterCancel.data.find((c: { status: string }) => c.status === 'SUBMITTED');
   const arabicApproval = await adminApi.put(
-    '/customer-service/api/v1/cheque-book-requests/' + arabicRequest.id + '/approve');
+    '/customer-service/api/v1/admin/cheque-book-requests/' + arabicRequest.id + '/approve');
   expect(arabicApproval.status()).toBe(200);
 
   await requestsApi.dispose();
@@ -1419,7 +1436,7 @@ test('complete banking journey', async ({ page }) => {
     baseURL: journeyBase,
     extraHTTPHeaders: { Authorization: 'Bearer ' + adminToken },
   });
-  const runDue = await adminRunApi.post('/transaction-service/api/v1/standing-orders/run-due');
+  const runDue = await adminRunApi.post('/transaction-service/api/v1/admin/standing-orders/run-due');
   expect(runDue.status()).toBe(200);
   await page.reload();
   const failingCard = page.locator('.panel', { hasText: 'Rent that cannot clear' });
@@ -1519,7 +1536,7 @@ test('complete banking journey', async ({ page }) => {
 
   // 14. Admin: approve the pending loan, and the decision reaches the audit log
   await signOut(page);
-  await signIn(page, ADMIN.email, ADMIN.password);
+  await signInOperator(page, ADMIN.email, ADMIN.password);
   await page.goto('/admin/loans');
   await expect(page.getByRole('heading', { name: 'Loan applications' })).toBeVisible();
   const pendingRow = page.locator('.request', { hasText: '5,000.00' });
@@ -1532,7 +1549,8 @@ test('complete banking journey', async ({ page }) => {
   await shot(page, '15-admin');
 
   // 15. Back as the user: the payout arrived, an installment can be repaid, and both move the balance
-  await signOut(page);
+  await signOutOperator(page);
+  await page.goto('/login');
   // The reviewed change moved this customer's sign-in address, and the address is the login now.
   await signIn(page, reviewedEmail, USER.password, secret);
   const lifeApi = await apiAs(page);

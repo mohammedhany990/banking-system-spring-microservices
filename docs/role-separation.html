@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hany Bank: the customer app and the operations console</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body { font-family: "DejaVu Sans", "Helvetica Neue", Arial, sans-serif; color: #17203a; font-size: 10.5pt; line-height: 1.55; }
+  h1 { font-size: 22pt; margin: 0 0 4pt; letter-spacing: -0.4pt; }
+  .sub { color: #5b6785; font-size: 11pt; margin: 0 0 18pt; }
+  h2 { font-size: 14pt; margin: 22pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid #dfe4f2; }
+  h3 { font-size: 11.5pt; margin: 14pt 0 4pt; }
+  p { margin: 0 0 8pt; }
+  ul, ol { margin: 0 0 8pt 16pt; padding: 0; }
+  li { margin-bottom: 3pt; }
+  code, pre { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 9pt; }
+  pre { background: #f5f7fc; border: 1px solid #e2e7f3; border-radius: 6px; padding: 8pt 10pt; white-space: pre-wrap; }
+  table { width: 100%; border-collapse: collapse; margin: 8pt 0 12pt; font-size: 9.5pt; }
+  th, td { text-align: left; border-bottom: 1px solid #e6eaf5; padding: 5pt 6pt; vertical-align: top; }
+  th { color: #5b6785; font-weight: 600; }
+  .callout { border-left: 3px solid #4f46e5; background: #f6f6fe; padding: 8pt 12pt; margin: 10pt 0; }
+  .before { border-left: 3px solid #d92d20; background: #fdf4f3; padding: 8pt 12pt; margin: 10pt 0; }
+  .after { border-left: 3px solid #0a9e6a; background: #f1faf5; padding: 8pt 12pt; margin: 10pt 0; }
+  figure { margin: 10pt 0 14pt; page-break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid #dfe4f2; border-radius: 4px; }
+  figcaption { color: #5b6785; font-size: 8.5pt; margin-top: 3pt; }
+  .grid2 { width: 100%; }
+  .grid2 td { width: 50%; padding: 3pt; border: 0; }
+  .grid2 img { width: 100%; border: 1px solid #dfe4f2; border-radius: 4px; }
+  .page-break { page-break-before: always; }
+  .small { font-size: 9pt; color: #5b6785; }
+</style>
+</head>
+<body>
+
+<h1>Two products, one bank</h1>
+<p class="sub">Separating the customer app from the operations console in Hany Bank. Branch <code>feat/role-separation</code>.</p>
+
+<h2>1. What was wrong</h2>
+<p>The owner found it by using the product, not by reading the code. The administration area and the customer app were the same application: one shell, one session, one set of tokens, and an admin area bolted onto the side of it. Two things followed from that, and the second one is the serious one.</p>
+<ul>
+  <li>A customer could reach operator screens. The guard that was supposed to stop them read the role out of <code>localStorage</code>, which the browser owns. Anyone could type <code>role=ADMIN</code> and the router would render the queue, the customer file, the audit log and the user list.</li>
+  <li>An operator's token could act as a customer. Every ownership check in five services waved an administrator straight through, so an operator token could read any customer's accounts, credit an account, and approve that customer's personal details change, through the customer API. The console was borrowing customer paths to do its own work, which is how the bypass survived review.</li>
+</ul>
+<p>The first is a UI defect. The second is privilege escalation, and it is the reason this had to be built at the API rather than in the router.</p>
+
+<h2>2. What an operator is now</h2>
+<p>Written down, because the rest of the design follows from it.</p>
+<ul>
+  <li>An operator is a user whose role is <code>ADMIN</code>. The role lives on the user record, not in a token claim alone.</li>
+  <li>There is exactly one seeded operator, created by the user service on first boot from <code>ADMIN_EMAIL</code> and <code>ADMIN_PASSWORD</code>. It owns no customer record, so it owns no accounts.</li>
+  <li>Every other account is a customer. A customer record and an operator record never overlap.</li>
+  <li>The sign-in answer says which world the session belongs to: <code>world: "OPERATOR"</code> or <code>world: "CUSTOMER"</code>, on both the sign-in and the refresh response. The frontend routes on that value instead of guessing from a role it stored.</li>
+</ul>
+
+<h2>3. Two route trees, two shells, two sessions</h2>
+<p>The customer app stays at the root. The operations console is its own tree at <code>/admin</code> with its own sign-in screen at <code>/admin/login</code>.</p>
+<table>
+  <tr><th>Customer app</th><th>Operations console</th></tr>
+  <tr><td>Dashboard, accounts, transfers, standing orders, limits, cards, requests, loans, bills, statements, notifications, settings.</td><td>Overview, account opening requests, customers, loan applications, audit log, users and roles.</td></tr>
+  <tr><td>Signs in at <code>/login</code>, stores its session under the customer keys.</td><td>Signs in at <code>/admin/login</code>, stores its session under <code>hb.operator.session</code>.</td></tr>
+  <tr><td>Guard asks the API which world the session is in before rendering.</td><td>Guard asks the API which world the session is in before rendering.</td></tr>
+</table>
+<p>Neither shell renders the other's navigation. The customer top bar no longer has an admin link at all, so a customer never learns the console exists from their own product. The console has no customer sidebar and no customer screens.</p>
+<p>Two sessions, not one. Operator tokens live under their own key and the HTTP layer picks the token by the API being called: a call to <code>/admin-service</code> carries the operator session, everything else carries the customer session. An operator signed in on the console therefore does not disturb a customer session in the same browser, and a customer session can never drive an operator screen.</p>
+<p>What happens to someone who tries anyway:</p>
+<ul>
+  <li>A customer who types <code>/admin</code>, follows a stale bookmark to <code>/admin/customers</code>, or presses back after signing out, is sent to their own dashboard. The operator screen is never rendered, not even for a frame.</li>
+  <li>An operator who opens <code>/</code> or <code>/accounts</code> is sent to <code>/admin</code>.</li>
+  <li>Someone with no session who opens an operator URL gets the operator sign-in screen, which is what a staff URL should show.</li>
+  <li>A customer who tries to sign in on the console is told that the console is for staff, and offered the customer site.</li>
+</ul>
+
+<h2>4. The API draws the same line</h2>
+<p>A UI rule that the API does not share is a suggestion. One rule, <code>WorldPolicy</code>, is now the only place that decides which paths belong to which world:</p>
+<table>
+  <tr><th>Path</th><th>Who may call it</th></tr>
+  <tr><td><code>/api/v1/auth/**</code></td><td>Both worlds. Sign-in, refresh, sign-out and the profile are how a session starts in either product.</td></tr>
+  <tr><td><code>/api/v1/admin/**</code></td><td>The operator world only.</td></tr>
+  <tr><td>Everything else under <code>/api/v1/</code></td><td>The customer world only.</td></tr>
+  <tr><td>The bank's own service-to-service calls</td><td>Both, because scheduled work and registration have no person behind them and carry the internal service identity instead.</td></tr>
+</table>
+<p>The rule is applied twice: once at the gateway, for every request that comes in from outside, and again inside each service, so a call that reaches a service without passing the gateway is refused just the same. A refusal is a 403 with a body a person can read and a code a client can key off:</p>
+<pre>HTTP/1.1 403
+{ "success": false,
+  "code": "OPERATOR_SESSION_ON_CUSTOMER_API",
+  "message": "This is the customer API. An operations session works through the operations console, not here." }</pre>
+<p>The other direction answers with <code>CUSTOMER_SESSION_ON_OPERATOR_API</code> and "This is the operations API. Sign in on the operations console to use it."</p>
+
+<div class="page-break"></div>
+<h2>5. The privilege escalation, before and after</h2>
+<p>This is the part that matters. Each service had an ownership helper that began with an escape for administrators:</p>
+<div class="before">
+<strong>Before</strong>
+<pre>public static void requireOwnership(Long ownerCustomerId) {
+    if (isAdmin()) {
+        return;
+    }
+    Long caller = customerId();
+    if (caller == null || !caller.equals(ownerCustomerId)) {
+        throw new ForbiddenOperationException("You do not have access to this account");
+    }
+}</pre>
+<p>An operator token carries no customer id, so the check it skipped was the only thing standing between an operator and any customer's money. In the account, transaction, card, loan and customer services, that one line let an operator token read a customer's accounts, list their movements and cards, credit an account directly, and approve their personal details change, all through customer paths.</p>
+</div>
+<div class="after">
+<strong>After</strong>
+<pre>public static void requireOwnership(Long ownerCustomerId) {
+    if (isService()) {
+        return;
+    }
+    Long caller = customerId();
+    if (caller == null || !caller.equals(ownerCustomerId)) {
+        throw new ForbiddenOperationException("You do not have access to this account");
+    }
+}</pre>
+<p>The escape is now the bank itself and nothing else. An operator token cannot pass an ownership check anywhere, and the world rule refuses it before it reaches the check at all. The three reads the console genuinely needed, which were borrowing customer paths, have their own operator endpoints:</p>
+<ul>
+  <li><code>GET /api/v1/admin/transactions/account/{id}</code> for an account's movements</li>
+  <li><code>GET /api/v1/admin/cards/account/{id}</code> for the cards on an account</li>
+  <li><code>PUT /api/v1/admin/details-changes/{id}/approve</code> and <code>.../reject</code> for a details decision</li>
+  <li><code>POST /api/v1/admin/support-tickets/{id}/replies</code> and <code>.../resolve</code> for a bank reply to a customer's ticket</li>
+</ul>
+</div>
+<h3>How it is proven</h3>
+<table>
+  <tr><th>Where</th><th>What it asserts</th></tr>
+  <tr><td><code>WorldPolicyTest</code> (contract)</td><td>The rule itself: each direction refused, each world's own API allowed, sign-in shared, the bank's own calls allowed.</td></tr>
+  <tr><td><code>SessionWorldFilterTest</code> (security)</td><td>The service-level filter refuses both directions with the readable code and does not touch a request with no caller.</td></tr>
+  <tr><td><code>JwtAuthFilterTest</code> (gateway)</td><td>The same two directions at the edge, plus both worlds reaching sign-in and the refusal body naming the world.</td></tr>
+  <tr><td><code>AdminEndpointsRefuseCustomerTokenTest</code> (admin, user)</td><td>Every operator endpoint, one test each, refusing a customer token with <code>CUSTOMER_SESSION_ON_OPERATOR_API</code>.</td></tr>
+  <tr><td>CI: "Prove each world is refused the other's API"</td><td>On the real docker stack: a customer token on the operator API, and an operator token on a customer's accounts and on the deposit path, each a 403 with its code; then each world still reaching its own API.</td></tr>
+  <tr><td><code>separation.spec.ts</code> (Playwright)</td><td>The same two directions from a browser against the real stack, plus the browser walk-through below.</td></tr>
+  <tr><td><code>journey.spec.ts</code></td><td>The journey that used to credit an account with an admin token through the customer path now asserts that call is refused.</td></tr>
+</table>
+
+<h2>6. Existing data keeps working</h2>
+<p>The migration (<code>V3__one_operator_and_every_customer.sql</code>, user service) runs on a database that predates this change and leaves every person working:</p>
+<ul>
+  <li>Legacy spellings of the role (<code>ROLE_CUSTOMER</code>, <code>user</code>, <code>client</code>) are read as a customer.</li>
+  <li>Anyone who is not an operator becomes a customer.</li>
+  <li>Only the oldest administrator row stays an operator, and the seeder repairs that row's credentials to the configured login. Nobody gains the role.</li>
+</ul>
+<p>The migration proof seeds a pre-migration database with an old-spelling role row, boots the stack on it, and asserts that both seeded people came out as customers, that the old spelling was read correctly, that exactly one operator exists, and that no role outside the two survived.</p>
+
+<h2>7. The operator's password</h2>
+<p>An operator can read every customer, approve loans and freeze accounts, so the way that account gets its password had to stop being a published one. It was <code>12345678</code>, printed in this repository's README, <code>.env.example</code>, compose defaults and CI workflow, and the seeder re-encoded the configured password on every boot, which silently undid any change the operator made.</p>
+<ul>
+  <li>There is no default password any more. The seeder refuses to start with the published one, and refuses anything shorter than 12 characters.</li>
+  <li>On a first start with no <code>ADMIN_PASSWORD</code>, the stack's secrets step generates a 24-character password into the <code>banking-secrets</code> volume and the user service reads it from there. A run with neither an explicit password nor that file refuses to start rather than inventing one.</li>
+  <li>An operator that already exists keeps the password it has. The seeder no longer writes a password over an existing account on boot, so a change made in the app survives the next restart.</li>
+  <li><code>ADMIN_PASSWORD_RESET=true</code> sets it once from an explicit <code>ADMIN_PASSWORD</code>, for the case where nobody knows the current one. It is off by default and meant to be turned off again.</li>
+  <li>The README no longer advertises a working login; it shows the command that reads the generated password out of the volume.</li>
+</ul>
+
+<h2>8. The console shell</h2>
+<p>The console's header was also broken in a way the screenshots show: the language button inherited the app-wide <code>button { width: 100% }</code>, so at 1280 pixels it took about 440 of them, pushed "Customer site" onto two lines and left two stretched controls rendering as empty dark boxes. The header is rebuilt with its own auto-width controls, an operator identity chip, a language toggle, a theme toggle, a link to the customer site and sign-out. It now measures: no horizontal overflow, language button under 200 pixels, header one line high, at both 1280 and 390 pixels wide.</p>
+<p>The console also had no dark theme at all: its colours were hardcoded. It now uses the same design tokens as the customer app, so both products render in both themes, in both languages, with the right-to-left layout.</p>
+<p>Arabic dates and amounts stay in Latin digits in both products; the Playwright run asserts that no Eastern Arabic digit appears on an Arabic screen.</p>
+
+<h2>9. Screenshots</h2>
+<p class="small">All captured by the Playwright run against the docker stack: <code>separation.spec.ts</code>, viewport 1280x800 and 390x844.</p>
+
+<h3>Customer app</h3>
+<table class="grid2">
+  <tr><td><img src="screenshots/sep-customer-en-light-desktop.png"><div class="small">English, light, desktop</div></td><td><img src="screenshots/sep-customer-ar-dark-desktop.png"><div class="small">Arabic, dark, desktop</div></td></tr>
+  <tr><td><img src="screenshots/sep-customer-en-dark-desktop.png"><div class="small">English, dark, desktop</div></td><td><img src="screenshots/sep-customer-ar-light-desktop.png"><div class="small">Arabic, light, desktop</div></td></tr>
+  <tr><td><img src="screenshots/sep-customer-en-light-phone.png"><div class="small">English, light, phone</div></td><td><img src="screenshots/sep-customer-ar-dark-phone.png"><div class="small">Arabic, dark, phone</div></td></tr>
+</table>
+
+<h3>Operations console</h3>
+<table class="grid2">
+  <tr><td><img src="screenshots/sep-operator-en-light-desktop.png"><div class="small">English, light, desktop</div></td><td><img src="screenshots/sep-operator-ar-dark-desktop.png"><div class="small">Arabic, dark, desktop</div></td></tr>
+  <tr><td><img src="screenshots/sep-operator-en-dark-desktop.png"><div class="small">English, dark, desktop</div></td><td><img src="screenshots/sep-operator-ar-light-desktop.png"><div class="small">Arabic, light, desktop</div></td></tr>
+  <tr><td><img src="screenshots/sep-operator-en-light-phone.png"><div class="small">English, light, phone</div></td><td><img src="screenshots/sep-operator-ar-dark-phone.png"><div class="small">Arabic, dark, phone</div></td></tr>
+</table>
+
+<h2>10. What changed, by file</h2>
+<table>
+  <tr><th>Area</th><th>Files</th></tr>
+  <tr><td>The rule</td><td><code>contract/WorldPolicy.java</code>, <code>security/SessionWorldFilter.java</code>, <code>api-gateway/JwtAuthFilter.java</code></td></tr>
+  <tr><td>The ownership escape</td><td><code>CallerIdentity</code> in account, transaction, card, loan and customer services</td></tr>
+  <tr><td>The console's own endpoints</td><td><code>transaction/AdminTransactionController</code>, <code>card/AdminCardController</code>, <code>customer/admin/AdminDetailsChangeController</code>, <code>customer/admin/AdminSupportTicketController</code>, plus the BFF clients</td></tr>
+  <tr><td>What a session is</td><td><code>user/LoginResponse.java</code>, <code>UserService</code> (sign-in and refresh), <code>AdminSeeder</code>, <code>V3__one_operator_and_every_customer.sql</code></td></tr>
+  <tr><td>The frontend</td><td><code>auth.service.ts</code> (two sessions, <code>world</code>), <code>session.service.ts</code>, <code>auth.guard.ts</code>, <code>admin.guard.ts</code>, <code>auth.interceptor.ts</code>, <code>app.routes.ts</code>, <code>admin/operator-login.component.ts</code>, <code>admin/admin-shell.component.ts</code>, <code>shell/shell.component.ts</code></td></tr>
+  <tr><td>Proof</td><td><code>WorldPolicyTest</code>, <code>SessionWorldFilterTest</code>, <code>JwtAuthFilterTest</code>, the two admin endpoint suites, <code>separation.spec.ts</code>, the updated journey and admin specs, the new CI step, and the migration proof</td></tr>
+</table>
+
+<h2>11. Running it</h2>
+<pre>cd banking-system-spring-microservices
+docker compose up -d --build
+# customer app   http://localhost:4200
+# console        http://localhost:4200/admin/login
+# operator       admin@admin.com / the password the first start generated:
+docker compose run --rm --entrypoint cat secrets-init /run/banking-secrets/admin_password</pre>
+
+</body>
+</html>

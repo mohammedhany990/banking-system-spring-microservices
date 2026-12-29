@@ -53,6 +53,7 @@ import { NoticeComponent } from '../core/notice.component';
     <app-notice kind="error" *ngIf="error">{{ error | t }}</app-notice>
   </div>`,
   styles: [`
+    :host { display: block; }
     .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
     .pager { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
   `]
