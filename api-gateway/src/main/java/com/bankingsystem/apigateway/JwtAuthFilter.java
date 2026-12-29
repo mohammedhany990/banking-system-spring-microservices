@@ -48,11 +48,15 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
 
     private static final Set<String> OPEN_PATHS = Set.of(
             "/user-service/api/v1/auth/register",
+            "/user-service/api/v1/auth/verify-email",
+            "/user-service/api/v1/auth/verify-email/resend",
             "/user-service/api/v1/auth/login",
             "/user-service/api/v1/auth/refresh",
             "/user-service/api/v1/auth/forgot-password",
             "/user-service/api/v1/auth/reset-password",
             "/api/v1/auth/register",
+            "/api/v1/auth/verify-email",
+            "/api/v1/auth/verify-email/resend",
             "/api/v1/auth/login",
             "/api/v1/auth/refresh",
             "/api/v1/auth/forgot-password",

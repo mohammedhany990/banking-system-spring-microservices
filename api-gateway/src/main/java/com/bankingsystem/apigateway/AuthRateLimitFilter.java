@@ -46,6 +46,7 @@ public class AuthRateLimitFilter implements GlobalFilter, Ordered {
      */
     private static final Set<String> GUESSING_ENDPOINTS = Set.of(
             "register", "login", "refresh", "forgot-password", "reset-password",
+            "verify-email", "verify-email/resend",
             "change-password", "totp/enable", "totp/disable");
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
