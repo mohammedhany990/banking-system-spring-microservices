@@ -269,8 +269,12 @@ public class CardService {
      * The point where a card payment is authorised. The international-use rule, the
      * per-transaction limit and the period limit are all decided here, from the stored card.
      */
+    @org.springframework.transaction.annotation.Transactional
     public CardAuthorisationDto authorise(Long cardId, AuthorisationRequest request) {
-        Card card = findOrThrow(cardId);
+        // The card is taken with its row locked, so the period's spend cannot change under the
+        // decision and two payments at the same moment cannot both fit under one limit.
+        Card card = cardRepository.findByIdForAuthorisation(cardId)
+                .orElseThrow(() -> new CardNotFoundException("Card with ID " + cardId + " not found."));
         requireCardOwnership(card);
 
         String currency = request.getCurrency().trim().toUpperCase(Locale.ROOT);
