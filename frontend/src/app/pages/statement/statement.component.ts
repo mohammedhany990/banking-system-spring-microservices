@@ -223,7 +223,9 @@ export class StatementComponent implements OnInit {
     if (sentence === key) {
       return fallback;
     }
-    return sentence.replace('{0}', row.descriptionParam ?? '');
+    return sentence
+      .replace('{0}', row.descriptionParam ?? '')
+      .replace('{1}', row.descriptionParam2 ?? '');
   }
 
 }

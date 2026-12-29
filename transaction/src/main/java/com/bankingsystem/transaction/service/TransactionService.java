@@ -257,14 +257,21 @@ public class TransactionService {
             throw new InvalidTransactionException("Cannot transfer to the same account");
         }
         requireTransferCode(sender, receiver, request.getAmount(), confirmationId, transferCode);
-        String description = request.getDescription() == null || request.getDescription().isBlank()
+        boolean composed = request.getDescription() == null || request.getDescription().isBlank();
+        String description = composed
                 ? "Transfer to " + request.getToAccountNumber().trim()
                 : request.getDescription();
-        return transferInternal(sender, receiver, request.getAmount(), description, idempotencyKey);
+        return transferInternal(sender, receiver, request.getAmount(), description, idempotencyKey,
+                composed ? "transfer_to" : null, composed ? request.getToAccountNumber().trim() : null);
     }
 
     public TransactionResponse transferInternal(AccountDto sender, AccountDto receiver, BigDecimal amount,
             String description, String idempotencyKey) {
+        return transferInternal(sender, receiver, amount, description, idempotencyKey, null, null);
+    }
+
+    public TransactionResponse transferInternal(AccountDto sender, AccountDto receiver, BigDecimal amount,
+            String description, String idempotencyKey, String descriptionCode, String descriptionParam) {
         Transaction alreadySent = findDuplicate(sender.getCustomerId(), idempotencyKey);
         if (alreadySent != null) {
             return duplicateResponse(alreadySent);
@@ -303,6 +310,8 @@ public class TransactionService {
                             .direction(TransactionDirection.OUT)
                             .status(TransactionStatus.PENDING)
                             .description(description)
+                            .descriptionCode(descriptionCode)
+                            .descriptionParam(descriptionParam)
                             .transactionDate(LocalDateTime.now())
                             .referenceNumber(newReference())
                             .idempotencyKey(idempotencyKey)
@@ -442,7 +451,7 @@ public class TransactionService {
      * is answered from the ledger instead of being charged a second time.
      */
     public void executeBillDebit(Long customerId, Long accountId, BigDecimal amount, String description,
-            String idempotencyKey) {
+            String descriptionCode, String billerName, String billReference, String idempotencyKey) {
         if (billDebitApplied(customerId, idempotencyKey)) {
             log.info("The bill debit {} on account {} is already in the ledger", idempotencyKey, accountId);
             return;
@@ -456,6 +465,9 @@ public class TransactionService {
                 .direction(TransactionDirection.OUT)
                 .status(TransactionStatus.COMPLETED)
                 .description(description)
+                .descriptionCode(descriptionCode)
+                .descriptionParam(billerName)
+                .descriptionParam2(billReference)
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)

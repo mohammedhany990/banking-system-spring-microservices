@@ -89,7 +89,8 @@ public class BillPaymentService {
 
         try {
             transactionService.executeBillDebit(customerId, payment.getAccountId(), payment.getAmount(),
-                    "Bill payment: " + payment.getBillerName() + " (" + payment.getBillReference() + ")", key);
+                    "Bill payment: " + payment.getBillerName() + " (" + payment.getBillReference() + ")",
+                    "bill_payment", payment.getBillerName(), payment.getBillReference(), key);
         } catch (RuntimeException failure) {
             if (transactionService.billDebitApplied(customerId, key)) {
                 log.warn("Bill payment {} reported {} but the ledger holds its debit", key, failure.getMessage());
