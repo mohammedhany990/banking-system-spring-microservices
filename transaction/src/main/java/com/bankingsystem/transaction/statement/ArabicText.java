@@ -18,6 +18,15 @@ import com.ibm.icu.text.Bidi;
  *
  * The shaped forms are still real Unicode: a reader that extracts the text gets the presentation
  * forms, and a normalisation pass (NFKC) turns them back into the letters they were typed as.
+ *
+ * <p><b>The rule for anything that mixes a number with a sign, a currency or a direction-sensitive
+ * character: paint it as one unit, do not hand it to this class.</b> Reordering preserves a number only
+ * while the characters around it are unambiguous, and a leading minus, a plus or a bare currency word are
+ * not: they resolve to the line's direction and move. That produced a debit printed as "15,679.50-" on an
+ * Arabic statement, and no isolate or mark fixed it, because the algorithm was doing what it is defined to
+ * do. A number and its sign go through {@link StatementTypeface#literalChunk} as one run; a word in the
+ * statement's own script goes through {@link StatementTypeface#scriptChunk}. Use {@code phrase()} for
+ * sentences, never for a figure that has to read exactly as it was written.
  */
 final class ArabicText {
 

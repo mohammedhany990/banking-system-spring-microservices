@@ -55,10 +55,11 @@ final class StatementTypeface {
     }
 
     /**
-     * A run drawn exactly as it is written, with no shaping and no reordering. A number whose sign has to
-     * stay in front of it cannot be left to the line's direction: a minus is a separator to the bidi
-     * algorithm, and in a right-to-left line it lands after the digits. Latin digits need neither shaping
-     * nor ordering, so the string that goes in is the string that is painted.
+     * A run drawn exactly as it is written, with no shaping and no reordering: the unit a figure is painted
+     * as. Anything that mixes a number with a sign, a currency or another direction-sensitive character
+     * belongs here rather than in {@link #phrase}, because the reordering preserves a number only while the
+     * characters around it are unambiguous. Latin digits need neither shaping nor ordering, so the string
+     * that goes in is the string that is painted.
      */
     Chunk literalChunk(String text, float size, Color color) {
         return new Chunk(text, new Font(latin, size, Font.NORMAL, color));
