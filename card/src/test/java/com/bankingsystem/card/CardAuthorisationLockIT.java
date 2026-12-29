@@ -19,6 +19,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -75,8 +76,13 @@ class CardAuthorisationLockIT {
 
     @Test
     void theSecondAuthorisationWaitsForTheFirstToFinish() throws Exception {
-        Card card = aCard();
+        // Each thread needs a transaction of its own: a template that joined the test's transaction
+        // would put both of them inside one, and one transaction cannot block itself, so the test
+        // would pass whatever the lock did.
         TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        Card card = template.execute(status -> aCard());
+        assertNotNull(card, "the card the test races over");
 
         AtomicBoolean inside = new AtomicBoolean(false);
         AtomicInteger overlaps = new AtomicInteger(0);
