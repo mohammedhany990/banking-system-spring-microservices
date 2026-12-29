@@ -655,10 +655,7 @@ test('complete banking journey', async ({ page }) => {
     });
     expect(reg.ok()).toBeTruthy();
     const otherCustomerId = (await reg.json()).data.customerId;
-    const login = await other.post('/user-service/api/v1/auth/login', {
-      data: { email: `other${stamp}@example.com`, password: 'Other!2345' }
-    });
-    const otherToken = (await login.json()).data.accessToken;
+    const otherToken = (await verifyEmailAddress(other, `other${stamp}@example.com`)).accessToken;
     const created = await other.post(`/account-service/api/v1/accounts`, {
       headers: { Authorization: `Bearer ${otherToken}` },
       data: { customerId: otherCustomerId, accountType: 'SAVINGS', balance: 0, active: true }

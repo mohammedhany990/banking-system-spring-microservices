@@ -18,9 +18,6 @@ for item in body.get("items", []):
     to = [str(t.get("Mailbox", "")) + "@" + str(t.get("Domain", "")) for t in (item.get("To") or [])]
     if email not in [address.lower() for address in to]:
         continue
-    subject = " ".join(item.get("Content", {}).get("Headers", {}).get("Subject", []))
-    if not re.search(r"confirm your email|أكّد عنوان بريدك", subject, re.I):
-        continue
     raw = str(item.get("Content", {}).get("Body", ""))
     raw = re.sub(r"=\r?\n", "", raw).replace("=3D", "=").replace("=3d", "=")
     found = re.search(r'data-email-code="1"[^>]*>\s*(\d{6})', raw)

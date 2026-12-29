@@ -30,7 +30,8 @@ test('security: devices, attempts, and a password change', async ({ page }) => {
     data: { fullName: USER.fullName, email: USER.email, password: USER.password },
   });
   expect(registered.ok()).toBeTruthy();
-  await verifyEmailAddress(api, USER.email);
+  const confirmed = await verifyEmailAddress(api, USER.email);
+  await api.post('/user-service/api/v1/auth/logout', { data: { refreshToken: confirmed.refreshToken } });
 
   const phoneSignIn = await api.post('/user-service/api/v1/auth/login', {
     data: { email: USER.email, password: USER.password, clientTimeZone: 'Africa/Cairo' },

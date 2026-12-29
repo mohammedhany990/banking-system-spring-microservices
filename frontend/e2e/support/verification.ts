@@ -26,17 +26,12 @@ export async function verificationCodeFromMail(email: string, timeoutMs = 180000
             continue;
           }
           const subject = (item.Content?.Headers?.Subject ?? []).join(' ');
-          if (!/confirm your email|أكّد عنوان بريدك/i.test(subject)) {
-            continue;
-          }
           const html = decoded(String(item.Content?.Body ?? ''));
           const found = html.match(/data-email-code="1"[^>]*>\s*(\d{6})/);
           if (found) {
             console.log('confirmation email for ' + email + ': subject=' + subject + ' code from the code box');
             return found[1];
           }
-          console.log('confirmation email for ' + email + ' carried no six digit code: '
-            + JSON.stringify(html.slice(0, 500)));
         }
       }
       await new Promise(r => setTimeout(r, 1500));
@@ -48,14 +43,16 @@ export async function verificationCodeFromMail(email: string, timeoutMs = 180000
 }
 
 /** Confirms an address that was registered through the API, and returns the session it issued. */
-export async function verifyEmailAddress(ctx: APIRequestContext, email: string): Promise<string> {
+export async function verifyEmailAddress(ctx: APIRequestContext, email: string): Promise<{
+  accessToken: string; refreshToken: string;
+}> {
   const code = await verificationCodeFromMail(email);
   const verified = await ctx.post('/user-service/api/v1/auth/verify-email', {
     data: { email, code, clientTimeZone: 'Africa/Cairo' },
     timeout: 20000,
   });
   expect(verified.ok(), 'verify-email answered ' + verified.status()).toBeTruthy();
-  return (await verified.json()).data.accessToken as string;
+  return (await verified.json()).data as { accessToken: string; refreshToken: string };
 }
 
 /** A customer that exists and is waiting for its code. */
@@ -81,6 +78,6 @@ export async function registerVerified(ctx: APIRequestContext, user: {
   });
   expect(registered.ok(), 'register answered ' + registered.status()).toBeTruthy();
   const body = await registered.json();
-  const accessToken = await verifyEmailAddress(ctx, user.email);
-  return { accessToken, customerId: body.data.customerId as number };
+  const session = await verifyEmailAddress(ctx, user.email);
+  return { accessToken: session.accessToken, customerId: body.data.customerId as number };
 }
