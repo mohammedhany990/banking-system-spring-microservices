@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.card.client.AccountClient;
+import com.bankingsystem.contract.MoneyText;
 import com.bankingsystem.card.client.CustomerClient;
 import com.bankingsystem.card.client.NotificationClient;
 import com.bankingsystem.card.client.TransactionClient;
@@ -320,7 +321,8 @@ public class CardService {
 
         CardAuthorisation saved = cardAuthorisationLedger.recordApproved(pending);
         cardAuditLog.record(cardId, CardAction.AUTHORISATION_APPROVED,
-                pending.getMerchant() + " for " + amountInEgp + " EGP approved, reference " + pending.getReference());
+                pending.getMerchant() + " for " + MoneyText.amount(amountInEgp) + " EGP approved, reference "
+                        + pending.getReference());
         return toDto(saved);
     }
 
@@ -328,7 +330,8 @@ public class CardService {
         attempt.setDeclineCode(declineCode);
         cardAuthorisationLedger.recordDeclined(attempt);
         cardAuditLog.record(card.getId(), CardAction.AUTHORISATION_DECLINED,
-                attempt.getMerchant() + " for " + attempt.getAmountInEgp() + " EGP refused: " + declineCode);
+                attempt.getMerchant() + " for " + MoneyText.amount(attempt.getAmountInEgp()) + " EGP refused: "
+                        + declineCode);
         throw failureFor(declineCode, declineMessage(declineCode, card, attempt.getCurrency(),
                 attempt.getAmountInEgp()));
     }
@@ -351,12 +354,13 @@ public class CardService {
             case "CARD_EXPIRED" -> "This card expired on " + card.getExpiryDate() + ".";
             case "CARD_INTERNATIONAL_USE_DISABLED" -> "International use is off for this card, so a payment in "
                     + currency + " is refused.";
-            case "CARD_TRANSACTION_LIMIT_EXCEEDED" -> "This payment of " + amountInEgp
-                    + " EGP is above the card's per-transaction limit of " + card.getPerTransactionLimit() + " EGP.";
-            case "CARD_PERIOD_LIMIT_EXCEEDED" -> "This payment of " + amountInEgp
+            case "CARD_TRANSACTION_LIMIT_EXCEEDED" -> "This payment of " + MoneyText.amount(amountInEgp)
+                    + " EGP is above the card's per-transaction limit of "
+                    + MoneyText.amount(card.getPerTransactionLimit()) + " EGP.";
+            case "CARD_PERIOD_LIMIT_EXCEEDED" -> "This payment of " + MoneyText.amount(amountInEgp)
                     + " EGP would take the card past its "
                     + card.getPeriodType().name().toLowerCase(Locale.ROOT) + " limit of "
-                    + card.getPeriodLimit() + " EGP.";
+                    + MoneyText.amount(card.getPeriodLimit()) + " EGP.";
             default -> "The payment was declined.";
         };
     }
@@ -431,7 +435,7 @@ public class CardService {
     }
 
     private String describeLimit(BigDecimal limit) {
-        return limit == null ? "no limit" : limit + " EGP";
+        return limit == null ? "no limit" : MoneyText.amount(limit) + " EGP";
     }
 
     private String reference() {

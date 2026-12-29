@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.contract.ApiResponse;
+import com.bankingsystem.contract.MoneyText;
 import com.bankingsystem.contract.ServiceSecret;
 import com.bankingsystem.transaction.client.AccountClient;
 import com.bankingsystem.transaction.client.CustomerClient;
@@ -173,7 +174,7 @@ public class TransferConfirmationService {
     private void sendCode(CustomerDto customer, String code, BigDecimal amount) {
         try {
             notificationClient.sendTransferCode(notificationToken, new TransferCodeEmailDto(
-                    customer.getEmail(), code, amount + " EGP", customer.getId()));
+                    customer.getEmail(), code, MoneyText.amount(amount) + " EGP", customer.getId()));
         } catch (RuntimeException failure) {
             log.error("The transfer code email could not be queued for customer {}", customer.getId(), failure);
             throw new TransferCodeNotSentException();

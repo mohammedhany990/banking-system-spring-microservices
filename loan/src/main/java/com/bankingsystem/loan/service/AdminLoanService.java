@@ -1,11 +1,11 @@
 package com.bankingsystem.loan.service;
 
 import java.util.List;
-import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bankingsystem.contract.MoneyText;
 import com.bankingsystem.loan.dto.LoanDto;
 import com.bankingsystem.loan.exception.LoanValidationException;
 import com.bankingsystem.loan.helper.CallerIdentity;
@@ -41,12 +41,12 @@ public class AdminLoanService {
         CallerIdentity.requireBankWork();
         String recordedReason = reason == null || reason.isBlank() ? null : reason.trim();
         LoanDto loan = approved ? loanService.approveLoan(loanId) : loanService.rejectLoan(loanId);
+        String amount = MoneyText.amount(loan.getAmount());
         loanAuditTrail.record(loanId, loan.getCustomerId(),
                 approved ? "LOAN_APPROVED" : "LOAN_REJECTED",
-                (approved ? "Approved loan " : "Rejected loan ") + loanId + " for " + loan.getAmount(),
+                (approved ? "Approved loan " : "Rejected loan ") + loanId + " for " + amount,
                 approved ? "loan_approved" : "loan_rejected",
-                String.valueOf(loanId), String.format(Locale.US, "%,.2f", loan.getAmount()),
-                recordedReason);
+                String.valueOf(loanId), amount, recordedReason);
         return loan;
     }
 }
