@@ -7,6 +7,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import com.bankingsystem.contract.IdentityForwarding;
+import com.bankingsystem.security.AuthenticatedCaller;
+import com.bankingsystem.security.CallerContext;
 import com.bankingsystem.security.InternalCall;
 import com.bankingsystem.security.InternalCallToken;
 
@@ -32,8 +35,10 @@ public class FeignHeaderPropagationConfig {
     @Bean
     public RequestInterceptor forwardedIdentityHeaders() {
         return template -> {
+            boolean forwardPerson = IdentityForwarding.forwardsPersonToken(
+                    template.feignTarget().name(), actingAs());
             var attributes = RequestContextHolder.getRequestAttributes();
-            if (attributes instanceof ServletRequestAttributes servlet) {
+            if (forwardPerson && attributes instanceof ServletRequestAttributes servlet) {
                 for (String header : FORWARDED) {
                     String value = servlet.getRequest().getHeader(header);
                     if (value != null) {
@@ -45,5 +50,10 @@ public class FeignHeaderPropagationConfig {
                 template.header(InternalCall.HEADER, internalToken);
             }
         };
+    }
+
+    private static String actingAs() {
+        AuthenticatedCaller caller = CallerContext.current();
+        return caller == null ? null : caller.role();
     }
 }
