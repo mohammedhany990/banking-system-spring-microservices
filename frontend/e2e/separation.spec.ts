@@ -112,6 +112,8 @@ test('a customer never reaches an operations screen', async ({ page }) => {
         await page.goto('/accounts');
         await expect(page.locator('.topbar')).toBeVisible();
         expect(new URL(page.url()).pathname).toBe('/accounts');
+        const customerOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(customerOverflow, 'the customer app must not scroll sideways').toBeLessThanOrEqual(1);
         if (lang === 'ar') {
           const text = await page.locator('main').innerText();
           expect(text, 'Arabic must not switch to Eastern Arabic digits').not.toMatch(/[٠-٩]/);
@@ -160,6 +162,8 @@ test('an operator sees only the operations console', async ({ page }) => {
         await page.setViewportSize(size.viewport);
         await look(page, lang, theme);
         await expect(page.getByRole('heading', { name: /Administration|الإدارة/ })).toBeVisible();
+        const operatorOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(operatorOverflow, 'the console must not scroll sideways').toBeLessThanOrEqual(1);
         if (lang === 'ar') {
           const text = await page.locator('.admin-body').innerText();
           expect(text, 'Arabic must not switch to Eastern Arabic digits').not.toMatch(/[٠-٩]/);

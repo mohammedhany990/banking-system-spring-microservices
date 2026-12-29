@@ -28,7 +28,7 @@ import { ThemeService } from '../core/theme.service';
         <svg *ngIf="theme.theme === 'light'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg>
         <svg *ngIf="theme.theme === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
       </button>
-      <a class="bar-btn" routerLink="/login">{{ 'op.customerSite' | t }}</a>
+      <a class="bar-btn customer-site" routerLink="/login">{{ 'op.customerSite' | t }}</a>
       <button type="button" class="bar-btn" (click)="auth.logout('OPERATOR')">{{ 'nav.signOut' | t }}</button>
     </header>
     <nav class="admin-nav">
@@ -88,7 +88,10 @@ import { ThemeService } from '../core/theme.service';
     @media (max-width: 720px) {
       .tag { display: none; }
       .operator-name { display: none; }
-      .admin-bar { padding: 10px 14px; gap: 6px; }
+      .customer-site { display: none; }
+      .name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .admin-bar { padding: 10px 12px; gap: 2px; }
+      .bar-btn { padding: 7px 8px; }
       .admin-body { padding: 14px; }
     }
   `]
