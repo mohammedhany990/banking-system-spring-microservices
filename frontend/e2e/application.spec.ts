@@ -122,3 +122,53 @@ test('an application from the form to the opened account, in both languages and 
 
   await api.dispose();
 });
+
+const ADMIN_SURFACES = [
+  { path: '/admin', name: 'overview' },
+  { path: '/admin/customers', name: 'customers' },
+  { path: '/admin/loans', name: 'loans' },
+  { path: '/admin/audit', name: 'audit' },
+  { path: '/admin/users', name: 'users' },
+];
+
+const ADMIN_VIEWS = [
+  { name: 'en-light-desktop', lang: 'en', theme: 'light', width: 1280, height: 900 },
+  { name: 'en-dark-desktop', lang: 'en', theme: 'dark', width: 1280, height: 900 },
+  { name: 'ar-dark-desktop', lang: 'ar', theme: 'dark', width: 1280, height: 900 },
+  { name: 'ar-dark-phone', lang: 'ar', theme: 'dark', width: 390, height: 844 },
+];
+
+test('every admin surface, in both languages and both themes', async ({ browser }) => {
+  test.setTimeout(240000);
+  const api = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
+
+  const adminSignIn = await api.post('/user-service/api/v1/auth/login', { data: ADMIN });
+  expect(adminSignIn.ok(), 'administrator sign-in: ' + (await adminSignIn.text())).toBeTruthy();
+  const adminToken: string = (await adminSignIn.json()).data.accessToken;
+
+  const email = `adminwalk${RUN}@example.com`;
+  const registered = await api.post('/user-service/api/v1/auth/register',
+    { data: { fullName: 'Yara Samir', email, password: PASSWORD } });
+  expect(registered.ok(), 'registration: ' + (await registered.text())).toBeTruthy();
+
+  for (const view of ADMIN_VIEWS) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    await context.addInitScript(([access, lang, theme]) => {
+      localStorage.setItem('accessToken', access);
+      localStorage.setItem('role', 'ADMIN');
+      localStorage.setItem('lang', lang);
+      localStorage.setItem('hb-theme', theme);
+    }, [adminToken, view.lang, view.theme]);
+    const page = await context.newPage();
+    for (const surface of ADMIN_SURFACES) {
+      await page.goto(surface.path);
+      await page.waitForSelector('.admin-nav');
+      await page.waitForLoadState('networkidle').catch(() => undefined);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `e2e/screenshots/admwalk-${surface.name}-${view.name}.png`, fullPage: true });
+    }
+    await context.close();
+  }
+
+  await api.dispose();
+});
