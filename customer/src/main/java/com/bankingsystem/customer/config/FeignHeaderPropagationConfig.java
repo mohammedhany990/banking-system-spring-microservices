@@ -33,8 +33,9 @@ public class FeignHeaderPropagationConfig {
     @Bean
     public RequestInterceptor forwardedIdentityHeaders() {
         return template -> {
+            boolean bankOnly = "notification-service".equals(template.feignTarget().name());
             boolean internal = WorldPolicy.isInternalPath(template.path());
-            if (!internal) {
+            if (!internal && !bankOnly) {
                 var attributes = RequestContextHolder.getRequestAttributes();
                 if (attributes instanceof ServletRequestAttributes servlet) {
                     for (String header : FORWARDED) {
