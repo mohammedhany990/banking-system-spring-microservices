@@ -112,8 +112,9 @@ To set your own values, copy `.env.example` to `.env` and fill them in. Two rule
 | `INTERNAL_SERVICE_TOKEN` | The secret one service presents to another when it calls on the bank's own business. Empty means generate one. |
 | `INTERNAL_NOTIFICATION_TOKEN` | The secret a service presents when it asks the notification service to send an email. Empty means generate one. |
 | `TOTP_SECRET_KEY` | Encrypts the authenticator setup keys the user service stores. At least 32 characters; empty means generate one on first start, and changing it makes the enrolments already stored unreadable. |
-| `ADMIN_USERNAME` / `ADMIN_EMAIL` | The administrator's login. The user service repairs the existing administrator to this on every boot. |
-| `ADMIN_PASSWORD` | Password of the administrator the user service seeds. The default is what this README documents and what the browser test signs in with. |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` | The operator's login. An operator that already exists is moved to this login on boot; its password is never touched. |
+| `ADMIN_PASSWORD` | The operator's password, at least 12 characters. There is no default: leave it empty and the stack generates one on first start, which you read from the `banking-secrets` volume. The password this README used to print is refused outright. |
+| `ADMIN_PASSWORD_RESET` | Off. Set it to `true` for one start to set the existing operator's password from `ADMIN_PASSWORD`, then turn it off again. |
 | `REDIS_PASSWORD` | Redis, which holds the password-reset codes. |
 | `NOTIFICATION_EMAIL_ENABLED` | `true` by default, so mail goes to Mailhog. |
 | `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailhog locally). |
@@ -122,18 +123,20 @@ To set your own values, copy `.env.example` to `.env` and fill them in. Two rule
 
 ### Accounts you can sign in with
 
-| Who | Sign in with | Password |
-|---|---|---|
-| Administrator (the back office at `/admin`) | `admin@admin.com` | `12345678` |
-| Customer | create one on `/register` | what you choose |
+| Who | Signs in at | Sign in with | Password |
+|---|---|---|---|
+| Operator (the operations console) | `/admin/login` | `admin@admin.com` | generated on first start, or your `ADMIN_PASSWORD` |
+| Customer | `/login` | create one on `/register` | what you choose |
 
 A customer signs in with their email address and password; the sign-in screen asks for nothing else.
 There is no username to remember, and no separate username field on the registration form.
 
-The administrator is seeded by the user service and **repaired on every boot**: if an administrator
-already exists, that account is moved to the login above rather than a second administrator
-appearing beside it. Change `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` to seed a
-different one; the values above are the defaults, and they are what the browser test signs in with.
+The operator account is created by the user service on first boot, and there is no default password
+for it: the stack generates one unless `ADMIN_PASSWORD` says otherwise, and an operator that already
+exists keeps the password it has. The password is never re-applied on boot, so changing it in the app
+is not silently undone at the next restart. Set `ADMIN_PASSWORD_RESET=true` for a single start if you
+need to set it from `.env`. Change `ADMIN_USERNAME` and `ADMIN_EMAIL` to move the login; the account
+is moved rather than a second operator appearing beside it.
 
 Only three things answer on your machine: the app on 4200, the gateway on 8888, and the infrastructure on loopback addresses (`127.0.0.1`) so a database client can reach Postgres and nothing on the network can. The eight services publish no host ports at all; they are reachable by container name inside the compose network.
 
@@ -152,7 +155,13 @@ Once it is up:
 
 Email is delivered by default, into MailHog rather than out of the machine: the transfer confirmation code, the password reset code and every notice a customer gets land at http://localhost:8025 while you run locally. Nothing leaves the computer.
 
-There is one seeded account, the demo administrator: sign in with the email `admin@admin.com` and the password `12345678`. Sign-in takes an email address, never a username. The user service creates the administrator on first boot and repairs it to the configured values on every later boot, so changing `ADMIN_EMAIL` or `ADMIN_PASSWORD` in `.env` takes effect at the next start, unless another account already holds that address. No customer is seeded; register one from the app and open an account.
+There is one seeded account, the operator: the email `admin@admin.com` and a password nobody can guess from this repository. The first start generates it and keeps it in the `banking-secrets` volume; read it with
+
+```
+docker compose run --rm --entrypoint cat secrets-init /run/banking-secrets/admin_password
+```
+
+Sign-in takes an email address, never a username. The operator signs in on the operations console at `http://localhost:4200/admin/login`, not on the customer site. The user service creates the operator on first boot and never re-applies a stored password on a later boot; set `ADMIN_PASSWORD` in `.env` before the first start to choose the password yourself, or `ADMIN_PASSWORD_RESET=true` for one start to change an existing one. No customer is seeded; register one from the app and open an account.
 
 ## Features
 

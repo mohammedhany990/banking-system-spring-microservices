@@ -18,6 +18,7 @@ services:
       INTERNAL_NOTIFICATION_TOKEN: ${INTERNAL_NOTIFICATION_TOKEN:-}
       PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
       TOTP_SECRET_KEY: ${TOTP_SECRET_KEY:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     volumes:
       - banking-secrets:/run/banking-secrets
     entrypoint: ["/bin/sh", "-c"]
@@ -55,6 +56,25 @@ services:
         keep_or_make internal_service_token "$${INTERNAL_SERVICE_TOKEN:-}"
         keep_or_make internal_notification_token "$${INTERNAL_NOTIFICATION_TOKEN:-$${PASSWORD_RESET_NOTIFICATION_TOKEN:-}}"
         keep_or_make totp_secret_key "$${TOTP_SECRET_KEY:-}"
+        keep_admin_password() {
+          supplied="$$1"
+          path="$$dir/admin_password"
+          if [ -n "$$supplied" ]; then
+            if [ "$$supplied" = "12345678" ]; then
+              echo "admin_password: refusing the password this repository publishes" >&2
+              exit 1
+            fi
+            printf '%s' "$$supplied" > "$$path"
+            echo "admin_password: using the value supplied in the environment"
+          elif [ -s "$$path" ]; then
+            echo "admin_password: keeping the password generated on an earlier start"
+          else
+            tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24 > "$$path"
+            echo "admin_password: generated one for the operator account"
+          fi
+          chmod 600 "$$path"
+        }
+        keep_admin_password "$${ADMIN_PASSWORD:-}"
         ls -l "$$dir"
     networks:
       - banking
@@ -352,11 +372,14 @@ services:
       # Everything the shared block carries, plus what only this service needs. The shared block
       # is where a variable every service reads belongs, so this list stays short.
       <<: *service-env
-      # The administrator the demo ships with. Change it in .env if you want another one;
-      # the service repairs the existing administrator to whatever is configured here.
+      # The operator account. There is no default password: the stack generates one on first
+      # start unless ADMIN_PASSWORD says otherwise, and an operator that already exists keeps
+      # the password it has. The README says where to read the generated one.
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin@admin.com}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@admin.com}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-12345678}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PASSWORD_FILE: /run/banking-secrets/admin_password
+      ADMIN_PASSWORD_RESET: ${ADMIN_PASSWORD_RESET:-false}
       JWT_ACCESS_TOKEN_MS: ${JWT_ACCESS_TOKEN_MS:-900000}
       PASSWORD_RESET_NOTIFICATION_TOKEN: ${PASSWORD_RESET_NOTIFICATION_TOKEN:-}
       TOTP_SECRET_KEY: ${TOTP_SECRET_KEY:-}

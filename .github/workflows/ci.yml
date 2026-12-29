@@ -6,6 +6,9 @@ on:
   push:
   pull_request:
 
+env:
+  ADMIN_PASSWORD: ci-operator-9F3k2Qw7
+
 # A new push to the same ref makes the run it replaces worthless, so stop it.
 concurrency:
   group: ci-${{ github.ref }}
@@ -74,7 +77,7 @@ jobs:
           # No JWT_SECRET, no INTERNAL_SERVICE_TOKEN and no notification token: the stack
           # generates all three, exactly as it does on a clean checkout. Only the admin password
           # is supplied, because the journey signs in as the administrator the first boot creates.
-          ADMIN_PASSWORD=12345678 NOTIFICATION_EMAIL_ENABLED=true \
+          NOTIFICATION_EMAIL_ENABLED=true \
             LOGIN_PASSWORD_WINDOW=PT20S \
             docker compose up -d
       - name: Prove the stack generated its own secrets
@@ -312,7 +315,7 @@ jobs:
         run: |
           set -euo pipefail
           GW=http://localhost:8888
-          admin_password="${ADMIN_PASSWORD:-12345678}"
+          admin_password="$ADMIN_PASSWORD"
 
           world_of() {
             python3 -c "import sys,json;print(json.load(sys.stdin)['data']['world'])"
@@ -435,7 +438,7 @@ jobs:
           [ -n "$token" ]
           echo "ok   the lock lapsed and the right password signed in"
           admin=$(curl -s -X POST "$api/login" -H "Content-Type: application/json" \
-            -d "{\"email\":\"admin@admin.com\",\"password\":\"${ADMIN_PASSWORD:-12345678}\"}" \
+            -d "{\"email\":\"admin@admin.com\",\"password\":\"$ADMIN_PASSWORD\"}" \
             | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
           curl -fsS -H "Authorization: Bearer $admin" \
             "http://localhost:8888/user-service/api/v1/admin/audit/entries?page=0&size=200" -o audit.json
