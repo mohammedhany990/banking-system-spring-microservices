@@ -632,7 +632,7 @@ test('complete banking journey', async ({ page }) => {
   await page.getByLabel('Send later').check();
   await page.getByLabel('Date').fill(laterDate);
   await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByText('You ask for a code on every transfer, so a dated transfer is not available. Send it now instead.')).toBeVisible();
+  await expect(page.getByText('A dated transfer cannot carry the code this one needs. Send it now instead.')).toBeVisible();
 
   // 5k. Crediting someone else's account is refused, and a transfer to them still works
   {
@@ -703,6 +703,15 @@ test('complete banking journey', async ({ page }) => {
       data: { amount: 1000 }
     });
     expect(own.status()).toBe(403);
+
+    // a transfer over the bank's ceiling needs the code even though this customer never asked
+    const overCeiling = await steal.post('/transaction-service/api/v1/transactions/transfer-to-account', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { fromAccountId: mine.id, toAccountNumber: otherAccount.accountNumber, amount: 30000,
+              description: 'Over the ceiling' }
+    });
+    expect(overCeiling.status()).toBe(422);
+    expect((await overCeiling.json()).code).toBe('TRANSFER_CONFIRMATION_REQUIRED');
 
     // the bank still credits, through an administrator acting as the bank
     const adminLogin = await steal.post('/user-service/api/v1/auth/login', { data: ADMIN });
@@ -1205,7 +1214,9 @@ test('complete banking journey', async ({ page }) => {
     .evaluateAll(options => options.map(option => option.textContent ?? ''));
   const otherAccount = destinationTexts.findIndex(text => !!text.trim() && !text.includes(fromNumber));
   await page.getByLabel('To').selectOption({ index: otherAccount < 0 ? 0 : otherAccount });
-  await page.getByLabel('Amount').fill('250000');
+  // Over the balance but under the bank's code ceiling: a dated transfer above the ceiling is
+  // refused at the point it is dated, which is a different rule and is proved elsewhere.
+  await page.getByLabel('Amount').fill('10000');
   await page.getByLabel('Description').fill('Rent beyond the balance');
   await page.getByLabel('Send later').check();
   await page.getByLabel('Date').fill(rentDate);

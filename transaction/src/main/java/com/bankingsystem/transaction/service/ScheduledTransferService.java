@@ -36,6 +36,10 @@ public class ScheduledTransferService {
     private static final Duration CLAIM_TIMEOUT = Duration.ofMinutes(30);
 
     private final ScheduledTransferRepository scheduledTransferRepository;
+
+    /** Above this, a dated transfer is refused too: the date is not a way around the code. */
+    @org.springframework.beans.factory.annotation.Value("${banking.transfers.confirmation-threshold:25000}")
+    private java.math.BigDecimal confirmationCeiling;
     private final TransactionService transactionService;
     private final TransferConfirmationService transferConfirmationService;
     private final BankClock bankClock;
@@ -58,9 +62,12 @@ public class ScheduledTransferService {
         // A dated transfer goes out while nobody is watching, so there is nowhere to type a code.
         // Rather than let the date become a way around the code, a customer who asks for a code on
         // every transfer is told to send this one now.
-        if (transferConfirmationService.isRequired(customerId)) {
+        boolean asksForACode = transferConfirmationService.isRequired(customerId);
+        boolean overTheCeiling = com.bankingsystem.transaction.helper.TransferCodeRule
+                .requiresCode(false, amount, confirmationCeiling);
+        if (asksForACode || overTheCeiling) {
             throw new TransferCodeRejectedException(TransferCodeRejectedException.SCHEDULED_NOT_ALLOWED,
-                    "You ask for a code on every transfer, so a dated transfer is not available; send it now");
+                    "A dated transfer cannot carry the code this one needs; send it now");
         }
         AccountDto to = transactionService.resolveAccountForInternal(toAccountNumber.trim());
         if (to.getId().equals(from.getId())) {
