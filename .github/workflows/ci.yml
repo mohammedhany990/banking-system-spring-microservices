@@ -570,15 +570,6 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Prove the migrations adopted existing data
         run: bash db/migration-proof-assert.sh
-      - name: Prove the services still start against a database that already holds their history
-        run: |
-          set -euo pipefail
-          echo "--- restarting the two services whose migrations rewrite stored words ---"
-          docker compose restart transaction loan
-          bash scripts/wait-for-stack.sh
-          docker compose logs --tail=60 transaction loan | grep -E "Successfully validated|Schema .* is up to date|Migrating schema" || true
-          echo "ok   both services started again against a database that already holds their history"
-
       - name: Prove the developer endpoints are closed at the edge
         run: |
           expect() {
@@ -799,6 +790,29 @@ jobs:
           made=$(db -d loan -tAc "select count(*) from information_schema.tables where table_name = 'loan_products'")
           [ "$made" = "1" ] || { echo "FAIL loan_products was not created on an empty database"; db -d loan -tAc "select table_name from information_schema.tables where table_schema = 'public'"; exit 1; }
           echo "ok   the loan service built its schema from nothing, and the payout migration created loan_products"
+
+      # Last, because a restart is not free: the registry keeps the stopped instance for its lease,
+      # and the gateway round-robins onto that dead address until it expires. A browser test that runs
+      # inside that window fails on a 500 from the edge with nothing wrong in the code, so the restart
+      # happens after the journey and waits for the registry to hold one instance again.
+      - name: Prove the services still start against a database that already holds their history
+        run: |
+          set -euo pipefail
+          echo "--- restarting the two services whose migrations rewrite stored words ---"
+          docker compose restart transaction loan
+          bash scripts/wait-for-stack.sh
+          for svc in transaction loan; do
+            live=0
+            for i in $(seq 1 40); do
+              live=$(curl -fsS -m 3 "http://localhost:8761/eureka/apps/$svc" 2>/dev/null | grep -c "<instance>" || true)
+              [ "${live:-0}" = "1" ] && break
+              echo "waiting for $svc to hold one instance in the registry, saw ${live:-0}"; sleep 5
+            done
+            [ "${live:-0}" = "1" ] || { echo "FAIL $svc still has ${live:-0} instances registered"; exit 1; }
+            echo "ok   $svc is registered once, so the edge can no longer reach a stopped instance"
+          done
+          docker compose logs --tail=60 transaction loan | grep -E "Successfully validated|Schema .* is up to date|Migrating schema" || true
+          echo "ok   both services started again against a database that already holds their history"
 
       - name: Upload journey screenshots
         if: always()
