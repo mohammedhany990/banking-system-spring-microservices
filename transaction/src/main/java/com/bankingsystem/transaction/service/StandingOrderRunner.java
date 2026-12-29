@@ -111,8 +111,14 @@ public class StandingOrderRunner {
                     .customerId(customer.getId())
                     .customerEmail(customer.getEmail())
                     .title(order.isActive() ? "Standing order did not go through" : "Standing order stopped")
-                    .type("TRANSACTION")
+                    .type(order.isActive() ? "STANDING_ORDER_FAILED" : "STANDING_ORDER_STOPPED")
                     .message(message)
+                    .params(java.util.Map.of(
+                            "amount", MoneyText.amount(order.getAmount()),
+                            "destination", destination,
+                            "attempts", order.isActive()
+                                    ? String.valueOf(StandingOrderService.MAX_FAILED_ATTEMPTS)
+                                    : String.valueOf(order.getFailureCount())))
                     .build());
         } catch (Exception e) {
             log.warn("Could not tell customer {} that standing order {} failed", order.getCustomerId(), order.getId(), e);

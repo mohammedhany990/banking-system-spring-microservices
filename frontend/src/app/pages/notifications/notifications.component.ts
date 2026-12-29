@@ -122,8 +122,19 @@ export class NotificationsComponent implements OnInit {
     const key = `notif.${(n.type || 'GENERAL').toLowerCase()}.${field}`;
     const text = this.translate.t(key);
     if (text !== key) {
-      return text;
+      return this.fill(text, n.params);
     }
     return field === 'title' ? n.title : n.message;
+  }
+
+  /**
+   * The facts the sentence is written around: {amount}, {account}, {destination}. A notice written
+   * before the server kept its facts has none, and its stored sentence is shown instead.
+   */
+  private fill(sentence: string, params?: Record<string, string> | null): string {
+    if (!params) {
+      return sentence;
+    }
+    return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => params[name] ?? whole);
   }
 }

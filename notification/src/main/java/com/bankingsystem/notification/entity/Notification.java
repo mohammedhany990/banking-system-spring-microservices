@@ -50,6 +50,13 @@ public class Notification {
     @Column(name = "reason_code")
     private String reasonCode;
 
+    /**
+     * The facts behind the notice, as name=value pairs joined by a unit separator, so a screen can
+     * write the sentence in the reader's language. Empty on notices written before this existed.
+     */
+    @Column(name = "detail_params")
+    private String detailParams;
+
     @Column(name = "is_read", nullable = false)
     private boolean read;
 

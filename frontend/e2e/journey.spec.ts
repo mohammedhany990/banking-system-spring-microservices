@@ -1312,6 +1312,12 @@ test('complete banking journey', async ({ page }) => {
   await expect(page.locator('.panel.notif', { hasText: 'We have reversed the payment this morning.' }))
     .toBeVisible();
   await expect(page.locator('.panel.notif', { hasText: 'تمت الموافقة على دفتر الشيكات' })).toBeVisible();
+  // A transfer notice names the money and the account it went to: the sentence is written from the
+  // facts the notification kept, not from the generic "something moved" line the inbox used to show.
+  await expect(page.locator('.panel.notif', { hasText: /EGP left your account and is on its way to account/ }).first())
+    .toBeVisible();
+  // A fact the sentence needed that never arrived would show as its placeholder.
+  await expect(page.getByText(/\{\w+\}/)).toHaveCount(0);
   await shot(page, '09-notifications');
 
   // 8a. The count sits on the Notifications link, so it is visible without opening the page

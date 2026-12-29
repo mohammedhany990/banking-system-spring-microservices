@@ -97,9 +97,11 @@ public class TransactionService {
                 LedgerLeg.customer(account.getId(), request.getAmount()),
                 LedgerLeg.treasury(TreasuryAccount.CASH_AT_BRANCH, request.getAmount()));
 
-        notify(customer, "Withdrawal Successful",
+        notify(customer, "WITHDRAWAL", "Withdrawal Successful",
                 "Dear " + customer.getFirstName() + ", your withdrawal of "
-                        + MoneyText.amount(request.getAmount()) + " EGP was successful.");
+                        + MoneyText.amount(request.getAmount()) + " EGP was successful.",
+                java.util.Map.of("amount", MoneyText.amount(request.getAmount()),
+                        "account", mask(account.getAccountNumber())));
 
         return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
                 "Withdrawal successful");
@@ -139,10 +141,12 @@ public class TransactionService {
                 LedgerLeg.treasury(TreasuryAccount.LOANS_RECEIVABLE, request.getAmount()),
                 LedgerLeg.customer(account.getId(), request.getAmount()));
 
-        notify(customer, "Loan paid out",
+        notify(customer, "LOAN_PAYOUT", "Loan paid out",
                 "Dear " + customer.getFirstName() + ", your loan of "
                         + MoneyText.amount(request.getAmount()) + " EGP was paid into account "
-                        + mask(account.getAccountNumber()) + ".");
+                        + mask(account.getAccountNumber()) + ".",
+                java.util.Map.of("amount", MoneyText.amount(request.getAmount()),
+                        "account", mask(account.getAccountNumber())));
 
         return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
                 "Loan paid out");
@@ -181,10 +185,12 @@ public class TransactionService {
                 LedgerLeg.customer(account.getId(), request.getAmount()),
                 LedgerLeg.treasury(TreasuryAccount.LOANS_RECEIVABLE, request.getAmount()));
 
-        notify(customer, "Loan repayment received",
+        notify(customer, "LOAN_REPAYMENT", "Loan repayment received",
                 "Dear " + customer.getFirstName() + ", your repayment of "
                         + MoneyText.amount(request.getAmount()) + " EGP on account "
-                        + mask(account.getAccountNumber()) + " was received.");
+                        + mask(account.getAccountNumber()) + " was received.",
+                java.util.Map.of("amount", MoneyText.amount(request.getAmount()),
+                        "account", mask(account.getAccountNumber())));
 
         return buildResponse(transaction, updated.getBalance(), account.getAccountNumber(), customer,
                 "Loan repayment received");
@@ -356,14 +362,18 @@ public class TransactionService {
                 LedgerLeg.customer(sender.getId(), amount),
                 LedgerLeg.customer(receiver.getId(), amount));
 
-        notify(senderCustomer, "Transfer Successful",
+        notify(senderCustomer, "TRANSFER_SENT", "Transfer Successful",
                 "Dear " + senderCustomer.getFirstName() + ", your transfer of "
                         + MoneyText.amount(amount) + " EGP to account "
-                        + mask(receiver.getAccountNumber()) + " was successful.");
-        notify(receiverCustomer, "Received Transfer",
+                        + mask(receiver.getAccountNumber()) + " was successful.",
+                java.util.Map.of("amount", MoneyText.amount(amount),
+                        "account", mask(receiver.getAccountNumber())));
+        notify(receiverCustomer, "TRANSFER_RECEIVED", "Received Transfer",
                 "Dear " + receiverCustomer.getFirstName() + ", you have received "
                         + MoneyText.amount(amount) + " EGP from account "
-                        + mask(sender.getAccountNumber()) + ".");
+                        + mask(sender.getAccountNumber()) + ".",
+                java.util.Map.of("amount", MoneyText.amount(amount),
+                        "account", mask(sender.getAccountNumber())));
 
         return buildResponse(senderTransaction, updatedSender.getBalance(), sender.getAccountNumber(),
                 senderCustomer, "Transfer successful");
@@ -843,14 +853,21 @@ public class TransactionService {
                 .build();
     }
 
-    private void notify(CustomerDto customer, String title, String message) {
+    /**
+     * The notice the customer reads. The type names the sentence and the facts fill it in, so the
+     * inbox entry can say what happened in the reader's language instead of falling back to the
+     * generic line; the composed message stays as the record of what was sent.
+     */
+    private void notify(CustomerDto customer, String type, String title, String message,
+            java.util.Map<String, String> facts) {
         try {
             notificationClient.createNotification(CreateNotificationDto.builder()
                     .customerId(customer.getId())
                     .customerEmail(customer.getEmail())
                     .title(title)
-                    .type("TRANSACTION")
+                    .type(type)
                     .message(message)
+                    .params(facts)
                     .build());
         } catch (Exception e) {
             log.error("Failed to send notification to customer {}", customer.getId(), e);

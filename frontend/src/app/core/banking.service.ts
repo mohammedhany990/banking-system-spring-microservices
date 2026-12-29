@@ -294,6 +294,8 @@ export interface AppNotification {
   message: string;
   type: string;
   reasonCode: string | null;
+  /** The facts behind the notice, so the sentence can be written in the reader's language. */
+  params?: Record<string, string> | null;
   read: boolean;
   createdAt: string;
 }

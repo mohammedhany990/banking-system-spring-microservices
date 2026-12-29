@@ -133,10 +133,12 @@ public class TellerDepositService {
             throw postingFailure;
         }
 
-        notify(customer, "Deposit received",
+        notify(customer, "DEPOSIT", "Deposit received",
                 "Dear " + customer.getFirstName() + ", " + MoneyText.amount(request.getAmount()) + " EGP was paid into account "
                         + mask(account.getAccountNumber()) + " in " + label(request.getSource())
-                        + ", reference " + reference + ".");
+                        + ", reference " + reference + ".",
+                java.util.Map.of("amount", MoneyText.amount(request.getAmount()),
+                        "account", mask(account.getAccountNumber())));
 
         Transaction posted = transactionRepository.findById(reserved.getId()).orElse(reserved);
         return viewOf(posted, account.getAccountNumber(), updated.getBalance(), entry, "Deposit posted");
@@ -267,13 +269,19 @@ public class TellerDepositService {
     }
 
     private void notify(com.bankingsystem.transaction.dto.CustomerDto customer, String title, String message) {
+        notify(customer, "TRANSACTION", title, message, java.util.Map.of());
+    }
+
+    private void notify(com.bankingsystem.transaction.dto.CustomerDto customer, String type, String title,
+            String message, java.util.Map<String, String> facts) {
         try {
             notificationClient.createNotification(CreateNotificationDto.builder()
                     .customerId(customer.getId())
                     .customerEmail(customer.getEmail())
                     .title(title)
-                    .type("TRANSACTION")
+                    .type(type)
                     .message(message)
+                    .params(facts)
                     .build());
         } catch (Exception e) {
             log.error("Failed to send a deposit notification to customer {}", customer.getId(), e);
