@@ -16,6 +16,7 @@ eb99258138925f3d613e9ab64bbbd0920617bcec5f13cfb0f7f39217c996d216  ./customer/src
 1b5d24cc4ce5269ca2dea6efb1ce1f2790e59f7f417907b550314fc385a3599e  ./loan/src/main/resources/db/migration/V2__separate_loan_repayments.sql
 ec588394be49bf47372ac0cb7810bd8f0ce7957c90b596849701981d972802e8  ./loan/src/main/resources/db/migration/V3__rename_loan_account_column.sql
 d64d3f186c20e50d313fadf4342b15c23b21d5152de8995d3848ca412584f245  ./loan/src/main/resources/db/migration/V4__loan_audit_events.sql
+535f47abad46f8f1641eb551732a3f3fbdb26e132adffdcb9a06af1c6d8d2e03  ./loan/src/main/resources/db/migration/V5__loan_products_and_payout.sql
 b2a250e813e4e8f348650f069899c2efa7d63b74979d1b25785e2ab62986a591  ./notification/src/main/resources/db/migration/V1__baseline.sql
 c2261759a93fc6a80f6c815a728d810071cb997d1c4ff79088d16f1ef5fa16a7  ./notification/src/main/resources/db/migration/V2__notification_message_text.sql
 f550b5dec19ad75f50de31348c3fd080267f669c91b14790b1a8b9ef38114563  ./notification/src/main/resources/db/migration/V3__notification_reason_code.sql
