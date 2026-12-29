@@ -114,6 +114,9 @@ jobs:
             LOGIN_PASSWORD_WINDOW=PT20S \
             EMAIL_VERIFICATION_CODE_LIFETIME=PT2M \
             EMAIL_VERIFICATION_RESEND_COOLDOWN=PT20S \
+            EMAIL_VERIFICATION_NETWORK_SENDS=300 \
+            EMAIL_VERIFICATION_NETWORK_ATTEMPTS=300 \
+            LOGIN_NETWORK_ATTEMPTS=300 \
             docker compose up -d
       - name: Prove the stack generated its own secrets
         run: |

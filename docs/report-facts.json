@@ -3,12 +3,12 @@
   "business_services": 8,
   "controllers": 28,
   "databases": 7,
-  "endpoints": 168,
-  "java_tests": 330,
-  "migrations": 37,
+  "endpoints": 171,
+  "java_tests": 341,
+  "migrations": 38,
   "platform_list": "api-gateway, config-server, eureka-server",
   "platform_processes": 3,
-  "screens": 27,
-  "tables": 29,
-  "test_classes": 62
+  "screens": 28,
+  "tables": 30,
+  "test_classes": 64
 }
