@@ -24,7 +24,13 @@ test('an application from the form to the opened account, in both languages and 
 
   const adminSignIn = await api.post('/user-service/api/v1/auth/login', { data: ADMIN });
   expect(adminSignIn.ok(), 'administrator sign-in: ' + (await adminSignIn.text())).toBeTruthy();
-  const adminToken: string = (await adminSignIn.json()).data.accessToken;
+  const adminSession = (await adminSignIn.json()).data;
+  const adminToken: string = adminSession.accessToken;
+  const operatorSession = {
+    accessToken: adminSession.accessToken,
+    refreshToken: adminSession.refreshToken,
+    username: adminSession.username,
+  };
 
   for (const combo of COMBOS) {
     const email = `apply${RUN}${combo.lang}${combo.theme}@example.com`;
@@ -76,12 +82,11 @@ test('an application from the form to the opened account, in both languages and 
     await customerPage.screenshot({ path: `e2e/screenshots/appl-01-form-${combo.name}.png`, fullPage: true });
 
     const adminContext = await browser.newContext({ viewport: { width: combo.width, height: combo.height } });
-    await adminContext.addInitScript(([access, lang, theme]) => {
-      localStorage.setItem('accessToken', access);
-      localStorage.setItem('role', 'ADMIN');
+    await adminContext.addInitScript(([session, lang, theme]) => {
+      localStorage.setItem('hb.operator.session', JSON.stringify(session));
       localStorage.setItem('lang', lang);
       localStorage.setItem('hb-theme', theme);
-    }, [adminToken, combo.lang, combo.theme]);
+    }, [operatorSession, combo.lang, combo.theme]);
     const adminPage = await adminContext.newPage();
     await adminPage.goto('/admin/requests');
     await expect(adminPage.locator('.application', { hasText: 'Mona Adel' }).first()).toBeVisible();
@@ -147,7 +152,13 @@ test('every admin surface, in both languages and both themes', async ({ browser 
 
   const adminSignIn = await api.post('/user-service/api/v1/auth/login', { data: ADMIN });
   expect(adminSignIn.ok(), 'administrator sign-in: ' + (await adminSignIn.text())).toBeTruthy();
-  const adminToken: string = (await adminSignIn.json()).data.accessToken;
+  const adminSession = (await adminSignIn.json()).data;
+  const adminToken: string = adminSession.accessToken;
+  const operatorSession = {
+    accessToken: adminSession.accessToken,
+    refreshToken: adminSession.refreshToken,
+    username: adminSession.username,
+  };
 
   const email = `adminwalk${RUN}@example.com`;
   const registered = await api.post('/user-service/api/v1/auth/register',
@@ -156,12 +167,11 @@ test('every admin surface, in both languages and both themes', async ({ browser 
 
   for (const view of ADMIN_VIEWS) {
     const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
-    await context.addInitScript(([access, lang, theme]) => {
-      localStorage.setItem('accessToken', access);
-      localStorage.setItem('role', 'ADMIN');
+    await context.addInitScript(([session, lang, theme]) => {
+      localStorage.setItem('hb.operator.session', JSON.stringify(session));
       localStorage.setItem('lang', lang);
       localStorage.setItem('hb-theme', theme);
-    }, [adminToken, view.lang, view.theme]);
+    }, [operatorSession, view.lang, view.theme]);
     const page = await context.newPage();
     for (const surface of ADMIN_SURFACES) {
       await page.goto(surface.path);

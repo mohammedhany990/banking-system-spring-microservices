@@ -822,14 +822,16 @@ test('complete banking journey', async ({ page }) => {
     });
     expect(againstOther.status()).toBe(403);
 
-    // staff hold no customer identity, so the customer path refuses them outright
+    // staff hold no customer identity, so the customer path refuses them outright: the answer is
+    // the separation's own refusal, which comes before the application is even looked up
     const staffLogin = await other.post('/user-service/api/v1/auth/login', { data: ADMIN });
     const staffToken = (await staffLogin.json()).data.accessToken;
     const byStaff = await other.post('/account-service/api/v1/accounts', {
       headers: { Authorization: `Bearer ${staffToken}` },
       data: { applicationId: 999999 },
     });
-    expect(byStaff.status()).toBe(404);
+    expect(byStaff.status()).toBe(403);
+    expect((await byStaff.json()).code).toBe('OPERATOR_SESSION_ON_CUSTOMER_API');
 
     // this customer's own token must not be able to add money to that account
     const token = await page.evaluate(() => localStorage.getItem('accessToken'));

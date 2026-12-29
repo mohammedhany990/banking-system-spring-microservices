@@ -123,7 +123,7 @@ test('the two worlds refuse each other at the API, and the login says which worl
   expect(operatorOnCustomer.status(), operatorOnCustomerBody).toBe(403);
   expect(operatorOnCustomerBody).toContain('OPERATOR_SESSION_ON_CUSTOMER_API');
 
-  const operatorQueue = await api.get('/admin-service/api/v1/admin/account-requests', {
+  const operatorQueue = await api.get('/admin-service/api/v1/admin/account-applications', {
     headers: { Authorization: `Bearer ${operatorToken}` },
   });
   expect(operatorQueue.status(), await operatorQueue.text()).toBe(200);
