@@ -54,6 +54,31 @@ final class StatementTypeface {
         return phrase;
     }
 
+    /**
+     * A run drawn exactly as it is written, with no shaping and no reordering. A number whose sign has to
+     * stay in front of it cannot be left to the line's direction: a minus is a separator to the bidi
+     * algorithm, and in a right-to-left line it lands after the digits. Latin digits need neither shaping
+     * nor ordering, so the string that goes in is the string that is painted.
+     */
+    Chunk literalChunk(String text, float size, Color color) {
+        return new Chunk(text, new Font(latin, size, Font.NORMAL, color));
+    }
+
+    /** A word in the statement's own script, shaped and ordered, for use beside a literal run. */
+    Chunk scriptChunk(String text, float size, Color color) {
+        String visual = ArabicText.visual(text);
+        return new Chunk(visual, new Font(hasArabic(text) ? arabic : latin, size, Font.NORMAL, color));
+    }
+
+    private boolean hasArabic(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            if (ArabicText.isArabicLetter(text.charAt(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void append(Phrase phrase, StringBuilder run, BaseFont font, float size, Color color) {
         if (font == null || run.isEmpty()) {
             run.setLength(0);

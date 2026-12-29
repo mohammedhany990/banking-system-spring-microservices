@@ -165,7 +165,7 @@ public final class StatementPdfRenderer {
             table.addCell(cell(typeface.phrase(labels.status(line.getStatus()), 7.5f, INK), false, shaded));
             table.addCell(cell(typeface.phrase(nullToEmpty(line.getReference()), 7f, MUTED), false, shaded));
             table.addCell(cell(typeface.phrase(money(line.getAmount()), 7.5f, INK), true, shaded));
-            table.addCell(cell(typeface.phrase(signed(line.getSignedAmount()), 7.5f,
+            table.addCell(cell(signedPhrase(line.getSignedAmount(),
                     isNegative(line.getSignedAmount()) ? OUTGOING : INCOMING), true, shaded));
             table.addCell(cell(typeface.phrase(money(line.getBalance()), 7.5f, INK), true, shaded));
         }
@@ -284,16 +284,19 @@ public final class StatementPdfRenderer {
         return numbers.format(amount) + " " + labels.currency;
     }
 
-    private String signed(BigDecimal value) {
+    /**
+     * The signed amount: the sign and the digits drawn exactly as written, then the currency in the
+     * statement's own script. The number is not handed to the bidi algorithm at all, because a minus at
+     * the start of a right-to-left run is a separator with nothing to attach to and the line is free to
+     * move it after the digits, which printed a debit as "15,679.50-" and read as a trailing dash.
+     */
+    private Phrase signedPhrase(BigDecimal value, Color color) {
         BigDecimal amount = value == null ? BigDecimal.ZERO : value;
-        // The sign belongs to the number, not to the line: in a right-to-left run a minus resolves as a
-        // separator and ends up after the digits, so a debit printed as "15,679.50-" and read as a
-        // trailing dash. The sign and the digits are one left-to-right run inside the line, and the
-        // currency stays outside it, in the line's own direction, where the amount column puts it too.
-        // The left-to-right mark inside the isolate is what keeps the sign in front: a minus at the start
-        // of a run is a separator with nothing to attach to, so without it the line is free to move it.
-        return "\u2066\u200e" + (amount.signum() < 0 ? "-" : "+") + numbers.format(amount.abs()) + "\u2069"
-                + " " + labels.currency;
+        String number = (amount.signum() < 0 ? "-" : "+") + numbers.format(amount.abs());
+        Phrase phrase = new Phrase();
+        phrase.add(typeface.literalChunk(number + " ", 7.5f, color));
+        phrase.add(typeface.scriptChunk(labels.currency, 7.5f, color));
+        return phrase;
     }
 
     /** The same widths read from the other edge, so the labels sit against the margin they start from. */
