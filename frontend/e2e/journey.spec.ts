@@ -521,7 +521,8 @@ test('complete banking journey', async ({ page }) => {
   const reversalApi = await request.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:4200' });
   const reversalBearer = await adminTokenFor(reversalApi);
   const postedForReversal = await reversalApi.post('/transaction-service/api/v1/admin/teller/deposits', {
-    headers: { Authorization: `Bearer ${reversalBearer}` },
+    // A posting carries its own key: it is what makes a retried deposit the same deposit.
+    headers: { Authorization: `Bearer ${reversalBearer}`, 'Idempotency-Key': 'journey-reversal-deposit' },
     data: { accountId: acctId, amount: 300, source: 'CASH', reference: 'BR-REV-1', narration: '' },
   });
   expect(postedForReversal.status(), await postedForReversal.text()).toBe(200);
