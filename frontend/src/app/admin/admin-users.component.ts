@@ -28,12 +28,12 @@ import { NoticeComponent } from '../core/notice.component';
       </tr></thead>
       <tbody>
         <tr *ngFor="let u of users">
-          <td>{{ u.fullName }}</td>
-          <td>{{ u.username }}</td>
-          <td class="muted">{{ u.email }}</td>
-          <td><span class="badge">{{ u.role }}</span></td>
-          <td><span class="badge" [class.off]="!u.active">{{ (u.active ? 'adm.on' : 'adm.off') | t }}</span></td>
-          <td>
+          <td [attr.data-label]="'adm.name' | t">{{ u.fullName }}</td>
+          <td [attr.data-label]="'adm.username' | t">{{ u.username }}</td>
+          <td class="muted" [attr.data-label]="'adm.email' | t">{{ u.email }}</td>
+          <td [attr.data-label]="'adm.role' | t"><span class="badge">{{ u.role }}</span></td>
+          <td [attr.data-label]="'adm.status' | t"><span class="badge" [class.off]="!u.active">{{ (u.active ? 'adm.on' : 'adm.off') | t }}</span></td>
+          <td [attr.data-label]="'common.actions' | t">
             <div class="row-actions">
               <select class="role-select" [(ngModel)]="roles[u.id]" [name]="'role' + u.id">
                 <option value="CUSTOMER">CUSTOMER</option>

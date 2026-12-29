@@ -95,19 +95,31 @@ import { ThemeService } from '../core/theme.service';
     :host ::ng-deep .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
     :host ::ng-deep .pager { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
     :host ::ng-deep .pager button { width: auto; padding: 7px 14px; font-size: 13px; }
-    @media (max-width: 720px) {
-      /* On a phone the table fits the panel instead of scrolling: a column of a table wider than
-         the screen is a column nobody can reach, and the role control has to be reachable. */
-      :host ::ng-deep .admin-body .table { width: 100%; }
-      :host ::ng-deep .admin-body .table th, :host ::ng-deep .admin-body .table td {
-        white-space: normal; overflow-wrap: anywhere;
-      }
-      :host ::ng-deep .admin-body .table td:first-child, :host ::ng-deep .admin-body .table th:first-child {
-        white-space: normal;
-      }
-      :host ::ng-deep .admin-body .row-actions { flex-wrap: wrap; white-space: normal; }
+    @media (min-width: 721px) and (max-width: 1180px) {
       :host ::ng-deep .admin-body .panel { box-shadow: inset -18px 0 16px -16px rgba(15, 23, 42, .5); }
       :host-context([dir='rtl']) ::ng-deep .admin-body .panel { box-shadow: inset 18px 0 16px -16px rgba(15, 23, 42, .5); }
+    }
+    @media (max-width: 720px) {
+      /* On a phone a row is a card with its own labels, not a six column table squeezed until the
+         columns are three characters wide and the controls are off the side. Every value stays
+         visible, and the role control is reachable without discovering a scroll. */
+      :host ::ng-deep .admin-body .table, :host ::ng-deep .admin-body .table tbody,
+      :host ::ng-deep .admin-body .table tr, :host ::ng-deep .admin-body .table td { display: block; width: auto; }
+      :host ::ng-deep .admin-body .table thead { display: none; }
+      :host ::ng-deep .admin-body .table tr {
+        border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px;
+      }
+      :host ::ng-deep .admin-body .table td {
+        border: 0; padding: 3px 0; display: flex; gap: 10px; justify-content: space-between;
+        white-space: normal; overflow-wrap: anywhere; text-align: end;
+      }
+      :host ::ng-deep .admin-body .table td::before {
+        content: attr(data-label); color: var(--muted); font-weight: 600; flex: 0 0 auto;
+        text-align: start;
+      }
+      :host ::ng-deep .admin-body .row-actions { flex-wrap: wrap; white-space: normal; justify-content: flex-end; }
+      /* Nothing scrolls here any more, so nothing claims to. */
+      :host ::ng-deep .admin-body .panel, :host-context([dir='rtl']) ::ng-deep .admin-body .panel { box-shadow: var(--shadow-sm); }
       .tag { display: none; }
       .operator-name { display: none; }
       .customer-site { display: none; }

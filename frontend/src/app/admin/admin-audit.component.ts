@@ -35,12 +35,12 @@ import { NoticeComponent } from '../core/notice.component';
       </tr></thead>
       <tbody>
         <tr *ngFor="let e of entries">
-          <td><span class="date-cell">{{ e.occurredAt | localDate:'datetime' }}</span></td>
-          <td>{{ e.source | label:'auditSource' }}</td>
-          <td>{{ e.actorUsername }}</td>
-          <td>{{ e.action | label:'audit' }}</td>
-          <td>{{ detailsOf(e) }}</td>
-          <td class="muted">{{ e.reason || '—' }}</td>
+          <td [attr.data-label]="'admin.when' | t"><span class="date-cell">{{ e.occurredAt | localDate:'datetime' }}</span></td>
+          <td [attr.data-label]="'adm.audit.source' | t">{{ e.source | label:'auditSource' }}</td>
+          <td [attr.data-label]="'adm.actor' | t">{{ e.actorUsername }}</td>
+          <td [attr.data-label]="'admin.event' | t">{{ e.action | label:'audit' }}</td>
+          <td [attr.data-label]="'adm.details' | t">{{ detailsOf(e) }}</td>
+          <td class="muted" [attr.data-label]="'adm.reason' | t">{{ e.reason || '—' }}</td>
         </tr>
       </tbody>
     </table>
