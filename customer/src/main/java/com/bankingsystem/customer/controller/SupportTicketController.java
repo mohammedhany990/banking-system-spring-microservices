@@ -54,17 +54,6 @@ public class SupportTicketController {
         return ResponseEntity.ok(ApiResponse.ok(supportTicketService.addCustomerReply(id, request)));
     }
 
-    @PostMapping("/{id}/bank-replies")
-    public ResponseEntity<ApiResponse<TicketDetailDto>> bankReply(@PathVariable Long id,
-            @Valid @RequestBody AddReplyRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(supportTicketService.addBankReply(id, request)));
-    }
-
-    @PutMapping("/{id}/resolve")
-    public ResponseEntity<ApiResponse<SupportTicketDto>> resolve(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(supportTicketService.resolve(id)));
-    }
-
     @PutMapping("/{id}/close")
     public ResponseEntity<ApiResponse<SupportTicketDto>> close(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(supportTicketService.close(id)));

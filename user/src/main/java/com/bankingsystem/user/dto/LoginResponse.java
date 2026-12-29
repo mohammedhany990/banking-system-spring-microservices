@@ -17,6 +17,7 @@ public class LoginResponse {
     private long expiresInMs;
     private String username;
     private String role;
+    private String world;
     private Long customerId;
     private boolean totpEnabled;
 }

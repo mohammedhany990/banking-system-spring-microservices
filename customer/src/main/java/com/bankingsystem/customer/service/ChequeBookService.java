@@ -112,7 +112,7 @@ public class ChequeBookService {
     }
 
     public ChequeBookRequestDto approve(Long id) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         ChequeBookRequest request = findOrThrow(id);
         if (request.getStatus() != ChequeBookStatus.SUBMITTED) {
             throw new RequestStateException("Only a newly submitted request can be approved");
@@ -131,7 +131,7 @@ public class ChequeBookService {
      * customer was told about stays exactly as it was.
      */
     public ChequeBookRequestDto issue(Long id) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         ChequeBookRequest request = findOrThrow(id);
         if (request.getStatus() != ChequeBookStatus.APPROVED) {
             throw new RequestStateException("Only an approved request can be issued");
@@ -141,7 +141,7 @@ public class ChequeBookService {
     }
 
     public ChequeBookRequestDto reject(Long id, String reason) {
-        CallerIdentity.requireAdmin();
+        CallerIdentity.requireBankWork();
         ChequeBookRequest request = findOrThrow(id);
         if (request.getStatus() != ChequeBookStatus.SUBMITTED && request.getStatus() != ChequeBookStatus.APPROVED) {
             throw new RequestStateException("A request that is already finished cannot be rejected");

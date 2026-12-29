@@ -48,20 +48,4 @@ public class ChequeBookRequestController {
         return ResponseEntity.ok(ApiResponse.ok(chequeBookService.cancel(id)));
     }
 
-    @PutMapping("/{id}/approve")
-    public ResponseEntity<ApiResponse<ChequeBookRequestDto>> approve(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(chequeBookService.approve(id)));
-    }
-
-    @PutMapping("/{id}/issue")
-    public ResponseEntity<ApiResponse<ChequeBookRequestDto>> issue(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(chequeBookService.issue(id)));
-    }
-
-    @PutMapping("/{id}/reject")
-    public ResponseEntity<ApiResponse<ChequeBookRequestDto>> reject(@PathVariable Long id,
-            @Valid @RequestBody(required = false) DecisionRequest decision) {
-        return ResponseEntity.ok(ApiResponse.ok(
-                chequeBookService.reject(id, decision == null ? null : decision.getReason())));
-    }
 }

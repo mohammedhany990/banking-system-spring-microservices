@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.bankingsystem.contract.WorldPolicy;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,7 +35,8 @@ public class InternalCallFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        if (CallerContext.current() == null && matches(request.getHeader(InternalCall.HEADER))) {
+        boolean internalPath = WorldPolicy.isInternalPath(request.getRequestURI());
+        if (matches(request.getHeader(InternalCall.HEADER)) && (internalPath || CallerContext.current() == null)) {
             CallerContext.set(new AuthenticatedCaller("service", null, null, InternalCall.ROLE));
         }
         try {

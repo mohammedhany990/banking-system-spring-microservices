@@ -38,9 +38,6 @@ public final class CallerIdentity {
     }
 
     public static void requireOwnership(Long ownerCustomerId) {
-        if (isAdmin()) {
-            return;
-        }
         Long caller = customerId();
         if (caller == null || !caller.equals(ownerCustomerId)) {
             throw new ForbiddenRequestException("This request belongs to someone else");
@@ -65,7 +62,7 @@ public final class CallerIdentity {
 
     /** A customer's own record, or the bank's own work. */
     public static void requireSelfOrBankWork(Long ownerCustomerId) {
-        if (isService() || isAdmin()) {
+        if (isService()) {
             return;
         }
         Long caller = customerId();
