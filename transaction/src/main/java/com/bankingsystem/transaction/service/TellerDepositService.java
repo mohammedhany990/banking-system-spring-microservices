@@ -68,7 +68,7 @@ public class TellerDepositService {
             throw new InvalidTransactionException("A deposit carries the reference of the money it brings in");
         }
 
-        com.bankingsystem.transaction.dto.AccountDto account = bankMoney.account(request.getAccountId());
+        com.bankingsystem.transaction.dto.AccountDto account = asBank(() -> bankMoney.account(request.getAccountId()));
         Transaction already = transactionRepository
                 .findByCustomerIdAndIdempotencyKey(account.getCustomerId(), idempotencyKey).orElse(null);
         if (already != null) {
@@ -76,7 +76,7 @@ public class TellerDepositService {
                     "This request key has already been posted");
         }
 
-        com.bankingsystem.transaction.dto.CustomerDto customer = bankMoney.customer(account.getCustomerId());
+        com.bankingsystem.transaction.dto.CustomerDto customer = asBank(() -> bankMoney.customer(account.getCustomerId()));
         String operator = CallerIdentity.username();
         String narration = request.getNarration() == null || request.getNarration().isBlank()
                 ? "Deposit of " + request.getAmount() + " in " + label(request.getSource())
@@ -110,7 +110,7 @@ public class TellerDepositService {
 
         com.bankingsystem.transaction.dto.AccountDto updated;
         try {
-            updated = bankMoney.credit(account.getId(), request.getAmount());
+            updated = asBank(() -> bankMoney.credit(account.getId(), request.getAmount()));
         } catch (RuntimeException creditFailure) {
             tellerLedger.refuse(reserved.getId());
             throw creditFailure;
@@ -123,7 +123,7 @@ public class TellerDepositService {
                     LedgerLeg.customer(account.getId(), request.getAmount()), null);
         } catch (RuntimeException postingFailure) {
             try {
-                bankMoney.debit(account.getId(), request.getAmount());
+                asBank(() -> bankMoney.debit(account.getId(), request.getAmount()));
             } catch (RuntimeException compensationFailure) {
                 log.error("The deposit {} was credited to account {} and could not be posted back",
                         reserved.getId(), account.getId(), compensationFailure);
@@ -159,8 +159,8 @@ public class TellerDepositService {
             throw new InvalidTransactionException("That deposit is not posted, so there is nothing to reverse");
         }
 
-        com.bankingsystem.transaction.dto.AccountDto account = bankMoney.account(original.getAccountId());
-        com.bankingsystem.transaction.dto.CustomerDto customer = bankMoney.customer(original.getCustomerId());
+        com.bankingsystem.transaction.dto.AccountDto account = asBank(() -> bankMoney.account(original.getAccountId()));
+        com.bankingsystem.transaction.dto.CustomerDto customer = asBank(() -> bankMoney.customer(original.getCustomerId()));
         String operator = CallerIdentity.username();
 
         Transaction reserved;
@@ -187,7 +187,7 @@ public class TellerDepositService {
 
         com.bankingsystem.transaction.dto.AccountDto updated;
         try {
-            updated = bankMoney.debit(account.getId(), original.getAmount());
+            updated = asBank(() -> bankMoney.debit(account.getId(), original.getAmount()));
         } catch (RuntimeException debitFailure) {
             tellerLedger.refuse(reserved.getId());
             throw debitFailure;
@@ -203,7 +203,7 @@ public class TellerDepositService {
                     transactionId);
         } catch (RuntimeException postingFailure) {
             try {
-                bankMoney.credit(account.getId(), original.getAmount());
+                asBank(() -> bankMoney.credit(account.getId(), original.getAmount()));
             } catch (RuntimeException compensationFailure) {
                 log.error("The reversal {} was debited from account {} and could not be posted back",
                         reserved.getId(), account.getId(), compensationFailure);
@@ -226,7 +226,7 @@ public class TellerDepositService {
         Page<Transaction> found = accountId == null
                 ? transactionRepository.findByTypeInOrderByIdDesc(TELLER_TYPES, request)
                 : transactionRepository.findByAccountIdAndTypeInOrderByIdDesc(accountId, TELLER_TYPES, request);
-        String accountNumber = accountId == null ? null : bankMoney.account(accountId).getAccountNumber();
+        String accountNumber = accountId == null ? null : asBank(() -> bankMoney.account(accountId).getAccountNumber());
         List<TellerDepositView> rows = found.getContent().stream()
                 .map(row -> viewOf(row, accountNumber, null, null, null))
                 .toList();
@@ -296,5 +296,20 @@ public class TellerDepositService {
             return accountNumber;
         }
         return "****" + accountNumber.substring(accountNumber.length() - 4);
+    }
+
+    private <T> T asBank(java.util.function.Supplier<T> work) {
+        com.bankingsystem.security.AuthenticatedCaller person = com.bankingsystem.security.CallerContext.current();
+        com.bankingsystem.security.CallerContext.set(new com.bankingsystem.security.AuthenticatedCaller(
+                "service", null, null, com.bankingsystem.security.InternalCall.ROLE));
+        try {
+            return work.get();
+        } finally {
+            if (person == null) {
+                com.bankingsystem.security.CallerContext.clear();
+            } else {
+                com.bankingsystem.security.CallerContext.set(person);
+            }
+        }
     }
 }
