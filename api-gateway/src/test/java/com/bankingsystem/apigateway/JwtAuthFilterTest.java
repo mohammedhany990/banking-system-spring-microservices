@@ -124,6 +124,35 @@ class JwtAuthFilterTest {
     }
 
     @Test
+    void anOutsideCallerCarryingTheBanksOwnHeaderIsRefusedOnABankOnlyPath() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest
+                .get("/account-service/api/v1/accounts/1/internal-owner")
+                .header("X-Internal-Service-Token", "the-banks-own-secret")
+                .build());
+        AtomicBoolean reached = new AtomicBoolean(false);
+
+        filter.filter(exchange, filtered -> {
+            reached.set(true);
+            return Mono.empty();
+        }).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(reached).isFalse();
+    }
+
+    @Test
+    void aCustomerCarryingTheBanksOwnHeaderDoesNotBecomeTheBank() {
+        MockServerHttpRequest request = MockServerHttpRequest
+                .get("/account-service/api/v1/accounts/1/internal-owner")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenWithRole("CUSTOMER"))
+                .header("X-Internal-Service-Token", "the-banks-own-secret")
+                .build();
+
+        assertThat(forwardedHeaders(MockServerWebExchange.from(request)))
+                .doesNotContainKey("X-Internal-Service-Token");
+    }
+
+    @Test
     void aCustomerTokenIsRefusedOnAnOperatorRoute() {
         Answer answer = call("/admin-service/api/v1/admin/summary", tokenWithRole("CUSTOMER"));
 

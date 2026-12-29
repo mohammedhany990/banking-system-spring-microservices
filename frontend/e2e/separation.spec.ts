@@ -26,6 +26,40 @@ async function look(page: Page, lang: 'en' | 'ar', theme: 'light' | 'dark') {
   await page.reload();
 }
 
+test('the bank\'s own identity header cannot be borrowed from outside the gateway', async () => {
+  const api = await request.newContext({ baseURL: BASE });
+  const borrowed = { 'X-Internal-Service-Token': 'the-banks-own-secret' };
+
+  const bankOnly = await api.get('/account-service/api/v1/accounts/1/internal-owner', { headers: borrowed });
+  const bankOnlyBody = await bankOnly.text();
+  expect([401, 403], 'an outside caller carrying the bank header is refused: ' + bankOnlyBody).toContain(bankOnly.status());
+  expect(bankOnly.ok()).toBeFalsy();
+
+  const person = customer('Edge');
+  const registered = await api.post('/user-service/api/v1/auth/register', {
+    data: { fullName: person.fullName, email: person.email, password: person.password },
+    headers: borrowed,
+  });
+  expect(registered.ok(), await registered.text()).toBeTruthy();
+  const customerId: number = (await registered.json()).data.customerId;
+
+  const signedIn = await api.post('/user-service/api/v1/auth/login', {
+    data: { email: person.email, password: person.password, clientTimeZone: 'Africa/Cairo' },
+    headers: borrowed,
+  });
+  const login = await signedIn.json();
+  expect(login.data.world, 'a customer who sends the header is still a customer').toBe('CUSTOMER');
+
+  const asCustomer = await api.get('/account-service/api/v1/accounts/1/internal-owner', {
+    headers: { ...borrowed, Authorization: 'Bearer ' + login.data.accessToken },
+  });
+  const asCustomerBody = await asCustomer.text();
+  expect(asCustomer.ok(), 'a customer carrying the header does not become the bank: ' + asCustomerBody).toBeFalsy();
+  expect([401, 403]).toContain(asCustomer.status());
+  expect(customerId).toBeGreaterThan(0);
+  await api.dispose();
+});
+
 test('the two worlds refuse each other at the API, and the login says which world a session is', async () => {
   const api = await request.newContext({ baseURL: BASE });
   const person = customer('Api');
