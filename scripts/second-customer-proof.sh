@@ -242,9 +242,7 @@ request POST /loan-service/api/v1/loans/apply "$B" \
 LOAN_ANSWER=$(body)
 request GET "/loan-service/api/v1/loans/customer/$CID_B" "$B" > /dev/null
 LOAN_B=$(field 0.id)
-if [ -n "$LOAN_B" ]; then
-    request PUT "/loan-service/api/v1/loans/$LOAN_B/approve" "$ADMIN" > /dev/null || true
-fi
+
 request GET /notification-service/api/v1/notifications/inbox "$B" > /dev/null
 NOTIFICATION_B=$(field data.0.id)
 APPLICATION_B=$(request POST /account-service/api/v1/accounts/applications "$B" \
@@ -373,20 +371,16 @@ fi
 say ""
 say "--- the sweep leaves the operations screens as it found them ---"
 if [ -n "$LOAN_B" ]; then
-    request PUT "/loan-service/api/v1/loans/$LOAN_B/reject" "$ADMIN" > /dev/null || true
-    request GET "/loan-service/api/v1/loans/status/PENDING" "$ADMIN" > /dev/null
+    decision=$(request POST "/admin-service/api/v1/admin/loans/$LOAN_B/decision" "$ADMIN" \
+        '{"approved":false,"reason":"The second-customer proof is finished with it"}')
+    say "the sweep's own loan application is decided -> HTTP $decision $(body)"
+    request GET "/admin-service/api/v1/admin/loans?status=PENDING" "$ADMIN" > /dev/null
     still_pending=$(python3 -c "
 import json
 answer = json.load(open('$BODY'))
 rows = answer if isinstance(answer, list) else (answer.get('data') or [])
 print(len([row for row in rows if isinstance(row, dict) and str(row.get('id')) == '$LOAN_B']))
-" 2>/dev/null || echo unknown)
-    say "pending loan applications the operations screen will show: $(python3 -c "
-import json
-answer = json.load(open('$BODY'))
-rows = answer if isinstance(answer, list) else (answer.get('data') or [])
-print([(row.get('id'), row.get('amount'), row.get('customerId')) for row in rows if isinstance(row, dict)])
-" 2>/dev/null || echo unknown)"
+")
     if [ "$still_pending" = "0" ]; then
         say "no loan application of the sweep is left pending for the operations screen"
     else
