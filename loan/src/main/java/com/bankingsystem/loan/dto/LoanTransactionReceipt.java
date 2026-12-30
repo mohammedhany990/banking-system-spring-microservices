@@ -15,4 +15,6 @@ public class LoanTransactionReceipt {
     private String transactionId;
     private String referenceNumber;
     private BigDecimal balanceAfterTransaction;
+
+    private String transactionStatus;
 }

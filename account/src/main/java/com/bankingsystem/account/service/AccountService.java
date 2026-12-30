@@ -34,6 +34,10 @@ import java.util.List;
 @Slf4j
 public class AccountService {
 
+    static final String BANK_DEACTIVATION = "BANK";
+
+    static final String CUSTOMER_DEACTIVATION = "CUSTOMER";
+
     private static final String NOTIFICATION_ACCOUNT_CREATED =
             "Hello {0}, your account has been successfully created. Enjoy our services!\n\nYour Bank Account Number: {1}\nYour Balance: {2}";
     private static final String NOTIFICATION_ACCOUNT_UPDATED =
@@ -84,8 +88,9 @@ public class AccountService {
         Account existingAccount = findOrThrow(id);
         CallerIdentity.requireOwnership(existingAccount.getCustomerId());
 
-        if (dto.getAccountType() != null) {
-            existingAccount.setAccountType(dto.getAccountType());
+        if (dto.getAccountType() != null && dto.getAccountType() != existingAccount.getAccountType()) {
+            throw new InvalidAccountOperationException(
+                    "The type of an account is set when it is opened. Ask the bank for the account you need");
         }
         Account updatedAccount = bankAccountRepository.save(existingAccount);
 
@@ -240,7 +245,12 @@ public class AccountService {
     public AccountDto activateAccount(Long id) {
         Account bankAccount = findOrThrow(id);
         CallerIdentity.requireOwnership(bankAccount.getCustomerId());
+        if (BANK_DEACTIVATION.equals(bankAccount.getDeactivatedBy())) {
+            throw new ForbiddenOperationException(
+                    "The bank has frozen this account. Contact the bank to have it reopened");
+        }
         bankAccount.setActive(true);
+        bankAccount.setDeactivatedBy(null);
         Account updatedAccount = bankAccountRepository.save(bankAccount);
         sendAccountStatusNotification(updatedAccount, true);
         return bankAccountMapper.toDto(updatedAccount);
@@ -251,6 +261,9 @@ public class AccountService {
         Account bankAccount = findOrThrow(id);
         CallerIdentity.requireOwnership(bankAccount.getCustomerId());
         bankAccount.setActive(false);
+        if (!BANK_DEACTIVATION.equals(bankAccount.getDeactivatedBy())) {
+            bankAccount.setDeactivatedBy(CUSTOMER_DEACTIVATION);
+        }
         Account updatedAccount = bankAccountRepository.save(bankAccount);
         sendAccountStatusNotification(updatedAccount, false);
         return bankAccountMapper.toDto(updatedAccount);

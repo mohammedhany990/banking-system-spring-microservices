@@ -47,6 +47,9 @@ public class Account {
 
     private boolean active;
 
+    @Column(name = "deactivated_by")
+    private String deactivatedBy;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "opening_status", nullable = false)
     @Builder.Default

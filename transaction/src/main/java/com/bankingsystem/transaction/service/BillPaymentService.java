@@ -15,6 +15,7 @@ import com.bankingsystem.transaction.dto.BillersResponse;
 import com.bankingsystem.transaction.entity.BillPayment;
 import com.bankingsystem.transaction.exception.BillAmountAboveLimitException;
 import com.bankingsystem.transaction.exception.InvalidTransactionException;
+import com.bankingsystem.transaction.exception.PaymentInProgressException;
 import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.repository.BillPaymentRepository;
 
@@ -135,7 +136,7 @@ public class BillPaymentService {
             if (BillPaymentLedger.COMPLETED.equals(recorded.getStatus())) {
                 return recorded;
             }
-            throw new InvalidTransactionException("This payment is already being processed");
+            throw new PaymentInProgressException("This payment is already being processed");
         }
     }
 }
