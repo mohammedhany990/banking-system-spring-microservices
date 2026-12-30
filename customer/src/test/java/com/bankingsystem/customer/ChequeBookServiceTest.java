@@ -109,6 +109,29 @@ class ChequeBookServiceTest {
                 .build();
     }
 
+    @Test
+    void anAccountTheAccountServiceRefusesIsRefusedAsForbiddenHereToo() {
+        when(accountClient.getAccountById(ACCOUNT)).thenThrow(feign(403));
+
+        ForbiddenRequestException refused = assertThrows(ForbiddenRequestException.class,
+                () -> service.submit(ask(), "en"));
+
+        assertEquals("That account is not yours", refused.getMessage());
+    }
+
+    private feign.FeignException feign(int status) {
+        feign.Request request = feign.Request.create(feign.Request.HttpMethod.GET,
+                "/api/v1/accounts/" + ACCOUNT, java.util.Map.of(), null,
+                java.nio.charset.StandardCharsets.UTF_8, null);
+        feign.Response response = feign.Response.builder()
+                .status(status)
+                .reason("refused")
+                .request(request)
+                .headers(java.util.Map.of())
+                .build();
+        return feign.FeignException.errorStatus("AccountClient#getAccountById", response);
+    }
+
     private CreateChequeBookRequest ask() {
         return CreateChequeBookRequest.builder().accountId(ACCOUNT).leaves(50).build();
     }
