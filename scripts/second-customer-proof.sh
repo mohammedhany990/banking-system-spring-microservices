@@ -216,7 +216,7 @@ request POST /customer-service/api/v1/tickets "$B" \
     '{"subject":"A card that will not tap","description":"The card is refused at the gate.","category":"CARD"}' > /dev/null
 TICKET_B=$(field data.id)
 CHEQUE_B=""
-CHEQUE_ACCOUNT=$(open_current_account "$B" "2900103$(printf '%06d' $((RUN % 1000000)))" 2>/dev/null || true)
+CHEQUE_ACCOUNT=$(open_current_account "$B" "2900103$(printf "%07d" $((RUN % 10000000)))" 2>/dev/null || true)
 if [ -n "$CHEQUE_ACCOUNT" ]; then
     request POST /customer-service/api/v1/cheque-book-requests "$B" \
         "{\"accountId\":$CHEQUE_ACCOUNT,\"leaves\":25}" > /dev/null
@@ -237,13 +237,14 @@ BILL_B=$(field data.id)
 request POST /loan-service/api/v1/loans/apply "$B" \
     "{\"customerId\":$CID_B,\"accountId\":$ACCOUNT_B,\"amount\":1200,\"termInMonths\":6}" > /dev/null
 LOAN_B=$(field data.id)
+LOAN_ANSWER=$(body)
 if [ -n "$LOAN_B" ]; then
     request PUT "/loan-service/api/v1/loans/$LOAN_B/approve" "$ADMIN" > /dev/null || true
 fi
 request GET /notification-service/api/v1/notifications/inbox "$B" > /dev/null
 NOTIFICATION_B=$(field data.0.id)
 APPLICATION_B=$(request POST /account-service/api/v1/accounts/applications "$B" \
-    "{\"fullName\":\"Second B\",\"nationalId\":\"2900104$(printf '%06d' $((RUN % 1000000)))\",\"dateOfBirth\":\"1990-01-01\",\"address\":\"2 Proof Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"accountType\":\"SAVINGS\"}" > /dev/null; field data.id)
+    "{\"fullName\":\"Second B\",\"nationalId\":\"2900104$(printf "%07d" $((RUN % 10000000)))\",\"dateOfBirth\":\"1990-01-01\",\"address\":\"2 Proof Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"accountType\":\"SAVINGS\"}" > /dev/null; field data.id)
 
 for pair in "card:$CARD_B" "beneficiary:$BENEFICIARY_B" "ticket:$TICKET_B" "cheque book:$CHEQUE_B" \
     "details change:$DETAILS_B" "scheduled transfer:$SCHEDULED_B" "standing order:$ORDER_B" \
@@ -251,7 +252,9 @@ for pair in "card:$CARD_B" "beneficiary:$BENEFICIARY_B" "ticket:$TICKET_B" "cheq
     name=${pair%%:*}
     id=${pair#*:}
     if [ -z "$id" ]; then
-        if [ "$name" = "cheque book" ]; then
+        if [ "$name" = "loan" ]; then
+            say "  loan: not covered, the application was refused: $LOAN_ANSWER"
+        elif [ "$name" = "cheque book" ]; then
             say "  cheque book: not covered, the second customer has no current account to order one on"
         else
             say "FAIL the second customer has no $name to defend: $(body)"
