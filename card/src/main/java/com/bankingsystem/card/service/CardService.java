@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.card.client.AccountClient;
+import feign.FeignException;
 import com.bankingsystem.contract.MoneyText;
 import com.bankingsystem.card.client.CustomerClient;
 import com.bankingsystem.card.client.NotificationClient;
@@ -34,6 +35,7 @@ import com.bankingsystem.card.entity.CardAuthorisation;
 import com.bankingsystem.card.entity.CardStatus;
 import com.bankingsystem.card.entity.LimitPeriod;
 import com.bankingsystem.card.exception.AccountNotFoundException;
+import com.bankingsystem.card.exception.ForbiddenOperationException;
 import com.bankingsystem.card.exception.CardCurrencyUnsupportedException;
 import com.bankingsystem.card.exception.CardExpiredException;
 import com.bankingsystem.card.exception.CardInternationalUseDisabledException;
@@ -385,7 +387,14 @@ public class CardService {
     }
 
     private AccountDto getAccountOrThrow(Long accountId) {
-        ApiResponse<AccountDto> response = accountClient.getAccountById(accountId);
+        ApiResponse<AccountDto> response;
+        try {
+            response = accountClient.getAccountById(accountId);
+        } catch (FeignException.Forbidden forbidden) {
+            throw new ForbiddenOperationException("You do not have access to this card");
+        } catch (FeignException.NotFound missing) {
+            throw new AccountNotFoundException("Bank account with ID " + accountId + " not found.");
+        }
         if (response == null || response.getData() == null) {
             throw new AccountNotFoundException("Bank account with ID " + accountId + " not found.");
         }
@@ -393,7 +402,14 @@ public class CardService {
     }
 
     private CustomerDto getCustomerOrThrow(Long customerId) {
-        ApiResponse<CustomerDto> response = customerClient.getCustomerById(customerId);
+        ApiResponse<CustomerDto> response;
+        try {
+            response = customerClient.getCustomerById(customerId);
+        } catch (FeignException.Forbidden forbidden) {
+            throw new ForbiddenOperationException("You do not have access to this card");
+        } catch (FeignException.NotFound missing) {
+            throw new AccountNotFoundException("Customer with ID " + customerId + " not found.");
+        }
         if (response == null || response.getData() == null) {
             throw new AccountNotFoundException("Customer with ID " + customerId + " not found.");
         }

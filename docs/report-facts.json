@@ -4,7 +4,7 @@
   "controllers": 34,
   "databases": 7,
   "endpoints": 173,
-  "java_tests": 375,
+  "java_tests": 373,
   "migrations": 43,
   "platform_list": "api-gateway, config-server, eureka-server",
   "platform_processes": 3,
