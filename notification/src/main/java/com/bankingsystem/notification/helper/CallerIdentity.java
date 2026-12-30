@@ -1,6 +1,6 @@
 package com.bankingsystem.notification.helper;
 
-import com.bankingsystem.notification.exception.InvalidNotificationException;
+import com.bankingsystem.notification.exception.InboxNotYoursException;
 import com.bankingsystem.notification.exception.NotAuthenticatedException;
 import com.bankingsystem.security.AuthenticatedCaller;
 import com.bankingsystem.security.CallerContext;
@@ -36,7 +36,7 @@ public final class CallerIdentity {
     public static void requireOwner(Long ownerCustomerId) {
         Long caller = customerId();
         if (caller == null || !caller.equals(ownerCustomerId)) {
-            throw new InvalidNotificationException("That notification belongs to someone else");
+            throw new InboxNotYoursException();
         }
     }
 }
