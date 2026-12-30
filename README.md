@@ -185,6 +185,7 @@ Sign-in takes an email address, never a username. The operator signs in on the o
 - Transfers between own accounts and to any account number, resolved by the account service. If the credit side fails, the sender is credited back and the transfer is recorded as rejected.
 - Looking an account number up is two different questions. A signed-in payer checking a payee gets the holder's name masked and the last four digits, never the account; the bank's own services ask through an endpoint that needs the internal secret and gets the account itself, because money is about to move into it. One caller asking for many numbers in a row is refused with `TOO_MANY_LOOKUPS`.
 - `Idempotency-Key` on deposit, withdraw and transfer: a retried request returns the original transaction instead of moving money twice.
+- The rule every money path here follows: the row that carries the key is written before anything moves, and a refused attempt gives the key back. A row written first is what stops a repeat crediting or debiting twice; the key handed back is what lets the customer or the teller try the same request again after a failure, instead of being answered for ever with the refusal.
 
 **Transfer controls**
 
@@ -277,7 +278,7 @@ Every movement of money is written twice, on both sides, in one entry: the treas
 | A withdrawal | `CASH-AT-BRANCH` (credited) |
 | A bill paid | `BILLERS-CLEARING` (credited) |
 
-- **The deposit is reserved, then posted.** The row is written as `PENDING` under the operator's `Idempotency-Key` before any money moves, so a repeated key can never credit twice; the account is credited; then the row and the ledger entry are committed in one transaction. If the credit fails the row is `REJECTED`; if the posting fails the credit is reversed and the row is `REJECTED`.
+- **The deposit is reserved, then posted.** The row is written as `PENDING` under the operator's `Idempotency-Key` before any money moves, so a repeated key can never credit twice; the account is credited; then the row and the ledger entry are committed in one transaction. If the credit fails the row is `REJECTED`; if the posting fails the credit is reversed and the row is `REJECTED`. A refused row is kept as the record of the attempt and gives the operator's key back, so the retry posts a new row rather than being answered with the refusal.
 - **The customer sees where the money came from.** A deposit row carries its source, the operator's reference and the operator, on the statement page, in the CSV (`Source`, `Source reference`) and on the PDF under the type, and the customer cannot reverse it.
 - **A reversal is its own operator operation.** It needs a reason, posts the opposite entry, marks the original `REVERSED`, and is refused a second time by a partial unique index on `reversal_of_id`. If the money has been spent, the account service refuses the debit and the reversal does not post.
 - **The account balance is the projection, and the ledger is the record.** The ledger's customer-side sum for an account is proven equal to the account service's balance in CI, after a real transfer, a real cheque deposit and sixteen concurrent cash deposits.

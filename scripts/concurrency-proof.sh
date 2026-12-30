@@ -90,7 +90,8 @@ account_id_of() {
 
 fund() {
     request POST /admin-service/api/v1/admin/teller/deposits "$ADMIN" \
-        "{\"accountId\":$1,\"amount\":$2,\"source\":\"CASH\",\"reference\":\"CONC-$3\",\"narration\":\"Concurrency proof\"}" > /dev/null
+        "{\"accountId\":$1,\"amount\":$2,\"source\":\"CASH\",\"reference\":\"CONC-$3\",\"narration\":\"Concurrency proof\"}" \
+        "fund-$3" > /dev/null
     [ -n "$(field data.entryNumber)" ] || { say "FAIL the funding deposit was refused: $(body)"; exit 1; }
 }
 

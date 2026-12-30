@@ -31,6 +31,7 @@ public class TellerLedger {
     public void refuse(Long transactionId) {
         transactionRepository.findById(transactionId).ifPresent(row -> {
             row.setStatus(TransactionStatus.REJECTED);
+            row.setIdempotencyKey(null);
             transactionRepository.save(row);
         });
     }

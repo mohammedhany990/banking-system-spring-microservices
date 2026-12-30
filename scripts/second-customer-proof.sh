@@ -350,7 +350,7 @@ say "--- the second customer's record and requests ---"
 probe "read the customer record" GET "/customer-service/api/v1/customers/$CID_B"
 probe "read the customer by username" GET "/customer-service/api/v1/customers/username/cipayee"
 probe "change the customer record" PUT "/customer-service/api/v1/customers/$CID_B" '{"firstName":"Not B","lastName":"Not B","username":"second-b","email":"second-b@example.com","phone":"01000000000","address":"Somewhere"}'
-probe "change the customer's language" PUT "/customer-service/api/v1/customers/$CID_B/language" '{"language":"AR"}'
+probe "change the customer's language" PUT "/customer-service/api/v1/customers/$CID_B/language" '{"language":"ar"}'
 probe "delete the customer record" DELETE "/customer-service/api/v1/customers/$CID_B"
 probe "read the ticket" GET "/customer-service/api/v1/tickets/$TICKET_B"
 probe "reply to the ticket" POST "/customer-service/api/v1/tickets/$TICKET_B/replies" '{"body":"A reply from someone else"}'
