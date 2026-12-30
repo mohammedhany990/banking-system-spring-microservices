@@ -89,10 +89,6 @@ public class CustomerService {
                 .toList();
     }
 
-    public CustomerDto getCustomerById(Long id) {
-        return getCustomerById(id, false);
-    }
-
     /**
      * @param bankWork the caller presented the bank's own credential, so the record is read for the
      *                 bank's work rather than for the customer it belongs to, as when a transfer

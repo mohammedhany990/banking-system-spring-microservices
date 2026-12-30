@@ -93,7 +93,7 @@ class CustomerServiceAccessTest {
     @Test
     void aCustomerCannotReadSomeoneElsesRecord() {
         signedInAsCustomer();
-        assertThrows(ForbiddenRequestException.class, () -> service.getCustomerById(SOMEONE_ELSE));
+        assertThrows(ForbiddenRequestException.class, () -> service.getCustomerById(SOMEONE_ELSE, false));
     }
 
     @Test
@@ -102,7 +102,7 @@ class CustomerServiceAccessTest {
         when(customerRepository.findById(CUSTOMER)).thenReturn(Optional.of(customer(CUSTOMER)));
         when(customerMapper.toDto(any())).thenReturn(dto("journey@example.com"));
 
-        assertEquals("journey@example.com", service.getCustomerById(CUSTOMER).getEmail());
+        assertEquals("journey@example.com", service.getCustomerById(CUSTOMER, false).getEmail());
     }
 
     @Test
@@ -111,7 +111,7 @@ class CustomerServiceAccessTest {
         when(customerRepository.findById(SOMEONE_ELSE)).thenReturn(Optional.of(customer(SOMEONE_ELSE)));
         when(customerMapper.toDto(any())).thenReturn(dto("someone@example.com"));
 
-        assertEquals("someone@example.com", service.getCustomerById(SOMEONE_ELSE).getEmail());
+        assertEquals("someone@example.com", service.getCustomerById(SOMEONE_ELSE, false).getEmail());
     }
 
     @Test
