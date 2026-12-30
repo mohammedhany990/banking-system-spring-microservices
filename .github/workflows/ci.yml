@@ -530,6 +530,9 @@ jobs:
           done
           [ "$limited" = "1" ] || { echo "FAIL 30 lookups in a row were all answered"; exit 1; }
           echo "ok   the ceiling answered 429 on lookup $attempt"
+      - name: Prove one customer cannot reach another customer's money or records
+        run: bash scripts/second-customer-proof.sh
+
       - name: Prove money enters only through the teller and every posting balances
         run: |
           set -euo pipefail
