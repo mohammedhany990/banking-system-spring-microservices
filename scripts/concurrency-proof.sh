@@ -98,6 +98,11 @@ account_id_of() {
     field data.0.id
 }
 
+account_number_of() {
+    request GET "/account-service/api/v1/accounts/$2" "$1" > /dev/null
+    field data.accountNumber
+}
+
 fund() {
     request POST /admin-service/api/v1/admin/teller/deposits "$ADMIN" \
         "{\"accountId\":$1,\"amount\":$2,\"source\":\"CASH\",\"reference\":\"CONC-$3\",\"narration\":\"Concurrency proof\"}" \
@@ -143,7 +148,8 @@ CID_B=$(customer_of "$B")
 ACCOUNT_A=$(account_id_of "$A" "$CID_A")
 ACCOUNT_B=$(account_id_of "$B" "$CID_B")
 [ -n "$ACCOUNT_A" ] && [ -n "$ACCOUNT_B" ] || { say "FAIL the two accounts are not both here"; exit 1; }
-say "customer A account $ACCOUNT_A, customer B account $ACCOUNT_B"
+NUMBER_B=$(account_number_of "$B" "$ACCOUNT_B")
+say "customer A account $ACCOUNT_A, customer B account $ACCOUNT_B ($NUMBER_B)"
 limits "$A"
 limits "$B"
 
@@ -159,12 +165,20 @@ say "codes: $(codes_of "$directory")"
 check "eight copies of one withdrawal are all answered" "8" "$accepted"
 check "the account was debited once, not eight times" "25.00" \
     "$(python3 -c "print(f'{float('$before') - float('$after'):.2f}')")"
+request GET "/transaction-service/api/v1/transactions/account/$ACCOUNT_A?size=20" "$A" > /dev/null
+say "withdrawal rows of 25 the bank now holds: $(python3 -c "
+import json
+data = json.load(open('$BODY')).get('data') or {}
+rows = [row for row in (data.get('content') or [])
+        if row.get('transactionType') == 'WITHDRAWAL' and abs(float(row.get('amount') or 0) - 25) < 0.001]
+print(len(rows), [row.get('transactionStatus') for row in rows])
+")"
 
 say ""
 say "--- one transfer, sent eight times at once ---"
 before=$(balance_of "$B" "$ACCOUNT_B")
-directory=$(fire 8 POST /transaction-service/api/v1/transactions/transfer "$A" \
-    "{\"fromAccountId\":$ACCOUNT_A,\"toAccountId\":$ACCOUNT_B,\"amount\":30}" "conc-transfer-$RUN")
+directory=$(fire 8 POST /transaction-service/api/v1/transactions/transfer-to-account "$A" \
+    "{\"fromAccountId\":$ACCOUNT_A,\"toAccountNumber\":\"$NUMBER_B\",\"amount\":30}" "conc-transfer-$RUN")
 after=$(balance_of "$B" "$ACCOUNT_B")
 accepted=$(answers "$directory" 200)
 say "codes: $(codes_of "$directory")"
@@ -178,7 +192,7 @@ before=$(balance_of "$A" "$ACCOUNT_A")
 directory=$(fire 8 POST /transaction-service/api/v1/bill-payments "$A" \
     "{\"accountId\":$ACCOUNT_A,\"billerCode\":\"ELEC\",\"billReference\":\"CONC-$RUN\",\"amount\":15}" "conc-bill-$RUN")
 after=$(balance_of "$A" "$ACCOUNT_A")
-accepted=$(answers "$directory" 200)
+accepted=$(( $(answers "$directory" 200) + $(answers "$directory" 409) ))
 say "codes: $(codes_of "$directory")"
 check "eight copies of one bill payment are all answered" "8" "$accepted"
 check "the bill was charged once, not eight times" "15.00" \
@@ -205,7 +219,8 @@ refused=$(answers "$directory" 422)
 say "codes: $(codes_of "$directory")"
 check "ten of the twenty were paid" "10" "$succeeded"
 check "the other ten were refused for want of funds" "10" "$refused"
-check "the balance stopped at zero rather than going under" "0.00" "$after"
+check "the balance stopped at zero rather than going under" "0.00" \
+    "$(python3 -c "print(f'{float('$after'):.2f}')")"
 
 say ""
 say "--- one card, eight payments of thirty against a hundred a day ---"

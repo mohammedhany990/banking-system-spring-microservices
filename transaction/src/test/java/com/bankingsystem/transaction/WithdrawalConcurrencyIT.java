@@ -43,6 +43,7 @@ import com.bankingsystem.transaction.repository.LedgerPostingRepository;
 import com.bankingsystem.transaction.repository.TransactionRepository;
 import com.bankingsystem.transaction.service.LedgerService;
 import com.bankingsystem.transaction.statement.StatementPdfService;
+import com.bankingsystem.transaction.service.TransactionReservation;
 import com.bankingsystem.transaction.service.TransactionService;
 import com.bankingsystem.transaction.service.TransferConfirmationService;
 import com.bankingsystem.transaction.service.TransferLimitService;
@@ -90,7 +91,8 @@ class WithdrawalConcurrencyIT {
         service = new TransactionService(transactions, accounts, new FakeCustomers(), new FakeNotifications(),
                 mock(TransferLimitService.class), mock(TransferConfirmationService.class),
                 mock(StatementPdfService.class), new LedgerService(entries, postings),
-                new InternalCallToken("a".repeat(40)));
+                new InternalCallToken("a".repeat(40)),
+                new TransactionReservation(transactions));
     }
 
     @AfterEach

@@ -60,6 +60,7 @@ public class TransactionService {
     private final StatementPdfService statementPdfService;
     private final LedgerService ledgerService;
     private final com.bankingsystem.security.InternalCallToken internalCallToken;
+    private final TransactionReservation transactionReservation;
 
     /** Above this, a transfer needs the code whether the customer asked for one or not. */
     @org.springframework.beans.factory.annotation.Value("${banking.transfers.confirmation-threshold:25000}")
@@ -79,7 +80,7 @@ public class TransactionService {
         }
         CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
-        Transaction transaction = saveTransaction(Transaction.builder()
+        Transaction transaction = Transaction.builder()
                 .accountId(account.getId())
                 .customerId(account.getCustomerId())
                 .amount(request.getAmount())
@@ -90,9 +91,15 @@ public class TransactionService {
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
-                .build(), idempotencyKey);
-        if (transaction.getStatus() != TransactionStatus.PENDING) {
-            return duplicateResponse(transaction);
+                .build();
+        try {
+            transaction = transactionReservation.reserve(transaction);
+        } catch (DataIntegrityViolationException raced) {
+            Transaction winner = findDuplicate(account.getCustomerId(), idempotencyKey);
+            if (winner != null) {
+                return duplicateResponse(winner);
+            }
+            throw raced;
         }
 
         AccountDto updated;
@@ -134,7 +141,7 @@ public class TransactionService {
         }
         CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
-        Transaction transaction = saveTransaction(Transaction.builder()
+        Transaction transaction = Transaction.builder()
                 .accountId(account.getId())
                 .customerId(account.getCustomerId())
                 .amount(request.getAmount())
@@ -147,9 +154,15 @@ public class TransactionService {
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
-                .build(), idempotencyKey);
-        if (transaction.getStatus() != TransactionStatus.PENDING) {
-            return duplicateResponse(transaction);
+                .build();
+        try {
+            transaction = transactionReservation.reserve(transaction);
+        } catch (DataIntegrityViolationException raced) {
+            Transaction winner = findDuplicate(account.getCustomerId(), idempotencyKey);
+            if (winner != null) {
+                return duplicateResponse(winner);
+            }
+            throw raced;
         }
 
         AccountDto updated;
@@ -191,7 +204,7 @@ public class TransactionService {
         }
         CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
-        Transaction transaction = saveTransaction(Transaction.builder()
+        Transaction transaction = Transaction.builder()
                 .accountId(account.getId())
                 .customerId(account.getCustomerId())
                 .amount(request.getAmount())
@@ -205,9 +218,15 @@ public class TransactionService {
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
-                .build(), idempotencyKey);
-        if (transaction.getStatus() != TransactionStatus.PENDING) {
-            return duplicateResponse(transaction);
+                .build();
+        try {
+            transaction = transactionReservation.reserve(transaction);
+        } catch (DataIntegrityViolationException raced) {
+            Transaction winner = findDuplicate(account.getCustomerId(), idempotencyKey);
+            if (winner != null) {
+                return duplicateResponse(winner);
+            }
+            throw raced;
         }
 
         AccountDto updated;

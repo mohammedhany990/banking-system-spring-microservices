@@ -32,6 +32,7 @@ import com.bankingsystem.transaction.dto.WithdrawRequest;
 import com.bankingsystem.transaction.repository.TransactionRepository;
 import com.bankingsystem.transaction.service.LedgerService;
 import com.bankingsystem.transaction.statement.StatementPdfService;
+import com.bankingsystem.transaction.service.TransactionReservation;
 import com.bankingsystem.transaction.service.TransactionService;
 import com.bankingsystem.transaction.service.TransferConfirmationService;
 import com.bankingsystem.transaction.service.TransferLimitService;
@@ -68,7 +69,8 @@ class WithdrawalRetryTest {
         service = new TransactionService(transactions, accounts, customers, mock(NotificationClient.class),
                 mock(TransferLimitService.class), mock(TransferConfirmationService.class),
                 mock(StatementPdfService.class), mock(LedgerService.class),
-                new InternalCallToken("a".repeat(40)));
+                new InternalCallToken("a".repeat(40)),
+                new TransactionReservation(transactions));
     }
 
     @AfterEach
