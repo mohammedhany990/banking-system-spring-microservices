@@ -81,10 +81,17 @@ probe() {
 }
 
 register() {
-    local email=$1 name=$2
-    request POST /user-service/api/v1/auth/register "" \
-        "{\"fullName\":\"$name\",\"email\":\"$email\",\"password\":\"$PASSWORD\"}" > /dev/null
-    bash scripts/verify-email.sh "$email" > /dev/null
+    local email=$1 name=$2 username=$3 code
+    code=$(request POST /user-service/api/v1/auth/register "" \
+        "{\"fullName\":\"$name\",\"username\":\"$username\",\"email\":\"$email\",\"password\":\"$PASSWORD\"}")
+    say "register $email -> $code $(body)"
+    case "$code" in
+        200|201) ;;
+        *) say "FAIL the second customer could not register"; exit 1 ;;
+    esac
+    bash scripts/verify-email.sh "$email" > /dev/null \
+        || { say "FAIL the confirmation code for $email never arrived"; exit 1; }
+    say "confirmed $email"
 }
 
 sign_in() {
@@ -154,8 +161,8 @@ fund() {
 }
 
 say "--- two customers, both real, both funded ---"
-register "second-a-$RUN@example.com" "Second A"
-register "second-b-$RUN@example.com" "Second B"
+register "second-a-$RUN@example.com" "Second A" "second-a-$RUN"
+register "second-b-$RUN@example.com" "Second B" "second-b-$RUN"
 A=$(sign_in "second-a-$RUN@example.com" "$PASSWORD")
 B=$(sign_in "second-b-$RUN@example.com" "$PASSWORD")
 ADMIN=$(sign_in admin@admin.com "$ADMIN_PASSWORD")
