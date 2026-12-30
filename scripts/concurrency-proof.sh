@@ -10,6 +10,7 @@
 # Usage: bash scripts/concurrency-proof.sh    (needs the stack up)
 
 set -euo pipefail
+trap 'echo "FAILED at line $LINENO: $BASH_COMMAND"' ERR
 
 GW=${GW:-http://localhost:8888}
 ADMIN_PASSWORD=${ADMIN_PASSWORD:-12345678}
@@ -25,19 +26,21 @@ body() { cat "$BODY"; }
 field() {
     python3 -c "
 import json,sys
-path = sys.argv[1].split('.')
 try:
     value = json.load(open('$BODY'))
+    for step in sys.argv[1].split('.'):
+        if isinstance(value, list):
+            value = value[int(step)]
+        elif isinstance(value, dict):
+            value = value.get(step)
+        else:
+            value = None
+        if value is None:
+            break
+    print('' if value is None else value)
 except Exception:
     print('')
-    raise SystemExit(0)
-for step in path:
-    if value is None:
-        print('')
-        raise SystemExit(0)
-    value = value[int(step)] if step.isdigit() else value.get(step)
-print('' if value is None else value)
-" "$1"
+" "$1" || true
 }
 
 request() {
