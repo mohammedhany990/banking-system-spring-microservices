@@ -343,7 +343,8 @@ public class LoanService {
         try {
             ApiResponse<LoanTransactionReceipt> response = transactionClient
                     .collect("loan-repayment-" + installment.getId(), request);
-            if (response == null || !response.isSuccess() || response.getData() == null) {
+            if (response == null || !response.isSuccess() || response.getData() == null
+                    || !"COMPLETED".equals(response.getData().getTransactionStatus())) {
                 throw new PaymentUnavailableException("The repayment did not go through, so nothing was taken");
             }
         } catch (FeignException.UnprocessableEntity e) {

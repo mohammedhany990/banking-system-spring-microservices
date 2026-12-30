@@ -79,31 +79,20 @@ public class TransactionService {
         }
         CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
+        AccountDto updated = debitAccount(account.getId(), request.getAmount());
+
         Transaction transaction = saveTransaction(Transaction.builder()
                 .accountId(account.getId())
                 .customerId(account.getCustomerId())
                 .amount(request.getAmount())
                 .type(TransactionType.WITHDRAWAL)
                 .direction(TransactionDirection.OUT)
-                .status(TransactionStatus.PENDING)
+                .status(TransactionStatus.COMPLETED)
                 .description(request.getDescription())
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
                 .build(), idempotencyKey);
-        if (transaction.getStatus() != TransactionStatus.PENDING) {
-            return duplicateResponse(transaction);
-        }
-
-        AccountDto updated;
-        try {
-            updated = debitAccount(account.getId(), request.getAmount());
-        } catch (RuntimeException debitFailure) {
-            markRejected(transaction);
-            throw debitFailure;
-        }
-        transaction.setStatus(TransactionStatus.COMPLETED);
-        transactionRepository.save(transaction);
 
         postLedger(LedgerEntryKind.WITHDRAWAL, transaction,
                 LedgerLeg.customer(account.getId(), request.getAmount()),
@@ -134,13 +123,15 @@ public class TransactionService {
         }
         CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
+        AccountDto updated = creditAccount(account.getId(), request.getAmount());
+
         Transaction transaction = saveTransaction(Transaction.builder()
                 .accountId(account.getId())
                 .customerId(account.getCustomerId())
                 .amount(request.getAmount())
                 .type(TransactionType.LOAN_DISBURSEMENT)
                 .direction(TransactionDirection.IN)
-                .status(TransactionStatus.PENDING)
+                .status(TransactionStatus.COMPLETED)
                 .description(describe(request, "Loan payout"))
                 .descriptionCode(request.getLoanId() == null ? null : "loan_payout")
                 .descriptionParam(request.getLoanId() == null ? null : String.valueOf(request.getLoanId()))
@@ -148,19 +139,6 @@ public class TransactionService {
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
                 .build(), idempotencyKey);
-        if (transaction.getStatus() != TransactionStatus.PENDING) {
-            return duplicateResponse(transaction);
-        }
-
-        AccountDto updated;
-        try {
-            updated = creditAccount(account.getId(), request.getAmount());
-        } catch (RuntimeException creditFailure) {
-            markRejected(transaction);
-            throw creditFailure;
-        }
-        transaction.setStatus(TransactionStatus.COMPLETED);
-        transactionRepository.save(transaction);
 
         postLedger(LedgerEntryKind.LOAN_DISBURSEMENT, transaction,
                 LedgerLeg.treasury(TreasuryAccount.LOANS_RECEIVABLE, request.getAmount()),
@@ -191,13 +169,15 @@ public class TransactionService {
         }
         CustomerDto customer = getCustomerOrThrow(account.getCustomerId());
 
+        AccountDto updated = debitAccount(account.getId(), request.getAmount());
+
         Transaction transaction = saveTransaction(Transaction.builder()
                 .accountId(account.getId())
                 .customerId(account.getCustomerId())
                 .amount(request.getAmount())
                 .type(TransactionType.LOAN_REPAYMENT)
                 .direction(TransactionDirection.OUT)
-                .status(TransactionStatus.PENDING)
+                .status(TransactionStatus.COMPLETED)
                 .description(describe(request, "Loan repayment"))
                 .descriptionCode(request.getLoanId() == null ? null : "loan_installment")
                 .descriptionParam(request.getLoanId() == null ? null : String.valueOf(request.getLoanId()))
@@ -206,19 +186,6 @@ public class TransactionService {
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
                 .build(), idempotencyKey);
-        if (transaction.getStatus() != TransactionStatus.PENDING) {
-            return duplicateResponse(transaction);
-        }
-
-        AccountDto updated;
-        try {
-            updated = debitAccount(account.getId(), request.getAmount());
-        } catch (RuntimeException debitFailure) {
-            markRejected(transaction);
-            throw debitFailure;
-        }
-        transaction.setStatus(TransactionStatus.COMPLETED);
-        transactionRepository.save(transaction);
 
         postLedger(LedgerEntryKind.LOAN_REPAYMENT, transaction,
                 LedgerLeg.customer(account.getId(), request.getAmount()),
@@ -775,6 +742,7 @@ public class TransactionService {
     /** The row that was written before the money moved, marked with the outcome. */
     private void markRejected(Transaction row) {
         row.setStatus(TransactionStatus.REJECTED);
+        row.setIdempotencyKey(null);
         transactionRepository.save(row);
     }
 
