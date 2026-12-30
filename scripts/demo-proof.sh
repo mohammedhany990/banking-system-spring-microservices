@@ -75,11 +75,11 @@ assert cards[0]['status'] == 'ACTIVE', cards[0]['status']
 print('ok   one active card ending', cards[0]['cardNumber'][-4:])
 PY
 curl -s -H "Authorization: Bearer $token" "$GATEWAY/loan-service/api/v1/loans/customer/$customer" -o loans.json
-loan=$(python3 -c "import json; l=json.load(open('loans.json'))['data']; assert len(l)==1, l; assert l[0]['status']=='ACTIVE', l[0]['status']; print(l[0]['id'])")
+loan=$(python3 -c "import json; l=json.load(open('loans.json')); assert len(l)==1, l; assert l[0]['status']=='ACTIVE', l[0]['status']; print(l[0]['id'])")
 curl -s -H "Authorization: Bearer $token" "$GATEWAY/loan-service/api/v1/loans/$loan/repayment-schedule" -o schedule.json
 python3 - <<'PY'
 import json
-rows = json.load(open('schedule.json'))['data']
+rows = json.load(open('schedule.json'))
 assert len(rows) == 24, len(rows)
 paid = [r for r in rows if r['status'] == 'PAID']
 assert len(paid) == 3, len(paid)
