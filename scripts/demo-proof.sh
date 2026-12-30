@@ -25,6 +25,18 @@ customer_of() {
 
 say "--- every service answers before anything is asserted ---"
 bash scripts/wait-for-stack.sh
+for service in user customer account transaction card loan notification admin; do
+  healthy=0
+  for attempt in $(seq 1 60); do
+    if [ "$(curl -s -o /dev/null -m 3 -w "%{http_code}" "$GATEWAY/$service/actuator/health")" = "200" ]; then
+      healthy=1
+      break
+    fi
+    sleep 3
+  done
+  [ "$healthy" = "1" ] || fail "$service never answered its health with 200"
+done
+say "ok   all eight services answer their health with 200"
 
 say "--- the demo customer signs in ---"
 token=$(token_of "$DEMO_EMAIL" "$DEMO_PASSWORD")
@@ -51,8 +63,15 @@ PY
 
 say "--- the statement covers months, not days ---"
 main_account=$(python3 -c "import json; a=json.load(open('accounts.json'))['data']; print(min(a,key=lambda x:x['id'])['id'])")
-curl -s -H "Authorization: Bearer $token" \
-  "$GATEWAY/transaction-service/api/v1/transactions/account/$main_account/statement-detail" -o statement.json
+for attempt in $(seq 1 10); do
+  curl -s -H "Authorization: Bearer $token" \
+    "$GATEWAY/transaction-service/api/v1/transactions/account/$main_account/statement-detail" -o statement.json
+  if python3 -c "import json,sys; sys.exit(0 if 'data' in json.load(open('statement.json')) else 1)" 2>/dev/null; then
+    break
+  fi
+  say "the statement answered without its rows (attempt $attempt); asking again"
+  sleep 5
+done
 python3 - <<'PY'
 import datetime, json
 data = json.load(open('statement.json'))['data']
