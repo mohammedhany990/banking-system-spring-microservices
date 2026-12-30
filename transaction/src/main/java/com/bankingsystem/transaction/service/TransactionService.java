@@ -462,14 +462,13 @@ public class TransactionService {
             log.info("The bill debit {} on account {} is already in the ledger", idempotencyKey, accountId);
             return;
         }
-        AccountDto updated = debitAccount(accountId, amount);
         Transaction bill = saveTransaction(Transaction.builder()
                 .accountId(accountId)
                 .customerId(customerId)
                 .amount(amount)
                 .type(TransactionType.BILL_PAYMENT)
                 .direction(TransactionDirection.OUT)
-                .status(TransactionStatus.COMPLETED)
+                .status(TransactionStatus.PENDING)
                 .description(description)
                 .descriptionCode(descriptionCode)
                 .descriptionParam(billerName)
@@ -477,7 +476,21 @@ public class TransactionService {
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
-                .build(), null);
+                .build(), idempotencyKey);
+        if (bill.getStatus() != TransactionStatus.PENDING) {
+            log.info("The bill debit {} on account {} was already taken", idempotencyKey, accountId);
+            return;
+        }
+
+        AccountDto updated;
+        try {
+            updated = debitAccount(accountId, amount);
+        } catch (RuntimeException debitFailure) {
+            markRejected(bill);
+            throw debitFailure;
+        }
+        bill.setStatus(TransactionStatus.COMPLETED);
+        transactionRepository.save(bill);
         postLedger(LedgerEntryKind.BILL_PAYMENT, bill,
                 LedgerLeg.customer(accountId, amount),
                 LedgerLeg.treasury(TreasuryAccount.BILLERS_CLEARING, amount));
