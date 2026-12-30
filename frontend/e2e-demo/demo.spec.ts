@@ -41,7 +41,7 @@ test('the demo customer sees a bank that has been running for months', async ({ 
   await page.getByRole('button', { name: 'English' }).click();
 
   await page.goto('/accounts');
-  await expect(page.getByRole('heading', { name: /Accounts|Your accounts/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your accounts' }).first()).toBeVisible();
   await shot(page, 'demo-03-accounts');
 
   await page.goto('/accounts/1/statement');
