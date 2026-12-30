@@ -742,6 +742,7 @@ public class TransactionService {
     /** The row that was written before the money moved, marked with the outcome. */
     private void markRejected(Transaction row) {
         row.setStatus(TransactionStatus.REJECTED);
+        row.setIdempotencyKey(null);
         transactionRepository.save(row);
     }
 
