@@ -238,7 +238,7 @@ request POST /transaction-service/api/v1/bill-payments "$B" \
     "{\"accountId\":$ACCOUNT_B,\"billerCode\":\"ELEC\",\"billReference\":\"SC-$RUN\",\"amount\":10}" > /dev/null
 BILL_B=$(field data.id)
 request POST /loan-service/api/v1/loans/apply "$B" \
-    "{\"customerId\":$CID_B,\"accountId\":$ACCOUNT_B,\"amount\":5000,\"termInMonths\":12}" > /dev/null
+    "{\"customerId\":$CID_B,\"accountId\":$ACCOUNT_B,\"amount\":7500,\"termInMonths\":12}" > /dev/null
 LOAN_ANSWER=$(body)
 request GET "/loan-service/api/v1/loans/customer/$CID_B" "$B" > /dev/null
 LOAN_B=$(field 0.id)
