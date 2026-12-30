@@ -8,6 +8,12 @@ on:
 
 env:
   ADMIN_PASSWORD: ci-operator-9F3k2Qw7
+  # The stack refuses to start without the datastore passwords, and it is right to: a value in
+  # the repository is a value everyone can read. These are for this run's throwaway stack only,
+  # which publishes nothing beyond loopback and is thrown away when the job ends.
+  DB_PASSWORD: ci-db-${{ github.run_id }}-${{ github.run_attempt }}
+  RABBITMQ_PASSWORD: ci-broker-${{ github.run_id }}-${{ github.run_attempt }}
+  REDIS_PASSWORD: ci-cache-${{ github.run_id }}-${{ github.run_attempt }}
 
 # A new push to the same ref makes the run it replaces worthless, so stop it.
 concurrency:
@@ -98,6 +104,16 @@ jobs:
     needs: [build, frontend]
     steps:
       - uses: actions/checkout@v4
+      - name: Prove the stack will not start without a datastore password
+        run: |
+          for name in DB_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD; do
+            if env -u "$name" docker compose config > /tmp/refused.txt 2>&1; then
+              echo "FAIL the stack accepted an empty $name"; exit 1
+            fi
+            grep -q "$name" /tmp/refused.txt \
+              || { echo "FAIL it refused for another reason with $name unset: $(cat /tmp/refused.txt)"; exit 1; }
+            echo "ok   the stack refuses to start without $name"
+          done
       - name: Build all images
         run: docker compose build --parallel
       - name: Seed a database that predates the migrations
@@ -108,10 +124,12 @@ jobs:
             sleep 2
           done
           bash db/migration-proof.sh
-      - name: Start the full stack with no .env, as a first run does
+      - name: Start the full stack as a first run does
         run: |
           # No JWT_SECRET, no INTERNAL_SERVICE_TOKEN and no notification token: the stack
-          # generates all three, exactly as it does on a clean checkout. The operator password is
+          # generates all three, exactly as it does on a clean checkout, and the datastore
+          # passwords come from the job's own environment because the stack will not invent them.
+          # The operator password is
           # supplied because the journey signs in as the operator, and the reset is on for this one
           # start because the database this job boots on predates the seeder and its operator row
           # carries a password nobody knows.

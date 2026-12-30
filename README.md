@@ -99,10 +99,12 @@ Requirements: Docker with the compose plugin, and enough memory for eleven JVMs 
 ```bash
 git clone https://github.com/mohammedhany990/banking-system-spring-microservices.git
 cd banking-system-spring-microservices
+cp .env.example .env
+# fill in DB_PASSWORD, RABBITMQ_PASSWORD and REDIS_PASSWORD: the stack refuses to start without them
 docker compose up --build
 ```
 
-There is no setup step and no `.env` to fill in. On the first start a `secrets-init` service generates the secrets the repository cannot ship with, the JWT signing secret, the internal service token and the token the notification service checks, writes them into the `banking-secrets` volume, and every service reads them from there. A restart keeps the same secrets, so tokens already issued stay valid.
+The only setup step is those three datastore passwords, which the stack will not invent for you: PostgreSQL, RabbitMQ and Redis each need the password before they start, so a value written here would be a value everyone can read. Everything else needs no `.env`. On the first start a `secrets-init` service generates the secrets the repository cannot ship with, the JWT signing secret, the internal service token and the token the notification service checks, writes them into the `banking-secrets` volume, and every service reads them from there. A restart keeps the same secrets, so tokens already issued stay valid.
 
 To set your own values, copy `.env.example` to `.env` and fill them in. Two rules apply to a secret you supply: shorter than 32 characters stops the stack, and a value this repository publishes (anything starting `change-me`, the old `banking-internal-dev-token`, the old dev-mode signing key) is refused outright, because a secret everyone can read lets anyone sign a token every service believes.
 
@@ -116,12 +118,13 @@ To set your own values, copy `.env.example` to `.env` and fill them in. Two rule
 | `ADMIN_PASSWORD` | The operator's password, at least 12 characters. There is no default: leave it empty and the stack generates one on first start, which you read from the `banking-secrets` volume. The password this README used to print is refused outright. |
 | `ADMIN_PASSWORD_RESET` | Off. Set it to `true` for one start to set the existing operator's password from `ADMIN_PASSWORD`, then turn it off again. |
 
+| `RABBITMQ_PASSWORD` | The broker's password. Required, for the same reason as `REDIS_PASSWORD`. |
 | `EMAIL_VERIFICATION_HASH_KEY` | Keys the hash of the six-digit code that confirms a new account's email. At least 32 characters; empty means generate one on first start. Its own secret on purpose: rotating it invalidates the codes in flight and nothing else. |
-| `REDIS_PASSWORD` | Redis, which holds the password-reset codes. |
+| `REDIS_PASSWORD` | Redis, which holds the password-reset codes. Required: the stack refuses to start while it is empty, because the cache needs the password before it starts and a value written here would be a value everyone can read. |
 | `NOTIFICATION_EMAIL_ENABLED` | `true` by default, so mail goes to Mailhog. |
 | `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailhog locally). |
 | `ALLOWED_ORIGINS` | CORS origins on the gateway. |
-| `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL credentials. |
+| `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL credentials. `DB_PASSWORD` is required, for the same reason as `REDIS_PASSWORD`. |
 
 ### Accounts you can sign in with
 
