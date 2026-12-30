@@ -550,8 +550,8 @@ jobs:
             python3 -c "import base64,json,sys; token=sys.argv[1].split('.')[1]; token+='='*(-len(token)%4); print(json.loads(base64.urlsafe_b64decode(token))['cid'])" "$1"
           }
           balance_of() {
-            curl -s -H "Authorization: Bearer $1" "$GW/account-service/api/v1/accounts/customer/$2" \
-              | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['balance'])"
+            curl -s -H "Authorization: Bearer $1" "$GW/account-service/api/v1/accounts/$2" \
+              | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['balance'])"
           }
           tx_sql() {
             docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d transaction -tAc "$1"
@@ -562,7 +562,7 @@ jobs:
           payee_customer=$(customer_of "$payee_token")
           payee_account_id=$(curl -s -H "Authorization: Bearer $payee_token" \
             "$GW/account-service/api/v1/accounts/customer/$payee_customer" \
-            | python3 -c "import sys,json;print(json.load(sys.stdin)['data'][0]['id'])")
+            | python3 -c "import sys,json; accounts=json.load(sys.stdin)['data']; print(min(accounts, key=lambda a: a['id'])['id'])")
           echo "payee account id $payee_account_id"
 
           echo "--- a customer has no way to credit his own balance ---"
@@ -590,14 +590,14 @@ jobs:
           echo "ok   a customer token is refused at the operations teller"
 
           echo "--- an operator posts a cheque, and the answer names the entry ---"
-          before=$(balance_of "$payee_token" "$payee_customer")
+          before=$(balance_of "$payee_token" "$payee_account_id")
           posted=$(curl -s -X POST "$GW/admin-service/api/v1/admin/teller/deposits" \
             -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
             -H "Idempotency-Key: ci-teller-cheque-1" \
             -d "{\"accountId\":$payee_account_id,\"amount\":250,\"source\":\"CHEQUE\",\"reference\":\"CHQ-1001\",\"narration\":\"Salary cheque paid in at the branch\"}")
           echo "$posted"
           cheque_id=$(printf '%s' "$posted" | python3 -c "import sys,json; body=json.load(sys.stdin); assert body.get('success') is True, body; d=body['data']; assert d['entryNumber'] and d['source']=='CHEQUE' and d['reference']=='CHQ-1001', d; print(d['transactionId'])")
-          after_cheque=$(balance_of "$payee_token" "$payee_customer")
+          after_cheque=$(balance_of "$payee_token" "$payee_account_id")
           python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-250) < 0.001, (before, after); print('ok   the cheque landed: from', before, 'to', after)" "$before" "$after_cheque"
 
           echo "--- the same request key does not post the cheque twice ---"
@@ -605,7 +605,7 @@ jobs:
             -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
             -H "Idempotency-Key: ci-teller-cheque-1" \
             -d "{\"accountId\":$payee_account_id,\"amount\":250,\"source\":\"CHEQUE\",\"reference\":\"CHQ-1001\"}")
-          after_repeat=$(balance_of "$payee_token" "$payee_customer")
+          after_repeat=$(balance_of "$payee_token" "$payee_account_id")
           python3 -c "import sys; a=float(sys.argv[1]); b=float(sys.argv[2]); assert abs(a-b) < 0.001, (a,b); print('ok   a repeated key left the balance at', b)" "$after_cheque" "$after_repeat"
 
           echo "--- sixteen operators post ten pounds each at the same moment ---"
@@ -620,7 +620,7 @@ jobs:
           [ "$(grep -c ':200$' concurrent.txt)" = "16" ] || { echo "FAIL not every concurrent deposit was accepted"; exit 1; }
           echo "ok   sixteen concurrent postings were all accepted"
 
-          after_cash=$(balance_of "$payee_token" "$payee_customer")
+          after_cash=$(balance_of "$payee_token" "$payee_account_id")
           python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-160) < 0.001, (before, after); print('ok   sixteen deposits of ten added exactly 160: from', before, 'to', after)" "$after_repeat" "$after_cash"
           cash_after=$(tx_sql "select coalesce(sum(case when side='DEBIT' then amount else -amount end),0) from ledger_postings where treasury_account='CASH_AT_BRANCH'")
           python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)-160) < 0.001, (before, after); print('ok   the cash account moved by exactly the same 160')" "$cash_before" "$cash_after"
@@ -673,7 +673,7 @@ jobs:
             -d '{"reason":"The cheque was returned unpaid by the issuing bank"}')
           echo "$reversed"
           printf '%s' "$reversed" | python3 -c "import sys,json; body=json.load(sys.stdin); d=body['data']; assert d['status']=='COMPLETED' and d['reversalOf']=='$cheque_id', d; print('ok   reversal posted as entry', d['entryNumber'])"
-          after_reversal=$(balance_of "$payee_token" "$payee_customer")
+          after_reversal=$(balance_of "$payee_token" "$payee_account_id")
           python3 -c "import sys; before=float(sys.argv[1]); after=float(sys.argv[2]); assert abs((after-before)+250) < 0.001, (before, after); print('ok   the 250 came back out: from', before, 'to', after)" "$after_cash" "$after_reversal"
           original_status=$(tx_sql "select status from transactions where id = $cheque_id")
           [ "$original_status" = "REVERSED" ] || { echo "FAIL the reversed deposit still reads $original_status"; exit 1; }
