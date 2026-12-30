@@ -23,6 +23,9 @@ customer_of() {
   python3 -c "import base64,json,sys; token=sys.argv[1].split('.')[1]; token+='='*(-len(token)%4); print(json.loads(base64.urlsafe_b64decode(token))['cid'])" "$1"
 }
 
+say "--- every service answers before anything is asserted ---"
+bash scripts/wait-for-stack.sh
+
 say "--- the demo customer signs in ---"
 token=$(token_of "$DEMO_EMAIL" "$DEMO_PASSWORD")
 [ -n "$token" ] || fail "the demo customer could not sign in"
