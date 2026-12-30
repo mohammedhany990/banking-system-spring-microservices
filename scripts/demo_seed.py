@@ -13,6 +13,7 @@ DEMO_EMAIL = "nour.hassan@hanybank.example"
 DEMO_PASSWORD = "Demo!Pass123"
 DEMO_PASSWORD_HASH = "$2b$10$Ia.RqsB/4YfjTMvlnCi22uidX5K1MLyNzRHUussat/Po1wr1TS/Y."
 CARD_PIN_HASH = "$2b$10$MJk/ZnS9gZOov7BM4glYa.XPnEZAZFMMyfDJn22D5HcKJFPdbQSuy"
+USER_ID_BASE = 100
 DB_ORDER = ("userdb", "customer", "bankaccount", "transaction", "card", "loan", "notification")
 
 
@@ -440,7 +441,7 @@ def build_structure(seed):
     application_id = 0
     for person in PEOPLE:
         full_name = f"{person['first']} {person['last']}"
-        seed.add("users", id=person["id"] + 1, full_name=full_name, username=person["email"],
+        seed.add("users", id=USER_ID_BASE + person["id"], full_name=full_name, username=person["email"],
                  email=person["email"], password=DEMO_PASSWORD_HASH, role="CUSTOMER",
                  customer_id=person["id"], active=True, totp_secret=None, totp_enabled=False,
                  email_verified=True)
@@ -449,21 +450,21 @@ def build_structure(seed):
                  address=f"{person['address']}, {person['city']}", active=True, status="ACTIVE",
                  status_reason=None, status_changed_by=None, status_changed_at=None,
                  preferred_language=person["language"])
-        seed.add("device_sessions", user_id=person["id"] + 1, label="Chrome on Windows",
+        seed.add("device_sessions", user_id=USER_ID_BASE + person["id"], label="Chrome on Windows",
                  client_time_zone="Africa/Cairo", ip_address="41.33.18." + str(20 + person["id"]),
                  first_seen=opened, last_seen=days_ago(1), ended=False, ended_at=None)
-        seed.add("sign_in_attempts", user_id=person["id"] + 1, username=person["email"], succeeded=True,
+        seed.add("sign_in_attempts", user_id=USER_ID_BASE + person["id"], username=person["email"], succeeded=True,
                  failure_code=None, device_label="Chrome on Windows",
                  ip_address="41.33.18." + str(20 + person["id"]), attempted_at=days_ago(1))
-        seed.add("audit_log", occurred_at=opened, user_id=person["id"] + 1, username=person["email"],
+        seed.add("audit_log", occurred_at=opened, user_id=USER_ID_BASE + person["id"], username=person["email"],
                  event_type="REGISTER", details="Account registered", details_code="account_registered",
-                 details_param=None, subject_customer_id=person["id"], subject_user_id=person["id"] + 1,
+                 details_param=None, subject_customer_id=person["id"], subject_user_id=USER_ID_BASE + person["id"],
                  reason=None, ip_address="41.33.18." + str(20 + person["id"]))
-        seed.add("audit_log", occurred_at=days_ago(1), user_id=person["id"] + 1,
+        seed.add("audit_log", occurred_at=days_ago(1), user_id=USER_ID_BASE + person["id"],
                  username=person["email"], event_type="LOGIN_SUCCESS",
                  details="Signed in from Chrome on Windows", details_code="signed_in_from",
                  details_param="Chrome on Windows", subject_customer_id=person["id"],
-                 subject_user_id=person["id"] + 1, reason=None,
+                 subject_user_id=USER_ID_BASE + person["id"], reason=None,
                  ip_address="41.33.18." + str(20 + person["id"]))
         for account in person["accounts"]:
             number = account_number(account["type"], account["id"])
@@ -491,7 +492,7 @@ def build_structure(seed):
                      details=f"Applied for a {account['type']} account",
                      details_code="account_application_submitted",
                      details_param=account["type"].lower(), reason=None, acting_username=person["email"],
-                     acting_user_id=person["id"] + 1, occurred_at=when - dt.timedelta(days=3))
+                     acting_user_id=USER_ID_BASE + person["id"], occurred_at=when - dt.timedelta(days=3))
             seed.add("account_audit_events", account_id=account["id"], customer_id=person["id"],
                      action="ACCOUNT_OPENED", details=f"Opened account {number}",
                      details_code="account_opened", details_param=number, reason=None,
@@ -505,7 +506,7 @@ def build_structure(seed):
                 seed.add("audit_log", occurred_at=FROZEN_AT, user_id=1, username=OPERATOR,
                          event_type="ACCOUNTS_FROZEN", details=f"Froze account {number}",
                          details_code="accounts_frozen", details_param=number,
-                         subject_customer_id=person["id"], subject_user_id=person["id"] + 1,
+                         subject_customer_id=person["id"], subject_user_id=USER_ID_BASE + person["id"],
                          reason="Court order received from the public prosecutor",
                          ip_address="41.33.18.4")
             if Decimal(account["opening"]) > 0:
@@ -521,7 +522,7 @@ def build_structure(seed):
     seed.add("account_audit_events", account_id=None, customer_id=8,
              action="ACCOUNT_APPLICATION_SUBMITTED", details="Applied for a SAVINGS account",
              details_code="account_application_submitted", details_param="savings", reason=None,
-             acting_username="omar.khaled@hanybank.example", acting_user_id=9,
+             acting_username="omar.khaled@hanybank.example", acting_user_id=USER_ID_BASE + 8,
              occurred_at=days_ago(2))
 
 
@@ -543,11 +544,11 @@ def build_cards(seed):
         if card["status"] == "FROZEN":
             when = frozen_old if card["id"] == 3 else days_ago(12)
             seed.add("card_audit_events", card_id=card["id"], action="FROZEN",
-                     actor_username=person["email"], actor_user_id=person["id"] + 1,
+                     actor_username=person["email"], actor_user_id=USER_ID_BASE + person["id"],
                      detail="Frozen from the app", occurred_at=when)
         if card["status"] == "CANCELLED":
             seed.add("card_audit_events", card_id=card["id"], action="CANCELLED",
-                     actor_username=person["email"], actor_user_id=person["id"] + 1,
+                     actor_username=person["email"], actor_user_id=USER_ID_BASE + person["id"],
                      detail="Replaced by a new card", occurred_at=days_ago(120))
         if card["status"] == "BLOCKED":
             seed.add("card_audit_events", card_id=card["id"], action="BLOCKED",
@@ -578,7 +579,7 @@ def build_loans(seed):
                  action="LOAN_APPLIED",
                  details=f"Applied for a loan of {text_money(loan['amount'])} EGP over {loan['term']} months",
                  details_code=None, details_param=None, details_param_2=None, reason=None,
-                 acting_username=person["email"], acting_user_id=person["id"] + 1, occurred_at=applied)
+                 acting_username=person["email"], acting_user_id=USER_ID_BASE + person["id"], occurred_at=applied)
         if loan["status"] in ("ACTIVE", "OVERDUE", "PAID") and disbursed:
             seed.loan_payout(disbursed, loan["account"], loan["customer"], loan["amount"], reference)
             seed.add("loan_audit_events", loan_id=loan["id"], customer_id=loan["customer"],
