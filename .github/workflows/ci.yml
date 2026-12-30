@@ -106,11 +106,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Prove the stack will not start without a datastore password
         run: |
-          if env -u DB_PASSWORD -u RABBITMQ_PASSWORD -u REDIS_PASSWORD docker compose config > /tmp/refused.txt 2>&1; then
-            echo "FAIL the stack accepted an empty datastore password"; exit 1
-          fi
-          grep -q "DB_PASSWORD" /tmp/refused.txt || { echo "FAIL it refused for another reason: $(cat /tmp/refused.txt)"; exit 1; }
-          echo "ok   the stack refuses to start without a datastore password"
+          for name in DB_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD; do
+            if env -u "$name" docker compose config > /tmp/refused.txt 2>&1; then
+              echo "FAIL the stack accepted an empty $name"; exit 1
+            fi
+            grep -q "$name" /tmp/refused.txt \
+              || { echo "FAIL it refused for another reason with $name unset: $(cat /tmp/refused.txt)"; exit 1; }
+            echo "ok   the stack refuses to start without $name"
+          done
       - name: Build all images
         run: docker compose build --parallel
       - name: Seed a database that predates the migrations
