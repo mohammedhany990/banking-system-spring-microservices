@@ -124,7 +124,7 @@ open_account() {
     local application number=""
     for attempt in $(seq 1 24); do
         request POST /account-service/api/v1/accounts/applications "$token" \
-            "{\"fullName\":\"Second Customer\",\"nationalId\":\"$national_id\",\"dateOfBirth\":\"1990-01-01\",\"address\":\"1 Proof Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"accountType\":\"CURRENT\"}" > /dev/null
+            "{\"fullName\":\"Second Customer\",\"nationalId\":\"$national_id\",\"dateOfBirth\":\"1990-01-04\",\"address\":\"1 Proof Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"accountType\":\"CURRENT\"}" > /dev/null
         application=$(field data.id)
         if [ -n "$application" ]; then
             request POST "/account-service/api/v1/admin/accounts/applications/$application/decision" "$ADMIN" \
@@ -145,7 +145,7 @@ open_current_account() {
     local token=$1 national_id=$2 application number=""
     for attempt in $(seq 1 12); do
         request POST /account-service/api/v1/accounts/applications "$token" \
-            "{\"fullName\":\"Second Customer\",\"nationalId\":\"$national_id\",\"dateOfBirth\":\"1990-01-01\",\"address\":\"1 Proof Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"accountType\":\"CURRENT\"}" > /dev/null
+            "{\"fullName\":\"Second Customer\",\"nationalId\":\"$national_id\",\"dateOfBirth\":\"1990-01-04\",\"address\":\"1 Proof Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"accountType\":\"CURRENT\"}" > /dev/null
         application=$(field data.id)
         if [ -n "$application" ]; then
             request POST "/account-service/api/v1/admin/accounts/applications/$application/decision" "$ADMIN" \
@@ -216,7 +216,7 @@ request POST /customer-service/api/v1/tickets "$B" \
     '{"subject":"A card that will not tap","description":"The card is refused at the gate.","category":"CARD"}' > /dev/null
 TICKET_B=$(field data.id)
 CHEQUE_B=""
-CHEQUE_ACCOUNT=$(open_current_account "$B" "2900103$(printf "%07d" $((RUN % 10000000)))" 2>/dev/null || true)
+CHEQUE_ACCOUNT=$(open_current_account "$B" "2900104$(printf "%07d" $((RUN % 10000000)))" 2>/dev/null || true)
 if [ -n "$CHEQUE_ACCOUNT" ]; then
     request POST /customer-service/api/v1/cheque-book-requests "$B" \
         "{\"accountId\":$CHEQUE_ACCOUNT,\"leaves\":25}" > /dev/null
@@ -235,7 +235,7 @@ request POST /transaction-service/api/v1/bill-payments "$B" \
     "{\"accountId\":$ACCOUNT_B,\"billerCode\":\"ELEC\",\"billReference\":\"SC-$RUN\",\"amount\":10}" > /dev/null
 BILL_B=$(field data.id)
 request POST /loan-service/api/v1/loans/apply "$B" \
-    "{\"customerId\":$CID_B,\"accountId\":$ACCOUNT_B,\"amount\":1200,\"termInMonths\":6}" > /dev/null
+    "{\"customerId\":$CID_B,\"accountId\":$ACCOUNT_B,\"amount\":5000,\"termInMonths\":12}" > /dev/null
 LOAN_B=$(field data.id)
 LOAN_ANSWER=$(body)
 if [ -n "$LOAN_B" ]; then
@@ -244,7 +244,7 @@ fi
 request GET /notification-service/api/v1/notifications/inbox "$B" > /dev/null
 NOTIFICATION_B=$(field data.0.id)
 APPLICATION_B=$(request POST /account-service/api/v1/accounts/applications "$B" \
-    "{\"fullName\":\"Second B\",\"nationalId\":\"2900104$(printf "%07d" $((RUN % 10000000)))\",\"dateOfBirth\":\"1990-01-01\",\"address\":\"2 Proof Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"accountType\":\"SAVINGS\"}" > /dev/null; field data.id)
+    "{\"fullName\":\"Second B\",\"nationalId\":\"2900104$(printf "%07d" $((RUN % 10000000)))\",\"dateOfBirth\":\"1990-01-04\",\"address\":\"2 Proof Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"accountType\":\"SAVINGS\"}" > /dev/null; field data.id)
 
 for pair in "card:$CARD_B" "beneficiary:$BENEFICIARY_B" "ticket:$TICKET_B" "cheque book:$CHEQUE_B" \
     "details change:$DETAILS_B" "scheduled transfer:$SCHEDULED_B" "standing order:$ORDER_B" \
