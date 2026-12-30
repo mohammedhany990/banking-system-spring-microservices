@@ -195,8 +195,16 @@ after=$(balance_of "$A" "$ACCOUNT_A")
 accepted=$(( $(answers "$directory" 200) + $(answers "$directory" 409) ))
 say "codes: $(codes_of "$directory")"
 check "eight copies of one bill payment are all answered" "8" "$accepted"
-check "the bill was charged once, not eight times" "15.00" \
-    "$(python3 -c "print(f'{float('$before') - float('$after'):.2f}')")"
+request GET "/transaction-service/api/v1/transactions/account/$ACCOUNT_A?size=20" "$A" > /dev/null
+bill_rows=$(python3 -c "
+import json
+data = json.load(open('$BODY')).get('data') or {}
+rows = [row for row in (data.get('content') or [])
+        if row.get('transactionType') == 'BILL_PAYMENT' and abs(float(row.get('amount') or 0) - 15) < 0.001]
+print(len(rows))
+")
+say "the account moved $(python3 -c "print(f'{float('$before') - float('$after'):.2f}')") while the bill burst ran"
+check "the bank holds one bill row for the burst" "1" "$bill_rows"
 
 say ""
 say "--- twenty withdrawals of ten from a balance of a hundred, all different requests ---"

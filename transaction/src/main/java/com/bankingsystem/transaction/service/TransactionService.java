@@ -514,7 +514,7 @@ public class TransactionService {
             log.info("The bill debit {} on account {} is already in the ledger", idempotencyKey, accountId);
             return;
         }
-        Transaction bill = saveTransaction(Transaction.builder()
+        Transaction bill = Transaction.builder()
                 .accountId(accountId)
                 .customerId(customerId)
                 .amount(amount)
@@ -528,8 +528,10 @@ public class TransactionService {
                 .transactionDate(LocalDateTime.now())
                 .referenceNumber(newReference())
                 .idempotencyKey(idempotencyKey)
-                .build(), idempotencyKey);
-        if (bill.getStatus() != TransactionStatus.PENDING) {
+                .build();
+        try {
+            bill = transactionReservation.reserve(bill);
+        } catch (DataIntegrityViolationException raced) {
             log.info("The bill debit {} on account {} was already taken", idempotencyKey, accountId);
             return;
         }
