@@ -236,15 +236,16 @@ request POST /transaction-service/api/v1/bill-payments "$B" \
 BILL_B=$(field data.id)
 request POST /loan-service/api/v1/loans/apply "$B" \
     "{\"customerId\":$CID_B,\"accountId\":$ACCOUNT_B,\"amount\":5000,\"termInMonths\":12}" > /dev/null
-LOAN_B=$(field data.id)
 LOAN_ANSWER=$(body)
+request GET "/loan-service/api/v1/loans/customer/$CID_B" "$B" > /dev/null
+LOAN_B=$(field data.0.id)
 if [ -n "$LOAN_B" ]; then
     request PUT "/loan-service/api/v1/loans/$LOAN_B/approve" "$ADMIN" > /dev/null || true
 fi
 request GET /notification-service/api/v1/notifications/inbox "$B" > /dev/null
 NOTIFICATION_B=$(field data.0.id)
 APPLICATION_B=$(request POST /account-service/api/v1/accounts/applications "$B" \
-    "{\"fullName\":\"Second B\",\"nationalId\":\"2900104$(printf "%07d" $((RUN % 10000000)))\",\"dateOfBirth\":\"1990-01-04\",\"address\":\"2 Proof Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"accountType\":\"SAVINGS\"}" > /dev/null; field data.id)
+    "{\"fullName\":\"Second B\",\"nationalId\":\"2900104$(printf "%07d" $((RUN % 10000000)))\",\"dateOfBirth\":\"1990-01-04\",\"address\":\"2 Proof Street\",\"city\":\"Cairo\",\"contactPhone\":\"01000000000\",\"accountType\":\"FIXED_DEPOSIT\"}" > /dev/null; field data.id)
 
 for pair in "card:$CARD_B" "beneficiary:$BENEFICIARY_B" "ticket:$TICKET_B" "cheque book:$CHEQUE_B" \
     "details change:$DETAILS_B" "scheduled transfer:$SCHEDULED_B" "standing order:$ORDER_B" \
