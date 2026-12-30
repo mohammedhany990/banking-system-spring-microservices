@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.customer.client.AccountClient;
+import feign.FeignException;
 import com.bankingsystem.customer.dto.AccountDto;
 import com.bankingsystem.customer.dto.ChequeBookRequestDto;
 import com.bankingsystem.customer.dto.CreateChequeBookRequest;
@@ -162,7 +163,14 @@ public class ChequeBookService {
     }
 
     private AccountDto accountOrThrow(Long accountId) {
-        ApiResponse<AccountDto> response = accountClient.getAccountById(accountId);
+        ApiResponse<AccountDto> response;
+        try {
+            response = accountClient.getAccountById(accountId);
+        } catch (FeignException.Forbidden forbidden) {
+            throw new ForbiddenRequestException("That account is not yours");
+        } catch (FeignException.NotFound missing) {
+            throw new AccountNotFoundException("Account " + accountId + " not found");
+        }
         if (response == null || response.getData() == null) {
             throw new AccountNotFoundException("Account " + accountId + " not found");
         }
