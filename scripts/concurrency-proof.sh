@@ -79,8 +79,18 @@ print(json.loads(base64.urlsafe_b64decode(token))['cid'])
 }
 
 balance_of() {
-    request GET "/account-service/api/v1/accounts/customer/$2" "$1" > /dev/null
-    field data.0.balance
+    request GET "/account-service/api/v1/accounts/$2" "$1" > /dev/null
+    field data.balance
+}
+
+limits() {
+    request PUT /transaction-service/api/v1/transfer-limits "$1" \
+        '{"dailyLimit":100000,"monthlyLimit":100000,"confirmTransfers":false}' > /dev/null
+    [ "$(field success)" = "True" ] || { say "FAIL the proof could not set the customer's own ceilings: $(body)"; exit 1; }
+}
+
+codes_of() {
+    cut -d: -f2 "$1/codes" | sort | uniq -c | awk '{printf "%s x%s  ", $2, $1}'
 }
 
 account_id_of() {
@@ -134,57 +144,65 @@ ACCOUNT_A=$(account_id_of "$A" "$CID_A")
 ACCOUNT_B=$(account_id_of "$B" "$CID_B")
 [ -n "$ACCOUNT_A" ] && [ -n "$ACCOUNT_B" ] || { say "FAIL the two accounts are not both here"; exit 1; }
 say "customer A account $ACCOUNT_A, customer B account $ACCOUNT_B"
+limits "$A"
+limits "$B"
 
 say ""
 say "--- one withdrawal, sent eight times at once ---"
 fund "$ACCOUNT_A" 1000 "headroom-$RUN"
-before=$(balance_of "$A" "$CID_A")
+before=$(balance_of "$A" "$ACCOUNT_A")
 directory=$(fire 8 POST /transaction-service/api/v1/transactions/withdraw "$A" \
     "{\"accountId\":$ACCOUNT_A,\"amount\":25}" "conc-withdraw-$RUN")
-after=$(balance_of "$A" "$CID_A")
+after=$(balance_of "$A" "$ACCOUNT_A")
 accepted=$(answers "$directory" 200)
+say "codes: $(codes_of "$directory")"
 check "eight copies of one withdrawal are all answered" "8" "$accepted"
 check "the account was debited once, not eight times" "25.00" \
     "$(python3 -c "print(f'{float('$before') - float('$after'):.2f}')")"
 
 say ""
 say "--- one transfer, sent eight times at once ---"
-before=$(balance_of "$B" "$CID_B")
+before=$(balance_of "$B" "$ACCOUNT_B")
 directory=$(fire 8 POST /transaction-service/api/v1/transactions/transfer "$A" \
     "{\"fromAccountId\":$ACCOUNT_A,\"toAccountId\":$ACCOUNT_B,\"amount\":30}" "conc-transfer-$RUN")
-after=$(balance_of "$B" "$CID_B")
+after=$(balance_of "$B" "$ACCOUNT_B")
 accepted=$(answers "$directory" 200)
+say "codes: $(codes_of "$directory")"
 check "eight copies of one transfer are all answered" "8" "$accepted"
 check "the payee was credited once, not eight times" "30.00" \
     "$(python3 -c "print(f'{float('$after') - float('$before'):.2f}')")"
 
 say ""
 say "--- one bill payment, sent eight times at once ---"
-before=$(balance_of "$A" "$CID_A")
+before=$(balance_of "$A" "$ACCOUNT_A")
 directory=$(fire 8 POST /transaction-service/api/v1/bill-payments "$A" \
     "{\"accountId\":$ACCOUNT_A,\"billerCode\":\"ELEC\",\"billReference\":\"CONC-$RUN\",\"amount\":15}" "conc-bill-$RUN")
-after=$(balance_of "$A" "$CID_A")
+after=$(balance_of "$A" "$ACCOUNT_A")
 accepted=$(answers "$directory" 200)
+say "codes: $(codes_of "$directory")"
 check "eight copies of one bill payment are all answered" "8" "$accepted"
 check "the bill was charged once, not eight times" "15.00" \
     "$(python3 -c "print(f'{float('$before') - float('$after'):.2f}')")"
 
 say ""
 say "--- twenty withdrawals of ten from a balance of a hundred, all different requests ---"
-fund "$ACCOUNT_A" 100 "floor-$RUN"
-before=$(balance_of "$A" "$CID_A")
+held=$(balance_of "$B" "$ACCOUNT_B")
+fund "$ACCOUNT_B" "$(python3 -c "print(f'{100 - float('$held'):.2f}')")" "floor-$RUN"
+before=$(balance_of "$B" "$ACCOUNT_B")
+say "customer B held $held, topped up to $before"
 directory=$(mktemp -d)
 seq 1 20 | xargs -P 20 -I{} sh -c "
     code=\$(curl -s -o '$directory/{}.json' -w '%{http_code}' -X POST \
         '$GW/transaction-service/api/v1/transactions/withdraw' \
-        -H 'Authorization: Bearer $A' -H 'Content-Type: application/json' \
+        -H 'Authorization: Bearer $B' -H 'Content-Type: application/json' \
         -H 'Idempotency-Key: conc-floor-$RUN-{}' \
-        -d '{\"accountId\":$ACCOUNT_A,\"amount\":10}')
+        -d '{\"accountId\":$ACCOUNT_B,\"amount\":10}')
     echo \"{}:\$code\" >> '$directory/codes'
 "
-after=$(balance_of "$A" "$CID_A")
+after=$(balance_of "$B" "$ACCOUNT_B")
 succeeded=$(answers "$directory" 200)
 refused=$(answers "$directory" 422)
+say "codes: $(codes_of "$directory")"
 check "ten of the twenty were paid" "10" "$succeeded"
 check "the other ten were refused for want of funds" "10" "$refused"
 check "the balance stopped at zero rather than going under" "0.00" "$after"
