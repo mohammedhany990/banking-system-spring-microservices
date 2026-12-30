@@ -132,6 +132,7 @@ To set your own values, copy `.env.example` to `.env` and fill them in. Two rule
 |---|---|---|---|
 | Operator (the operations console) | `/admin/login` | `admin@admin.com` | generated on first start, or your `ADMIN_PASSWORD` |
 | Customer | `/login` | create one on `/register` | what you choose |
+| Demo customer, after the seed below | `/login` | `nour.hassan@hanybank.example` | `Demo!Pass123` |
 
 A customer signs in with their email address and password; the sign-in screen asks for nothing else.
 Registering does not sign anyone in: the account is created waiting for its address to be confirmed,
@@ -169,7 +170,25 @@ There is one seeded account, the operator: the email `admin@admin.com` and a pas
 docker compose run --rm --entrypoint cat secrets-init /run/banking-secrets/admin_password
 ```
 
-Sign-in takes an email address, never a username. The operator signs in on the operations console at `http://localhost:4200/admin/login`, not on the customer site. The user service creates the operator on first boot and never re-applies a stored password on a later boot; set `ADMIN_PASSWORD` in `.env` before the first start to choose the password yourself, or `ADMIN_PASSWORD_RESET=true` for one start to change an existing one. No customer is seeded; register one from the app and open an account.
+Sign-in takes an email address, never a username. The operator signs in on the operations console at `http://localhost:4200/admin/login`, not on the customer site. The user service creates the operator on first boot and never re-applies a stored password on a later boot; set `ADMIN_PASSWORD` in `.env` before the first start to choose the password yourself, or `ADMIN_PASSWORD_RESET=true` for one start to change an existing one. No customer is seeded by the stack itself; register one from the app and open an account, or run the demo seed below to get a bank that already has seven months of history in it.
+
+## Demo dataset
+
+A fresh clone shows an empty bank until somebody registers. The demo seed fills it with the state of a bank that has been open for seven months: nine customers with Egyptian names, twenty accounts, seven months of salary, rent, bills, card spending, ATM withdrawals, transfers and loan installments, twelve cards across every state, seven loans from pending to paid, standing orders, beneficiaries, service requests, notifications, and an audit trail of the approvals and the freeze an operator would recognise.
+
+The figures are fixed rather than random: the same amounts on the same days of every month, so the screenshots in this README are what the seed produces. Dates hang off the day you run it, so the history always ends today and the next salary is always ahead.
+
+| | |
+|---|---|
+| Seed a stack that has no customers | `bash scripts/demo-seed.sh` |
+| Wipe every customer and seed again | `bash scripts/demo-reset.sh` |
+| Prove the seeded state through the API | `bash scripts/demo-proof.sh` |
+
+`demo-reset.sh` deletes every customer, account, card, loan, movement, notice and audit row the stack holds and then writes the demo set, so whatever a run of the end-to-end journey left behind is gone. It leaves the operator, the loan products and the schema alone. The `e2e-smoke` job runs it after the journey and photographs the result, which is where the screenshots below come from.
+
+The demo customer is Nour Hassan Elsayed, a software engineer in Nasr City: a current account his salary lands in on the 25th, a savings account he moves money into every month, one personal loan three installments in, one debit card, and rent, bills and groceries going out between. Sign in as `nour.hassan@hanybank.example` with `Demo!Pass123`.
+
+The dataset also holds the work an operator should find waiting: a savings account application from Omar Khaled, a pending loan application from Fatma Ali Elgendy, an account frozen under a court order (Sara Tarek, whose card is frozen with it), a loan overdue by one installment, a blocked card, an expired card and a cancelled one. Every movement is posted twice in the ledger the same way the services post it, so the treasury figures and the balances agree.
 
 ## Features
 

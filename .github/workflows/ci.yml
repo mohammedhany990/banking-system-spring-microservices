@@ -1033,6 +1033,24 @@ jobs:
           docker compose logs --tail=60 transaction loan | grep -E "Successfully validated|Schema .* is up to date|Migrating schema" || true
           echo "ok   both services started again against a database that already holds their history"
 
+      - name: Put the demo dataset on the stack
+        run: bash scripts/demo-reset.sh
+
+      - name: Prove the demo dataset through the API
+        run: bash scripts/demo-proof.sh
+
+      - name: Photograph the demo dataset
+        working-directory: frontend
+        run: npx playwright test --config playwright.demo.config.ts
+
+      - name: Upload demo screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-screenshots
+          path: frontend/e2e-demo/screenshots/
+          retention-days: 14
+
       - name: Upload journey screenshots
         if: always()
         uses: actions/upload-artifact@v4
