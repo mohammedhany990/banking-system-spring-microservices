@@ -1030,3 +1030,16 @@ jobs:
           docker compose logs --tail=250
           echo "--- card, account and customer services, errors only ---"
           docker compose logs --tail=2000 card account customer user loan transaction admin notification | grep -iE "error|exception|caused by|transfer code" | tail -80 || true
+      - name: Put the demo bank in place and photograph it
+        env:
+          DEMO_SHOTS: '1'
+        run: |
+          bash scripts/demo-reset.sh
+          cd frontend && npx playwright test e2e/demo-shots.spec.ts
+      - name: Upload the demo screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-screenshots
+          path: frontend/e2e/screenshots/demo-*.png
+          if-no-files-found: error
