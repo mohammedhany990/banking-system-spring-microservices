@@ -241,7 +241,7 @@ request POST /loan-service/api/v1/loans/apply "$B" \
     "{\"customerId\":$CID_B,\"accountId\":$ACCOUNT_B,\"amount\":5000,\"termInMonths\":12}" > /dev/null
 LOAN_ANSWER=$(body)
 request GET "/loan-service/api/v1/loans/customer/$CID_B" "$B" > /dev/null
-LOAN_B=$(field data.0.id)
+LOAN_B=$(field 0.id)
 if [ -n "$LOAN_B" ]; then
     request PUT "/loan-service/api/v1/loans/$LOAN_B/approve" "$ADMIN" > /dev/null || true
 fi
