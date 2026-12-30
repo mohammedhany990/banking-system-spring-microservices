@@ -28,6 +28,7 @@ public class AccountDto {
     private AccountType accountType;
 
     private boolean active;
+    private String deactivatedBy;
 
     private String openingStatus;
 
