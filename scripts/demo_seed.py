@@ -169,7 +169,7 @@ class Seed:
         self.post(
             when, "TELLER_DEPOSIT", account, customer, amount, "IN", "DEPOSIT",
             narration or f"Deposit from {payer}",
-            code=code, param=text_money(amount),
+            code=None if narration else code, param=None if narration else text_money(amount),
             deposit_source=source, source_ref=reference or self.reference(payer.split()[0].upper()[:4]),
             operator=operator,
             treasury=(treasury, "DEBIT"),
@@ -200,15 +200,15 @@ class Seed:
                 {
                     "account_id": source, "customer_id": sender_customer, "when": when,
                     "amount": money(amount), "type": "TRANSFER", "direction": "OUT",
-                    "description": narration, "code": "transfer_to",
-                    "param": external or None, "param2": None, "related": target,
+                    "description": narration, "code": None,
+                    "param": None, "param2": None, "related": target,
                     "counterparty": external, "reference": reference, "key": self.key("transfer"),
                     "deposit_source": None, "source_ref": None, "operator": None,
                 },
             ] + ([{
                 "account_id": target, "customer_id": receiver_customer, "when": when,
                 "amount": money(amount), "type": "TRANSFER", "direction": "IN",
-                "description": narration, "code": "transfer_to",
+                "description": f"Transfer from account {account_number_of(source)}", "code": None,
                 "param": None, "param2": None, "related": source,
                 "counterparty": None, "reference": reference, "key": None,
                 "deposit_source": None, "source_ref": None, "operator": None,
@@ -840,6 +840,14 @@ def stopped(account, when):
 def card_stopped(card, when):
     return (card["id"] == FROZEN_CARD and when > FROZEN_AT) or (
         card["id"] == BLOCKED_CARD and when > BLOCKED_AT)
+
+
+def account_number_of(account_id):
+    for person in PEOPLE:
+        for account in person["accounts"]:
+            if account["id"] == account_id:
+                return account_number(account["type"], account_id)
+    raise SystemExit(f"no account {account_id}")
 
 
 def owner_of(account_id):
