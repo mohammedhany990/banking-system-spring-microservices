@@ -801,6 +801,11 @@ jobs:
         env:
           BASE_URL: http://localhost:4200
         run: npx playwright test
+      - name: Say which loan applications the operations screen is showing
+        if: always()
+        run: |
+          docker compose exec -T postgres psql -U "${DB_USERNAME:-banking}" -d loan -tAc \
+            "select id, customer_id, amount, status from loans order by id" || true
       - name: Prove trace ids reach the logs
         run: |
           ok=0

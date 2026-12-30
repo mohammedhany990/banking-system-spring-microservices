@@ -381,6 +381,12 @@ answer = json.load(open('$BODY'))
 rows = answer if isinstance(answer, list) else (answer.get('data') or [])
 print(len([row for row in rows if isinstance(row, dict) and str(row.get('id')) == '$LOAN_B']))
 " 2>/dev/null || echo unknown)
+    say "pending loan applications the operations screen will show: $(python3 -c "
+import json
+answer = json.load(open('$BODY'))
+rows = answer if isinstance(answer, list) else (answer.get('data') or [])
+print([(row.get('id'), row.get('amount'), row.get('customerId')) for row in rows if isinstance(row, dict)])
+" 2>/dev/null || echo unknown)"
     if [ "$still_pending" = "0" ]; then
         say "no loan application of the sweep is left pending for the operations screen"
     else
