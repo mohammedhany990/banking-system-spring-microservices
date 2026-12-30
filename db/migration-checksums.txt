@@ -1,3 +1,4 @@
+1ee67cea5648507383770067a3c2765479c76fa10c5dc6c402ed652efd008a7e  ./account/src/main/resources/db/migration/V10__account_frozen_by_bank.sql
 858db2f02c1d796d942ee892ea922d702cd8c355e96f1dbf5482c1a3fd66bb9d  ./account/src/main/resources/db/migration/V1__baseline.sql
 47aca1a0ddc0f21db87f3e9c0fa3edff9dd0c6e9b5f5d30acaf407e7b09d17b6  ./account/src/main/resources/db/migration/V3__account_number_and_iban.sql
 570f775e1f78017a6eb71b1e9747202c2abcc6eb506b13bfe22c90df3b0d56b3  ./account/src/main/resources/db/migration/V4__rename_bank_accounts_table.sql

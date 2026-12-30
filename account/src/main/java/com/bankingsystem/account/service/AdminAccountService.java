@@ -110,6 +110,7 @@ public class AdminAccountService {
         }
         for (Account account : accounts) {
             account.setActive(active);
+            account.setDeactivatedBy(active ? null : AccountService.BANK_DEACTIVATION);
             accountRepository.save(account);
             accountAuditTrail.record(account.getId(), customerId, action,
                     detailsPrefix + account.getAccountNumber(), detailsCode, account.getAccountNumber(), reason);

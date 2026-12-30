@@ -208,7 +208,7 @@ jobs:
 
           highest=$(DB "select max(version::int) from flyway_schema_history where success")
           echo "highest applied migration in the account database: V$highest"
-          [ "$highest" = "9" ] || { echo "FAIL the account database is at V$highest, not V9"; exit 1; }
+          [ "$highest" = "10" ] || { echo "FAIL the account database is at V$highest, not V10"; exit 1; }
           echo "ok   the account database has applied V9"
 
           for check in \
