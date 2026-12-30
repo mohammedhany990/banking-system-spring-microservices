@@ -11,6 +11,7 @@ export interface Account {
   balance: number;
   accountType: string;
   active: boolean;
+  deactivatedBy?: string;
   openingStatus?: string;
   decisionReason?: string;
 }

@@ -89,8 +89,8 @@ public class AccountService {
         CallerIdentity.requireOwnership(existingAccount.getCustomerId());
 
         if (dto.getAccountType() != null && dto.getAccountType() != existingAccount.getAccountType()) {
-            CallerIdentity.requireBankWork();
-            existingAccount.setAccountType(dto.getAccountType());
+            throw new InvalidAccountOperationException(
+                    "The type of an account is set when it is opened. Ask the bank for the account you need");
         }
         Account updatedAccount = bankAccountRepository.save(existingAccount);
 

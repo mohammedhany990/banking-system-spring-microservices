@@ -56,7 +56,13 @@ import { NoticeComponent } from '../../core/notice.component';
         <div class="muted small-text" *ngIf="a.iban">{{ 'accounts.iban' | t }}: <span class="num">{{ a.iban | acctNo:true }}</span></div>
       </div>
       <div class="row-actions">
-        <button type="button" class="state-toggle" [class.off]="!a.active" (click)="toggle(a)">
+        <span class="state-toggle frozen" *ngIf="!a.active && a.deactivatedBy === 'BANK'">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="state">{{ 'accounts.inactive' | t }}</span>
+          <span class="action">{{ 'accounts.frozenByBank' | t }}</span>
+        </span>
+        <button type="button" class="state-toggle" *ngIf="a.active || a.deactivatedBy !== 'BANK'"
+                [class.off]="!a.active" (click)="toggle(a)">
           <span class="dot" aria-hidden="true"></span>
           <span class="state">{{ (a.active ? 'accounts.active' : 'accounts.inactive') | t }}</span>
           <span class="action">{{ (a.active ? 'accounts.deactivate' : 'accounts.activate') | t }}</span>
@@ -72,6 +78,7 @@ import { NoticeComponent } from '../../core/notice.component';
       border-radius: 999px; padding: 5px 12px; font-size: .78rem; font-weight: 650; cursor: pointer;
     }
     .state-toggle.off { background: var(--danger-soft); color: var(--danger-text); }
+    .state-toggle.frozen { cursor: default; }
     .state-toggle .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
     .state-toggle .action { color: var(--muted); font-weight: 600; }
     .state-toggle .action::before { content: '·'; margin-inline-end: 6px; }
