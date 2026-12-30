@@ -533,6 +533,9 @@ jobs:
       - name: Prove one customer cannot reach another customer's money or records
         run: bash scripts/second-customer-proof.sh
 
+      - name: Prove the same request sent many times at once moves the money once
+        run: bash scripts/concurrency-proof.sh
+
       - name: Prove money enters only through the teller and every posting balances
         run: |
           set -euo pipefail
