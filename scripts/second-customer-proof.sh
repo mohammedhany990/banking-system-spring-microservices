@@ -371,6 +371,25 @@ else
 fi
 
 say ""
+say "--- the sweep leaves the operations screens as it found them ---"
+if [ -n "$LOAN_B" ]; then
+    request PUT "/loan-service/api/v1/loans/$LOAN_B/reject" "$ADMIN" > /dev/null || true
+    request GET "/loan-service/api/v1/loans/status/PENDING" "$ADMIN" > /dev/null
+    still_pending=$(python3 -c "
+import json
+answer = json.load(open('$BODY'))
+rows = answer if isinstance(answer, list) else (answer.get('data') or [])
+print(len([row for row in rows if isinstance(row, dict) and str(row.get('id')) == '$LOAN_B']))
+" 2>/dev/null || echo unknown)
+    if [ "$still_pending" = "0" ]; then
+        say "no loan application of the sweep is left pending for the operations screen"
+    else
+        say "FAIL the sweep left loan $LOAN_B pending on the operations screen"
+        FAILURES=$((FAILURES + 1))
+    fi
+fi
+
+say ""
 if [ "$FAILURES" -ne 0 ]; then
     say "FAIL $FAILURES of $CHECKED checks answered to the wrong customer"
     exit 1
