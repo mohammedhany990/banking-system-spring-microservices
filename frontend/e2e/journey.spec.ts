@@ -1630,7 +1630,7 @@ test('complete banking journey', async ({ page }) => {
   const pendingRow = page.locator('.request', { hasText: '5,000.00' });
   await expect(pendingRow).toBeVisible();
   await pendingRow.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText('No applications in this state.')).toBeVisible();
+  await expect(pendingRow).toHaveCount(0);
   await page.goto('/admin/audit');
   await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
   await expect(page.locator('.table tbody tr').first()).toBeVisible();

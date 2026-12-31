@@ -9,9 +9,8 @@ import { LabelPipe } from '../core/label.pipe';
 import { errorKey } from '../core/api-error';
 import { NoticeComponent } from '../core/notice.component';
 
-type LoanApplicationFilter = 'PENDING' | 'APPROVED' | 'REJECTED';
+type LoanApplicationFilter = 'PENDING' | 'ACTIVE' | 'REJECTED';
 
-/** Loan applications. Rejection needs a reason; approval may include one. */
 @Component({
   selector: 'app-admin-loans',
   standalone: true,
@@ -22,7 +21,7 @@ type LoanApplicationFilter = 'PENDING' | 'APPROVED' | 'REJECTED';
     <div class="loan-filters" role="group" [attr.aria-label]="'adm.loans.filterLabel' | t">
       <span class="muted" aria-hidden="true">{{ 'adm.loans.filterLabel' | t }}</span>
       <button type="button" class="action" [class.filter-active]="applicationFilter === 'PENDING'" [attr.aria-pressed]="applicationFilter === 'PENDING'" (click)="setApplicationFilter('PENDING')">{{ 'adm.loans.pending' | t }}</button>
-      <button type="button" class="action" [class.filter-active]="applicationFilter === 'APPROVED'" [attr.aria-pressed]="applicationFilter === 'APPROVED'" (click)="setApplicationFilter('APPROVED')">{{ 'adm.loans.approved' | t }}</button>
+      <button type="button" class="action" [class.filter-active]="applicationFilter === 'ACTIVE'" [attr.aria-pressed]="applicationFilter === 'ACTIVE'" (click)="setApplicationFilter('ACTIVE')">{{ 'adm.loans.approved' | t }}</button>
       <button type="button" class="action" [class.filter-active]="applicationFilter === 'REJECTED'" [attr.aria-pressed]="applicationFilter === 'REJECTED'" (click)="setApplicationFilter('REJECTED')">{{ 'adm.loans.rejected' | t }}</button>
     </div>
     <div *ngFor="let l of loans" class="request">

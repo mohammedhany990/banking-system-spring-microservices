@@ -169,10 +169,11 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   const approvedList = page.waitForRequest(request => {
     const url = new URL(request.url());
     return request.method() === 'GET' && url.pathname.endsWith('/admin/loans')
-      && url.searchParams.get('status') === 'APPROVED';
+      && url.searchParams.get('status') === 'ACTIVE';
   });
   await loanFilters.getByRole('button', { name: 'Approved' }).click();
   await approvedList;
+  await expect(loanFilters.getByRole('button', { name: 'Approved' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.request', { hasText: CUSTOMER.fullName })).toHaveCount(0);
   const pendingList = page.waitForRequest(request => {
     const url = new URL(request.url());

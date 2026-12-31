@@ -15,6 +15,5 @@ public class LoanDecisionRequest {
     @NotNull
     private Boolean approved;
 
-    /** Optional for approval; required when the administrator rejects the application. */
     private String reason;
 }
