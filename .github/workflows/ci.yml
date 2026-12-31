@@ -110,6 +110,50 @@ jobs:
     needs: [build, frontend]
     steps:
       - uses: actions/checkout@v4
+      - name: Verify the environment preflight
+        run: |
+          set -euo pipefail
+          bad_env=$(mktemp)
+          good_env=$(mktemp)
+          bad_output=$(mktemp)
+          bad_error=$(mktemp)
+          printf '%s\n' \
+            'DB_PASSWORD=' \
+            'RABBITMQ_PASSWORD=' \
+            'REDIS_PASSWORD=' \
+            'ADMIN_PASSWORD=12345678' \
+            'JWT_SECRET=change-me' \
+            'INTERNAL_SERVICE_TOKEN=too-short' \
+            'EMAIL_VERIFICATION_HASH_KEY=short' > "$bad_env"
+          if env -u ADMIN_PASSWORD -u DB_PASSWORD -u RABBITMQ_PASSWORD -u REDIS_PASSWORD \
+            scripts/check-env.sh "$bad_env" > "$bad_output" 2> "$bad_error"; then
+            echo "FAIL the preflight accepted invalid values"
+            exit 1
+          fi
+          cat "$bad_output"
+          [ ! -s "$bad_error" ] || { echo "FAIL the preflight wrote diagnostics to stderr"; cat "$bad_error"; exit 1; }
+          for expected in \
+            'DB_PASSWORD is empty.' \
+            'RABBITMQ_PASSWORD is empty.' \
+            'REDIS_PASSWORD is empty.' \
+            'ADMIN_PASSWORD is 12345678' \
+            'JWT_SECRET uses a value this repository publishes' \
+            'JWT_SECRET is shorter than 32 characters' \
+            'INTERNAL_SERVICE_TOKEN is shorter than 32 characters' \
+            'EMAIL_VERIFICATION_HASH_KEY is shorter than 32 characters'; do
+            grep -Fq "$expected" "$bad_output" || { echo "FAIL missing preflight diagnostic: $expected"; exit 1; }
+          done
+          printf '%s\n' \
+            'DB_PASSWORD=ci-db-good-0123456789' \
+            'RABBITMQ_PASSWORD=ci-broker-good-0123456789' \
+            'REDIS_PASSWORD=ci-cache-good-0123456789' \
+            'ADMIN_PASSWORD=ci-operator-9F3k2Qw7' \
+            'JWT_SECRET=ci-valid-jwt-secret-0123456789abcdef' \
+            'INTERNAL_SERVICE_TOKEN=ci-valid-internal-token-0123456789' > "$good_env"
+          env -u ADMIN_PASSWORD -u DB_PASSWORD -u RABBITMQ_PASSWORD -u REDIS_PASSWORD \
+            scripts/check-env.sh "$good_env"
+          scripts/check-env.sh
+          rm -f "$bad_env" "$good_env" "$bad_output" "$bad_error"
       - name: Prove the stack will not start without a datastore password
         run: |
           for name in DB_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD; do

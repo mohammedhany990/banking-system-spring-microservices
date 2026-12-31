@@ -96,17 +96,20 @@ and a rejected body adds one entry per field, so the client can put a message un
 
 Requirements: Docker with the compose plugin, and enough memory for eleven JVMs plus PostgreSQL, Redis and RabbitMQ. That is several gigabytes free; a laptop that is already running other containers will struggle.
 
+Before the first start, copy `.env.example` to `.env` and set `DB_PASSWORD`, `RABBITMQ_PASSWORD` and `REDIS_PASSWORD`.
+
 ```bash
 git clone https://github.com/mohammedhany990/banking-system-spring-microservices.git
 cd banking-system-spring-microservices
 cp .env.example .env
-# fill in DB_PASSWORD, RABBITMQ_PASSWORD and REDIS_PASSWORD: the stack refuses to start without them
-docker compose up --build
+bash scripts/check-env.sh && docker compose up --build
 ```
 
-The only setup step is those three datastore passwords, which the stack will not invent for you: PostgreSQL, RabbitMQ and Redis each need the password before they start, so a value written here would be a value everyone can read. Everything else needs no `.env`. On the first start a `secrets-init` service generates the secrets the repository cannot ship with, the JWT signing secret, the internal service token and the token the notification service checks, writes them into the `banking-secrets` volume, and every service reads them from there. A restart keeps the same secrets, so tokens already issued stay valid.
+`check-env.sh` runs before Docker starts. It prints every missing datastore password, repository-published secret, and supplied secret shorter than 32 characters, then stops before the stack starts if it finds a problem. Set `ADMIN_PASSWORD` to a value you choose; `12345678` is refused. If you leave it empty, the stack generates a password and stores it in the `banking-secrets` volume. Retrieve it with the command shown below.
 
-To set your own values, copy `.env.example` to `.env` and fill them in. Two rules apply to a secret you supply: shorter than 32 characters stops the stack, and a value this repository publishes (anything starting `change-me`, the old `banking-internal-dev-token`, the old dev-mode signing key) is refused outright, because a secret everyone can read lets anyone sign a token every service believes.
+The three datastore passwords are required: PostgreSQL, RabbitMQ and Redis each need a password before they start, so the repository cannot provide one. Everything else needs no `.env` value. On the first start a `secrets-init` service generates the secrets the repository cannot ship with, the JWT signing secret, the internal service token, the token the notification service checks, the authenticator encryption key, and the email-verification hash key. It writes them into the `banking-secrets` volume, and every service reads them from there. A restart keeps the same secrets, so tokens already issued stay valid.
+
+To set your own values, copy `.env.example` to `.env` and fill them in. Supplied security secrets must be at least 32 characters. The stack refuses values this repository publishes: anything starting `change-me` or `banking-dev-mode-insecure-`, and the old `banking-internal-dev-token` and `local-internal-notification-token` values.
 
 | Variable | What it does |
 |---|---|
@@ -115,7 +118,7 @@ To set your own values, copy `.env.example` to `.env` and fill them in. Two rule
 | `INTERNAL_NOTIFICATION_TOKEN` | The secret a service presents when it asks the notification service to send an email. Empty means generate one. |
 | `TOTP_SECRET_KEY` | Encrypts the authenticator setup keys the user service stores. At least 32 characters; empty means generate one on first start, and changing it makes the enrolments already stored unreadable. |
 | `ADMIN_USERNAME` / `ADMIN_EMAIL` | The operator's login. An operator that already exists is moved to this login on boot; its password is never touched. |
-| `ADMIN_PASSWORD` | The operator's password, at least 12 characters. There is no default: leave it empty and the stack generates one on first start, which you read from the `banking-secrets` volume. The password this README used to print is refused outright. |
+| `ADMIN_PASSWORD` | The operator's password. Set a value you choose; `12345678` is refused. Leave it empty to generate one on first start, then retrieve it from the `banking-secrets` volume with the command below. |
 | `ADMIN_PASSWORD_RESET` | Off. Set it to `true` for one start to set the existing operator's password from `ADMIN_PASSWORD`, then turn it off again. |
 
 | `RABBITMQ_PASSWORD` | The broker's password. Required, for the same reason as `REDIS_PASSWORD`. |
@@ -140,12 +143,7 @@ the code lands in Mailhog at http://localhost:8025, and the confirmation screen 
 session. Until then a sign-in with the right password is refused with `EMAIL_NOT_VERIFIED`.
 There is no username to remember, and no separate username field on the registration form.
 
-The operator account is created by the user service on first boot, and there is no default password
-for it: the stack generates one unless `ADMIN_PASSWORD` says otherwise, and an operator that already
-exists keeps the password it has. The password is never re-applied on boot, so changing it in the app
-is not silently undone at the next restart. Set `ADMIN_PASSWORD_RESET=true` for a single start if you
-need to set it from `.env`. Change `ADMIN_USERNAME` and `ADMIN_EMAIL` to move the login; the account
-is moved rather than a second operator appearing beside it.
+The operator account is created by the user service on first boot. Set `ADMIN_PASSWORD` in `.env` to a password you choose; `12345678`, which the repository published, is refused. If `ADMIN_PASSWORD` is empty, the stack generates a password and stores it in the `banking-secrets` volume; retrieve it with the command below. An operator that already exists keeps its password, and the value is never re-applied on later boots. Set `ADMIN_PASSWORD_RESET=true` for one start if you need to change an existing password. Change `ADMIN_USERNAME` and `ADMIN_EMAIL` to move the login; the account is moved rather than a second operator appearing beside it.
 
 Only three things answer on your machine: the app on 4200, the gateway on 8888, and the infrastructure on loopback addresses (`127.0.0.1`) so a database client can reach Postgres and nothing on the network can. The eight services publish no host ports at all; they are reachable by container name inside the compose network.
 
@@ -355,7 +353,7 @@ Every log line carries the service name, trace id and span id. The browser start
 Zipkin is behind an opt-in compose profile and does not start by default:
 
 ```bash
-TRACING_EXPORT=true docker compose --profile tracing up -d
+bash scripts/check-env.sh && TRACING_EXPORT=true docker compose --profile tracing up -d
 # then open http://localhost:9411
 ```
 
@@ -373,7 +371,7 @@ Two endpoints describe the inside of the bank: the generated API documentation (
 To reach Swagger while working locally, start the gateway with the documentation switched on:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.developer.yml up -d api-gateway
+bash scripts/check-env.sh && docker compose -f docker-compose.yml -f docker-compose.developer.yml up -d api-gateway
 ```
 
 That override file adds the two variables to the gateway and changes nothing else. A browser can then open the gateway path, for example `http://localhost:8888/account-service/swagger-ui/index.html`. Without it the answer is 404: the services publish no port of their own, so the gateway is the only way in and it is shut.
