@@ -166,6 +166,30 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   const frozen = (await frozenAccounts.json()).data.every((a: { active: boolean }) => a.active === false);
   expect(frozen).toBeTruthy();
 
+  // Suspending a sign-in uses the typed reason in the actual PATCH body, in both UI languages.
+  await page.locator('.admin-nav a', { hasText: 'Users and roles' }).click();
+  await expect(page.getByRole('heading', { name: 'Users and roles' })).toBeVisible();
+  await page.locator('input[name="search"]').fill(CUSTOMER.email);
+  await page.getByRole('button', { name: 'Search' }).click();
+  const userRow = page.locator('tbody tr', { hasText: CUSTOMER.email });
+  await expect(userRow).toHaveCount(1);
+  await page.locator('input[name="reason"]').fill(FREEZE_REASON);
+  const suspendRequest = page.waitForRequest(request => request.url().includes('/admin-service/api/v1/admin/users/')
+    && request.url().endsWith('/status') && request.method() === 'PATCH');
+  await userRow.getByRole('button', { name: 'Suspend' }).click();
+  expect((await suspendRequest).postDataJSON()).toEqual({ active: false, reason: FREEZE_REASON });
+  await expect(userRow.getByRole('button', { name: 'Reactivate' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(page.getByRole('heading', { name: 'المستخدمون والصلاحيات' })).toBeVisible();
+  await page.locator('input[name="reason"]').fill('تم التحقق من السبب');
+  const reactivateRequest = page.waitForRequest(request => request.url().includes('/admin-service/api/v1/admin/users/')
+    && request.url().endsWith('/status') && request.method() === 'PATCH');
+  await userRow.getByRole('button', { name: 'إعادة التنشيط' }).click();
+  expect((await reactivateRequest).postDataJSON()).toEqual({ active: true, reason: 'تم التحقق من السبب' });
+  await expect(userRow.getByRole('button', { name: 'إيقاف' })).toBeVisible();
+  await page.getByRole('button', { name: 'English' }).click();
+
   // The audit screen has both actions, with who did it and why.
   await page.locator('.admin-nav a', { hasText: 'Audit log' }).click();
   await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
