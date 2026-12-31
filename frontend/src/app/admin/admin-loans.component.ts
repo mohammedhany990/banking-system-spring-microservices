@@ -9,7 +9,9 @@ import { LabelPipe } from '../core/label.pipe';
 import { errorKey } from '../core/api-error';
 import { NoticeComponent } from '../core/notice.component';
 
-/** Loan applications. A reason is offered but not demanded: the customer is told the outcome. */
+type LoanApplicationFilter = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** Loan applications. Rejection needs a reason; approval may include one. */
 @Component({
   selector: 'app-admin-loans',
   standalone: true,
@@ -17,13 +19,12 @@ import { NoticeComponent } from '../core/notice.component';
   template: `
   <h1>{{ 'adm.loans.title' | t }}</h1>
   <div class="panel">
-    <label>{{ 'adm.status' | t }}
-      <select [(ngModel)]="status" name="status" (ngModelChange)="load()">
-        <option value="PENDING">{{ 'adm.loans.pending' | t }}</option>
-        <option value="APPROVED">{{ 'adm.loans.approved' | t }}</option>
-        <option value="REJECTED">{{ 'adm.loans.rejected' | t }}</option>
-      </select>
-    </label>
+    <div class="loan-filters" role="group" [attr.aria-label]="'adm.loans.filterLabel' | t">
+      <span class="muted" aria-hidden="true">{{ 'adm.loans.filterLabel' | t }}</span>
+      <button type="button" class="action" [class.filter-active]="applicationFilter === 'PENDING'" [attr.aria-pressed]="applicationFilter === 'PENDING'" (click)="setApplicationFilter('PENDING')">{{ 'adm.loans.pending' | t }}</button>
+      <button type="button" class="action" [class.filter-active]="applicationFilter === 'APPROVED'" [attr.aria-pressed]="applicationFilter === 'APPROVED'" (click)="setApplicationFilter('APPROVED')">{{ 'adm.loans.approved' | t }}</button>
+      <button type="button" class="action" [class.filter-active]="applicationFilter === 'REJECTED'" [attr.aria-pressed]="applicationFilter === 'REJECTED'" (click)="setApplicationFilter('REJECTED')">{{ 'adm.loans.rejected' | t }}</button>
+    </div>
     <div *ngFor="let l of loans" class="request">
       <div class="row-between">
         <div class="loan-summary">
@@ -56,6 +57,8 @@ import { NoticeComponent } from '../core/notice.component';
     :host { display: block; }
     .request { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-top: 1px solid var(--border); }
     .request:first-of-type { border-top: none; }
+    .loan-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .loan-filters .filter-active { background: var(--accent-soft); color: var(--accent-text); }
     .loan-summary { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
     .loan-details, .loan-actions, .decision-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
     .decision-actions { gap: 8px; }
@@ -67,7 +70,7 @@ import { NoticeComponent } from '../core/notice.component';
 export class AdminLoansComponent implements OnInit {
   private admin = inject(AdminService);
 
-  status = 'PENDING';
+  applicationFilter: LoanApplicationFilter = 'PENDING';
   loans: AdminLoanApplication[] = [];
   reasons: Record<number, string> = {};
   error = '';
@@ -78,15 +81,26 @@ export class AdminLoansComponent implements OnInit {
 
   load() {
     this.error = '';
-    this.admin.loans(this.status).subscribe({
+    this.admin.loans(this.applicationFilter).subscribe({
       next: list => this.loans = list,
       error: e => this.error = errorKey(e)
     });
   }
 
+  setApplicationFilter(filter: LoanApplicationFilter) {
+    if (this.applicationFilter === filter) return;
+    this.applicationFilter = filter;
+    this.load();
+  }
+
   decide(loanId: number, approved: boolean) {
     this.error = '';
-    this.admin.decideLoan(loanId, approved, (this.reasons[loanId] || '').trim()).subscribe({
+    const reason = (this.reasons[loanId] || '').trim();
+    if (!approved && !reason) {
+      this.error = 'adm.reasonRequired';
+      return;
+    }
+    this.admin.decideLoan(loanId, approved, reason).subscribe({
       next: () => this.load(),
       error: e => this.error = errorKey(e)
     });

@@ -15,6 +15,6 @@ public class LoanDecisionRequest {
     @NotNull
     private Boolean approved;
 
-    /** Optional: a loan decision on an existing relationship does not need a paragraph. */
+    /** Optional for approval; required when the administrator rejects the application. */
     private String reason;
 }

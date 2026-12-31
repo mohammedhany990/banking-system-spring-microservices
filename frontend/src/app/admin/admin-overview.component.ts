@@ -54,7 +54,6 @@ import { NoticeComponent } from '../core/notice.component';
       </div>
       <div class="loan-actions">
         <a class="action" [routerLink]="['/admin/customers', l.customerId]">{{ 'adm.openFile' | t }}</a>
-        <button class="action" (click)="approveLoan(l.id)">{{ 'admin.approve' | t }}</button>
         <a class="action" routerLink="/admin/loans">{{ 'adm.review' | t }}</a>
       </div>
     </div>
@@ -128,11 +127,4 @@ export class AdminOverviewComponent implements OnInit {
     });
   }
 
-  approveLoan(loanId: number) {
-    this.error = '';
-    this.admin.decideLoan(loanId, true, '').subscribe({
-      next: () => this.load(),
-      error: e => this.error = errorKey(e)
-    });
-  }
 }

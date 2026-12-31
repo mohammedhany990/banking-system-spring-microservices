@@ -100,7 +100,9 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await page.locator('.admin-nav a', { hasText: 'Account applications' }).click();
   await expect(page.getByRole('heading', { name: 'Account applications' })).toBeVisible();
   const queueRow = page.locator('.application', { hasText: CUSTOMER.fullName }).first();
+  await expect(page.getByRole('combobox')).toHaveCount(0);
   await expect(queueRow).toBeVisible();
+  await expect(queueRow.getByRole('button', { name: 'Reject' })).toBeVisible();
   await expect(queueRow).toContainText(/savings/i);
   await queueRow.getByRole('button', { name: 'Start review' }).click();
   await expect(queueRow.locator('.badge')).toContainText('In review');
@@ -129,6 +131,11 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   const loanAppliedBody = await loanApplied.text();
   expect(loanApplied.status(), 'loan application: ' + loanAppliedBody).toBe(201);
   const loanId: number = JSON.parse(loanAppliedBody).id;
+  const blankRejection = await api.post(`/loan-service/api/v1/admin/loans/${loanId}/decision`, {
+    data: { approved: false, reason: '   ' },
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  expect(blankRejection.status()).toBe(400);
 
   await page.goto('/admin');
   const overviewLoanRow = page.locator('.loan-request', { hasText: CUSTOMER.fullName });
@@ -137,6 +144,8 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(overviewLoanRow).toContainText('12m');
   await expect(overviewLoanRow).toContainText('Interest rate: 21.75%');
   await expect(overviewLoanRow.locator('.stamp')).toHaveText(/\d/);
+  await expect(overviewLoanRow.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await expect(overviewLoanRow.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/admin/loans');
   const overviewFileLink = overviewLoanRow.getByRole('link', { name: 'Open file' });
   await expect(overviewFileLink).toHaveAttribute('href', `/admin/customers/${customerId}`);
   await overviewFileLink.click();
@@ -153,9 +162,34 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(loanRow.locator('.loan-date')).toHaveText(/\d/);
   const loanFileLink = loanRow.getByRole('link', { name: 'Open file' });
   await expect(loanFileLink).toHaveAttribute('href', `/admin/customers/${customerId}`);
+  const loanFilters = page.getByRole('group', { name: 'Show applications' });
+  await expect(loanFilters).toBeVisible();
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(loanFilters.getByRole('button', { name: 'Waiting for review' })).toHaveAttribute('aria-pressed', 'true');
+  const approvedList = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' && url.pathname.endsWith('/admin/loans')
+      && url.searchParams.get('status') === 'APPROVED';
+  });
+  await loanFilters.getByRole('button', { name: 'Approved' }).click();
+  await approvedList;
+  await expect(page.locator('.request', { hasText: CUSTOMER.fullName })).toHaveCount(0);
+  const pendingList = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' && url.pathname.endsWith('/admin/loans')
+      && url.searchParams.get('status') === 'PENDING';
+  });
+  await loanFilters.getByRole('button', { name: 'Waiting for review' }).click();
+  await pendingList;
+  loanRow = page.locator('.request', { hasText: CUSTOMER.fullName });
+  await expect(loanRow).toHaveCount(1);
   await page.getByRole('button', { name: 'العربية' }).click();
   await page.goto('/admin/loans');
   await expect(page.getByRole('heading', { name: 'طلبات القروض' })).toBeVisible();
+  const arabicFilters = page.getByRole('group', { name: 'عرض الطلبات' });
+  await expect(arabicFilters).toBeVisible();
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(arabicFilters.getByRole('button', { name: 'بانتظار المراجعة' })).toHaveAttribute('aria-pressed', 'true');
   const arabicLoanRow = page.locator('.request', { hasText: CUSTOMER.fullName });
   await expect(arabicLoanRow).toHaveCount(1);
   await expect(arabicLoanRow).toContainText('معدل الفائدة');
@@ -167,6 +201,8 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await page.getByRole('button', { name: 'English' }).click();
   await page.goto('/admin/loans');
   loanRow = page.locator('.request', { hasText: CUSTOMER.fullName });
+  await loanRow.getByRole('button', { name: 'Reject' }).click();
+  await expect(page.getByText('A reason is required.')).toBeVisible();
   await loanRow.getByPlaceholder('Say why, in a sentence').fill(LOAN_REASON);
   await loanRow.getByRole('button', { name: 'Approve' }).click();
   await expect(loanRow).toHaveCount(0);

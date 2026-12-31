@@ -40,6 +40,9 @@ public class AdminLoanService {
     public LoanDto decide(Long loanId, boolean approved, String reason) {
         CallerIdentity.requireBankWork();
         String recordedReason = reason == null || reason.isBlank() ? null : reason.trim();
+        if (!approved && recordedReason == null) {
+            throw new LoanValidationException("A rejection reason is required");
+        }
         LoanDto loan = approved ? loanService.approveLoan(loanId) : loanService.rejectLoan(loanId);
         String amount = MoneyText.amount(loan.getAmount());
         loanAuditTrail.record(loanId, loan.getCustomerId(),
