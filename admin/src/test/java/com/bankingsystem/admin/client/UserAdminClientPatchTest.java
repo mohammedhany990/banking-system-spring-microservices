@@ -7,10 +7,12 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import feign.Feign;
+import feign.codec.EncodeException;
 import feign.codec.Encoder;
 import feign.hc5.ApacheHttp5Client;
 import org.junit.jupiter.api.Test;
@@ -41,7 +43,11 @@ class UserAdminClientPatchTest {
             ObjectMapper mapper = new ObjectMapper();
             Encoder encoder = (value, bodyType, template) -> {
                 template.header("Content-Type", "application/json");
-                template.body(mapper.writeValueAsBytes(value), StandardCharsets.UTF_8);
+                try {
+                    template.body(mapper.writeValueAsBytes(value), StandardCharsets.UTF_8);
+                } catch (JsonProcessingException exception) {
+                    throw new EncodeException("Failed to encode UserStatusRequest", exception);
+                }
             };
             UserAdminClient client = Feign.builder()
                     .client(new ApacheHttp5Client())
