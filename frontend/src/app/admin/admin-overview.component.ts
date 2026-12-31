@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { TranslateService } from '../core/translate.service';
-import { AdminService, AdminAuditEntry, AdminLoan, AdminAccountApplication, AdminSummary } from '../core/admin.service';
+import { AdminService, AdminAuditEntry, AdminLoanApplication, AdminAccountApplication, AdminSummary } from '../core/admin.service';
 import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
 import { LabelPipe } from '../core/label.pipe';
@@ -41,12 +41,19 @@ import { NoticeComponent } from '../core/notice.component';
 
   <div class="panel">
     <h2>{{ 'admin.pendingLoans' | t }}</h2>
-    <div class="row-between" *ngFor="let l of pendingLoans">
-      <div>
-        <strong>{{ l.amount | money }}</strong>
-        <span class="muted"> · {{ l.termInMonths }}m · {{ l.interestRate }}% · {{ 'adm.customer' | t }} <span class="num">{{ l.customerId | acctNo }}</span> · {{ l.createdAt | localDate }}</span>
+    <div class="row-between request loan-request" *ngFor="let l of pendingLoans">
+      <div class="loan-summary">
+        <strong dir="auto">{{ l.customerName }}</strong>
+        <div class="loan-details">
+          <span>{{ l.amount | money }}</span>
+          <span>{{ l.termInMonths }}{{ 'loans.monthsShort' | t }}</span>
+          <span>{{ 'adm.interestRate' | t }}: {{ l.interestRate }}%</span>
+          <span>{{ 'common.date' | t }}: <span class="stamp">{{ l.createdAt | localDate }}</span></span>
+          <span>{{ 'adm.customer' | t }} <span class="num">{{ l.customerId | acctNo }}</span></span>
+        </div>
       </div>
-      <div>
+      <div class="loan-actions">
+        <a class="action" [routerLink]="['/admin/customers', l.customerId]">{{ 'adm.openFile' | t }}</a>
         <button class="action" (click)="approveLoan(l.id)">{{ 'admin.approve' | t }}</button>
         <a class="action" routerLink="/admin/loans">{{ 'adm.review' | t }}</a>
       </div>
@@ -75,6 +82,13 @@ import { NoticeComponent } from '../core/notice.component';
   </div>`,
   styles: [`
     :host { display: block; }
+    .loan-request { gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+    .loan-request:first-of-type { border-top: none; }
+    .loan-summary { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .loan-details, .loan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+    @media (max-width: 700px) {
+      .loan-request { align-items: flex-start; flex-direction: column; }
+    }
   `]
 })
 export class AdminOverviewComponent implements OnInit {
@@ -83,7 +97,7 @@ export class AdminOverviewComponent implements OnInit {
 
   summary: AdminSummary | null = null;
   pendingAccounts: AdminAccountApplication[] = [];
-  pendingLoans: AdminLoan[] = [];
+  pendingLoans: AdminLoanApplication[] = [];
   audit: AdminAuditEntry[] = [];
   error = '';
 

@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { AdminService, AdminCustomer, AdminCustomerFile } from '../core/admin.service';
 import { TranslatePipe } from '../core/translate.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
@@ -113,6 +114,7 @@ import { NoticeComponent } from '../core/notice.component';
 })
 export class AdminCustomersComponent implements OnInit {
   private admin = inject(AdminService);
+  private route = inject(ActivatedRoute);
 
   search = '';
   searched = false;
@@ -123,7 +125,14 @@ export class AdminCustomersComponent implements OnInit {
   error = '';
 
   ngOnInit() {
-    this.run();
+    this.route.paramMap.subscribe(params => {
+      const customerId = Number(params.get('customerId'));
+      if (Number.isSafeInteger(customerId) && customerId > 0) {
+        this.open(customerId);
+      } else {
+        this.run();
+      }
+    });
   }
 
   run() {
@@ -138,6 +147,7 @@ export class AdminCustomersComponent implements OnInit {
   open(customerId: number) {
     this.error = '';
     this.statusDone = '';
+    this.file = null;
     this.admin.customerFile(customerId).subscribe({
       next: file => this.file = file,
       error: e => this.error = errorKey(e)

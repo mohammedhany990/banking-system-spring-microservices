@@ -80,6 +80,10 @@ export interface AdminLoan {
   dueDate: string;
 }
 
+export interface AdminLoanApplication extends AdminLoan {
+  customerName: string;
+}
+
 export interface AdminMovement {
   transactionId: string;
   accountId: number;
@@ -248,8 +252,8 @@ export class AdminService {
       { approved, reason });
   }
 
-  loans(status = 'PENDING'): Observable<AdminLoan[]> {
-    return this.api.get<AdminLoan[]>(`${BASE}/loans`, { status });
+  loans(status = 'PENDING'): Observable<AdminLoanApplication[]> {
+    return this.api.get<AdminLoanApplication[]>(`${BASE}/loans`, { status });
   }
 
   decideLoan(loanId: number, approved: boolean, reason: string): Observable<AdminLoan> {

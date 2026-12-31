@@ -52,6 +52,7 @@ export const routes: Routes = [
       { path: '', component: AdminOverviewComponent },
       { path: 'requests', component: AdminRequestsComponent },
       { path: 'teller', component: AdminTellerComponent },
+      { path: 'customers/:customerId', component: AdminCustomersComponent },
       { path: 'customers', component: AdminCustomersComponent },
       { path: 'loans', component: AdminLoansComponent },
       { path: 'audit', component: AdminAuditComponent },
