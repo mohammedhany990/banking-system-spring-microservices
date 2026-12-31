@@ -1,6 +1,10 @@
 package com.bankingsystem.admin.service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 
@@ -14,6 +18,7 @@ import com.bankingsystem.admin.dto.AccountView;
 import com.bankingsystem.admin.dto.CustomerStatusRequest;
 import com.bankingsystem.admin.dto.CustomerView;
 import com.bankingsystem.admin.dto.DecisionRequest;
+import com.bankingsystem.admin.dto.LoanApplicationView;
 import com.bankingsystem.admin.dto.LoanView;
 import com.bankingsystem.admin.dto.RoleRequest;
 import com.bankingsystem.admin.dto.TellerDepositRequest;
@@ -126,9 +131,37 @@ public class AdminActions {
         return reversed;
     }
 
-    public List<LoanView> loans(String status) {
+    public List<LoanApplicationView> loans(String status) {
         AdminGate.require();
-        return data(loanAdminClient.applications(status == null || status.isBlank() ? "PENDING" : status));
+        List<LoanView> loans = data(loanAdminClient.applications(
+                status == null || status.isBlank() ? "PENDING" : status));
+        Map<Long, String> customerNames = new HashMap<>();
+        for (LoanView loan : loans) {
+            customerNames.computeIfAbsent(loan.customerId(), this::customerName);
+        }
+        return loans.stream()
+                .map(loan -> new LoanApplicationView(loan.id(), loan.customerId(), loan.accountId(), loan.amount(),
+                        loan.termInMonths(), loan.interestRate(), loan.status(), loan.createdAt(), loan.dueDate(),
+                        customerNames.get(loan.customerId())))
+                .toList();
+    }
+
+    private String customerName(Long customerId) {
+        CustomerView customer = data(customerAdminClient.find(customerId));
+        String name = Stream.of(customer.firstName(), customer.lastName())
+                .filter(value -> value != null && !value.isBlank())
+                .map(String::trim)
+                .collect(Collectors.joining(" "));
+        if (!name.isBlank()) {
+            return name;
+        }
+        if (customer.username() != null && !customer.username().isBlank()) {
+            return customer.username();
+        }
+        if (customer.email() != null && !customer.email().isBlank()) {
+            return customer.email();
+        }
+        throw new IllegalStateException("Customer name is unavailable");
     }
 
     private void record(AuthenticatedCaller actor, String eventType, String details, String reason,

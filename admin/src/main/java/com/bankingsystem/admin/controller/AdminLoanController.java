@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bankingsystem.admin.dto.DecisionRequest;
+import com.bankingsystem.admin.dto.LoanApplicationView;
 import com.bankingsystem.admin.dto.LoanView;
 import com.bankingsystem.admin.service.AdminActions;
 import com.bankingsystem.contract.ApiResponse;
@@ -27,9 +28,9 @@ public class AdminLoanController {
     private final AdminActions adminActions;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<LoanView>>> applications(
+    public ResponseEntity<ApiResponse<List<LoanApplicationView>>> applications(
             @RequestParam(defaultValue = "PENDING") String status) {
-        return ResponseEntity.ok(ApiResponse.<List<LoanView>>builder()
+        return ResponseEntity.ok(ApiResponse.<List<LoanApplicationView>>builder()
                 .success(true)
                 .message("Loan applications")
                 .data(adminActions.loans(status))

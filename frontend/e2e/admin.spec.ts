@@ -121,7 +121,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
 
   const loanApplied = await api.post('/loan-service/api/v1/loans/apply', {
     data: {
-      customerId, accountId: approved.id, amount: 5000, termInMonths: 12,
+      customerId, accountId: approved.id, amount: 40000, termInMonths: 12,
       productCode: 'PERSONAL_STARTER',
     },
     headers: { Authorization: `Bearer ${customerToken}` },
@@ -130,11 +130,43 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   expect(loanApplied.status(), 'loan application: ' + loanAppliedBody).toBe(201);
   const loanId: number = JSON.parse(loanAppliedBody).id;
 
+  await page.goto('/admin');
+  const overviewLoanRow = page.locator('.loan-request', { hasText: CUSTOMER.fullName });
+  await expect(overviewLoanRow).toHaveCount(1);
+  await expect(overviewLoanRow).toContainText('40,000.00');
+  await expect(overviewLoanRow).toContainText('12m');
+  await expect(overviewLoanRow).toContainText('Interest rate: 21.75%');
+  await expect(overviewLoanRow.locator('.stamp')).toHaveText(/\d/);
+  const overviewFileLink = overviewLoanRow.getByRole('link', { name: 'Open file' });
+  await expect(overviewFileLink).toHaveAttribute('href', `/admin/customers/${customerId}`);
+  await overviewFileLink.click();
+  await expect(page).toHaveURL(new RegExp(`/admin/customers/${customerId}$`));
+  await expect(page.getByRole('heading', { name: CUSTOMER.fullName })).toBeVisible();
+
   await page.goto('/admin/loans');
   await expect(page.getByRole('heading', { name: 'Loan applications' })).toBeVisible();
-  const loanRow = page.locator('.request',
-    { hasText: new RegExp('5,000\\.00[\\s\\S]*\\b' + customerId + '\\b') });
+  let loanRow = page.locator('.request', { hasText: CUSTOMER.fullName });
   await expect(loanRow).toHaveCount(1);
+  await expect(loanRow).toContainText('40,000.00');
+  await expect(loanRow).toContainText('12m');
+  await expect(loanRow).toContainText('Interest rate: 21.75%');
+  await expect(loanRow.locator('.loan-date')).toHaveText(/\d/);
+  const loanFileLink = loanRow.getByRole('link', { name: 'Open file' });
+  await expect(loanFileLink).toHaveAttribute('href', `/admin/customers/${customerId}`);
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await page.goto('/admin/loans');
+  await expect(page.getByRole('heading', { name: 'طلبات القروض' })).toBeVisible();
+  const arabicLoanRow = page.locator('.request', { hasText: CUSTOMER.fullName });
+  await expect(arabicLoanRow).toHaveCount(1);
+  await expect(arabicLoanRow).toContainText('معدل الفائدة');
+  const arabicFileLink = arabicLoanRow.getByRole('link', { name: 'فتح الملف' });
+  await expect(arabicFileLink).toHaveAttribute('href', `/admin/customers/${customerId}`);
+  await arabicFileLink.click();
+  await expect(page).toHaveURL(new RegExp(`/admin/customers/${customerId}$`));
+  await expect(page.getByRole('heading', { name: CUSTOMER.fullName })).toBeVisible();
+  await page.getByRole('button', { name: 'English' }).click();
+  await page.goto('/admin/loans');
+  loanRow = page.locator('.request', { hasText: CUSTOMER.fullName });
   await loanRow.getByPlaceholder('Say why, in a sentence').fill(LOAN_REASON);
   await loanRow.getByRole('button', { name: 'Approve' }).click();
   await expect(loanRow).toHaveCount(0);
