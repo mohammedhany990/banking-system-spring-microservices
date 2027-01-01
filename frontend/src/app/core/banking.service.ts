@@ -402,11 +402,6 @@ export class BankingService {
     return this.api.patch<Account>(`/account-service/api/v1/accounts/${id}/${active ? 'activate' : 'deactivate'}`);
   }
 
-  withdraw(accountId: number, amount: number, description: string, key: string): Observable<TransactionItem> {
-    return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/withdraw',
-      { accountId, amount, description }, key);
-  }
-
   transfer(fromAccountId: number, toAccountId: number, amount: number, description: string, key: string,
            confirmation?: { id: number; code: string }): Observable<TransactionItem> {
     return this.api.post<TransactionItem>('/transaction-service/api/v1/transactions/transfer',

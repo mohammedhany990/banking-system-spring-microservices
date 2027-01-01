@@ -93,6 +93,17 @@ class AdminEndpointsRefuseCustomerTokenTest {
     }
 
     @Test
+    void tellerWithdrawalsRefuseCustomerToken() throws Exception {
+        expectRefused(get("/api/v1/admin/teller/withdrawals").param("accountId", "1"));
+    }
+
+    @Test
+    void tellerWithdrawalRefusesCustomerToken() throws Exception {
+        expectRefused(json(post("/api/v1/admin/teller/withdrawals"),
+                "{\"accountId\":1,\"amount\":1,\"reference\":\"BR-1\"}"));
+    }
+
+    @Test
     void auditLogRefusesCustomerToken() throws Exception {
         expectRefused(get("/api/v1/admin/audit"));
     }

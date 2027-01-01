@@ -17,6 +17,9 @@ import com.bankingsystem.admin.dto.TellerDepositRequest;
 import com.bankingsystem.admin.dto.TellerDepositView;
 import com.bankingsystem.admin.dto.TellerPage;
 import com.bankingsystem.admin.dto.TellerReversalRequest;
+import com.bankingsystem.admin.dto.TellerWithdrawalRequest;
+import com.bankingsystem.admin.dto.TellerWithdrawalPage;
+import com.bankingsystem.admin.dto.TellerWithdrawalView;
 import com.bankingsystem.admin.dto.TreasurySnapshot;
 import com.bankingsystem.admin.service.AdminActions;
 import com.bankingsystem.admin.service.AdminGate;
@@ -51,6 +54,30 @@ public class AdminTellerController {
                 .success(true)
                 .message("Deposit posted")
                 .data(adminActions.postTellerDeposit(request, idempotencyKey))
+                .build());
+    }
+
+    @GetMapping("/withdrawals")
+    public ResponseEntity<ApiResponse<TellerWithdrawalPage>> withdrawals(
+            @RequestParam(required = false) Long accountId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        AdminGate.require();
+        return ResponseEntity.ok(ApiResponse.<TellerWithdrawalPage>builder()
+                .success(true)
+                .message("Withdrawals")
+                .data(tellerClient.withdrawals(accountId, page, size).getData())
+                .build());
+    }
+
+    @PostMapping("/withdrawals")
+    public ResponseEntity<ApiResponse<TellerWithdrawalView>> withdraw(
+            @RequestBody TellerWithdrawalRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.<TellerWithdrawalView>builder()
+                .success(true)
+                .message("Withdrawal posted")
+                .data(adminActions.postTellerWithdrawal(request, idempotencyKey))
                 .build());
     }
 

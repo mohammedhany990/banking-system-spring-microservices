@@ -134,6 +134,30 @@ export interface TellerDeposit {
   message: string | null;
 }
 
+export interface TellerWithdrawal {
+  transactionId: string;
+  accountId: number;
+  accountNumber: string | null;
+  customerId: number | null;
+  amount: number;
+  reference: string | null;
+  narration: string | null;
+  operator: string | null;
+  status: string;
+  postedAt: string;
+  entryNumber: string | null;
+  balanceAfter: number | null;
+  message: string | null;
+}
+
+export interface TellerWithdrawalPage {
+  content: TellerWithdrawal[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
 export interface TellerPage {
   content: TellerDeposit[];
   number: number;
@@ -206,6 +230,15 @@ export class AdminService {
   postTellerDeposit(deposit: { accountId: number; amount: number; source: string; reference: string; narration: string },
                     idempotencyKey: string): Observable<TellerDeposit> {
     return this.api.post<TellerDeposit>(`${BASE}/teller/deposits`, deposit, idempotencyKey);
+  }
+
+  tellerWithdrawals(accountId: number, page = 0, size = 20): Observable<TellerWithdrawalPage> {
+    return this.api.get<TellerWithdrawalPage>(`${BASE}/teller/withdrawals`, { accountId, page, size });
+  }
+
+  postTellerWithdrawal(withdrawal: { accountId: number; amount: number; reference: string; narration: string },
+                       idempotencyKey: string): Observable<TellerWithdrawal> {
+    return this.api.post<TellerWithdrawal>(`${BASE}/teller/withdrawals`, withdrawal, idempotencyKey);
   }
 
   reverseTellerDeposit(transactionId: string, reason: string): Observable<TellerDeposit> {

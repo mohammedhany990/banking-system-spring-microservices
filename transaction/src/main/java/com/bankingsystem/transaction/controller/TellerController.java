@@ -17,8 +17,11 @@ import com.bankingsystem.contract.PageResponse;
 import com.bankingsystem.transaction.dto.TellerDepositReversalRequest;
 import com.bankingsystem.transaction.dto.TellerDepositRequest;
 import com.bankingsystem.transaction.dto.TellerDepositView;
+import com.bankingsystem.transaction.dto.TellerWithdrawalRequest;
+import com.bankingsystem.transaction.dto.TellerWithdrawalView;
 import com.bankingsystem.transaction.dto.TreasurySnapshot;
 import com.bankingsystem.transaction.service.TellerDepositService;
+import com.bankingsystem.transaction.service.TellerWithdrawalService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 public class TellerController {
 
     private final TellerDepositService tellerDepositService;
+    private final TellerWithdrawalService tellerWithdrawalService;
 
     @PostMapping("/deposits")
     public ResponseEntity<ApiResponse<TellerDepositView>> deposit(
@@ -38,6 +42,29 @@ public class TellerController {
                 .success(true)
                 .message("Deposit posted")
                 .data(tellerDepositService.deposit(request, idempotencyKey))
+                .build());
+    }
+
+    @GetMapping("/withdrawals")
+    public ResponseEntity<ApiResponse<PageResponse<TellerWithdrawalView>>> withdrawals(
+            @RequestParam(required = false) Long accountId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.<PageResponse<TellerWithdrawalView>>builder()
+                .success(true)
+                .message("Withdrawals")
+                .data(tellerWithdrawalService.withdrawals(accountId, page, size))
+                .build());
+    }
+
+    @PostMapping("/withdrawals")
+    public ResponseEntity<ApiResponse<TellerWithdrawalView>> withdraw(
+            @Valid @RequestBody TellerWithdrawalRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.<TellerWithdrawalView>builder()
+                .success(true)
+                .message("Withdrawal posted")
+                .data(tellerWithdrawalService.withdraw(request, idempotencyKey))
                 .build());
     }
 

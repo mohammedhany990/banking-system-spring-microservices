@@ -31,6 +31,7 @@ import com.bankingsystem.transaction.dto.TransferConfirmationRequest;
 import com.bankingsystem.transaction.dto.TransferConfirmationResponse;
 import com.bankingsystem.transaction.dto.TransferHistoryRow;
 import com.bankingsystem.transaction.dto.UpcomingPayment;
+import com.bankingsystem.transaction.helper.CallerIdentity;
 import com.bankingsystem.transaction.service.TransferConfirmationService;
 import com.bankingsystem.transaction.service.TransferHistoryService;
 import com.bankingsystem.transaction.service.UpcomingPaymentService;
@@ -54,6 +55,7 @@ public class TransactionController {
     public ResponseEntity<ApiResponse<TransactionResponse>> withdraw(
             @Valid @RequestBody WithdrawRequest withdrawRequest,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        CallerIdentity.requireBankWork();
         return ResponseEntity.ok(ApiResponse.<TransactionResponse>builder()
                 .success(true)
                 .message("Withdrawal successful")

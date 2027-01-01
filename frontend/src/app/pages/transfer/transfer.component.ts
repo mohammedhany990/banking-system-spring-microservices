@@ -27,7 +27,6 @@ const DEAD_CODE_ERRORS = ['error.transfer_code_used', 'error.transfer_code_expir
     <h2>{{ 'transfer.new' | t }}</h2>
     <div class="tabs">
       <button class="tab" [class.on]="mode === 'transfer'" (click)="setMode('transfer')">{{ 'transfer.send' | t }}</button>
-      <button class="tab" [class.on]="mode === 'withdraw'" (click)="setMode('withdraw')">{{ 'transfer.withdraw' | t }}</button>
       <button class="tab" [class.on]="mode === 'toAccount'" (click)="setMode('toAccount')">{{ 'transfer.toAccountNumber' | t }}</button>
     </div>
 
@@ -133,7 +132,7 @@ export class TransferComponent implements OnInit {
 
   accounts: Account[] = [];
   beneficiaries: Beneficiary[] = [];
-  mode: 'transfer' | 'withdraw' | 'toAccount' = 'transfer';
+  mode: 'transfer' | 'toAccount' = 'transfer';
   limits: TransferLimits | null = null;
   scheduled: ScheduledTransfer[] = [];
   confirmation: TransferConfirmation | null = null;
@@ -170,16 +169,15 @@ export class TransferComponent implements OnInit {
 
   get valid(): boolean {
     if (!this.fromAccountId || !this.amount || this.amount <= 0) { return false; }
-    if (this.mode === 'transfer') { return !!this.toAccountId; }
     if (this.mode === 'toAccount') { return this.toAccountNumber.trim().length > 0; }
-    return true;
+    return !!this.toAccountId;
   }
 
   ngOnInit() {
     this.reload();
   }
 
-  setMode(m: 'transfer' | 'withdraw' | 'toAccount') {
+  setMode(m: 'transfer' | 'toAccount') {
     this.mode = m;
     this.doneMsg = '';
     this.error = '';
@@ -232,17 +230,15 @@ export class TransferComponent implements OnInit {
     this.doneMsg = '';
     const key = crypto.randomUUID();
     const amount = Number(this.amount);
-    const op = this.mode === 'withdraw'
-      ? this.banking.withdraw(this.fromAccountId!, amount, this.description, key)
-      : this.mode === 'toAccount'
-        ? this.banking.transferToAccount(this.fromAccountId!, this.toAccountNumber.trim(), amount, this.description, key, this.code())
-        : this.banking.transfer(this.fromAccountId!, this.toAccountId!, amount, this.description, key, this.code());
+    const op = this.mode === 'toAccount'
+      ? this.banking.transferToAccount(this.fromAccountId!, this.toAccountNumber.trim(), amount, this.description, key, this.code())
+      : this.banking.transfer(this.fromAccountId!, this.toAccountId!, amount, this.description, key, this.code());
     op.subscribe({
       next: () => {
         this.busy = false;
         this.confirmation = null;
         this.transferCode = '';
-        this.doneMsg = this.mode === 'transfer' || this.mode === 'toAccount' ? 'transfer.sent' : 'transfer.done';
+        this.doneMsg = 'transfer.sent';
         this.amount = null;
         this.description = '';
         this.reload();

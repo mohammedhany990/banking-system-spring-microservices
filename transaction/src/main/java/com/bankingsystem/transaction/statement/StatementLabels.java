@@ -45,6 +45,7 @@ final class StatementLabels {
             "teller_deposit_cash", "Cash deposit of {0} EGP at the branch",
             "teller_deposit_cheque", "Cheque deposit of {0} EGP",
             "teller_deposit_incoming_transfer", "Deposit of {0} EGP by transfer",
+            "teller_withdrawal", "Cash withdrawal of {0} EGP at the branch",
             "teller_reversal", "Reversal of {0}",
             "loan_payout", "Loan {0} paid out",
             "loan_installment", "Loan {0} installment {1}");
@@ -55,6 +56,7 @@ final class StatementLabels {
             "teller_deposit_cash", "إيداع نقدي بمبلغ {0} ج.م في الفرع",
             "teller_deposit_cheque", "إيداع بشيك بمبلغ {0} ج.م",
             "teller_deposit_incoming_transfer", "إيداع بتحويل بمبلغ {0} ج.م",
+            "teller_withdrawal", "سحب نقدي بمبلغ {0} ج.م من الفرع",
             "teller_reversal", "عكس القيد رقم {0}",
             "loan_payout", "صرف قرض رقم {0}",
             "loan_installment", "القسط رقم {1} من قرض رقم {0}");

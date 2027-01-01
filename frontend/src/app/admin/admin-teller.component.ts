@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AdminService, AdminAccount, AdminCustomer, TellerDeposit, TreasurySnapshot } from '../core/admin.service';
+import { AdminService, AdminAccount, AdminCustomer, TellerDeposit, TellerWithdrawal, TreasurySnapshot } from '../core/admin.service';
 import { TranslatePipe } from '../core/translate.pipe';
 import { LabelPipe } from '../core/label.pipe';
 import { LocalDatePipe, MoneyPipe, AccountNumberPipe } from '../core/local-format.pipe';
@@ -105,6 +105,63 @@ import { NoticeComponent } from '../core/notice.component';
         <dt>{{ 'common.date' | t }}</dt><dd class="num">{{ receipt.postedAt | localDate:'datetime' }}</dd>
       </dl>
     </div>
+  </div>
+  <div class="panel" *ngIf="account">
+    <h2>{{ 'adm.teller.withdrawalTitle' | t }}</h2>
+    <p class="muted" *ngIf="selectedCustomer">{{ 'adm.teller.postingInto' | t }}: {{ selectedCustomer }} · <span class="num">{{ account.accountNumber | acctNo }}</span> · {{ account.balance | money }}</p>
+    <p class="muted">{{ 'adm.teller.withdrawalHint' | t }}</p>
+    <div class="grid">
+      <label>{{ 'adm.teller.withdrawalAmount' | t }}
+        <input type="number" min="0.01" step="0.01" [(ngModel)]="withdrawalAmount" (ngModelChange)="withdrawalChanged()">
+      </label>
+      <label>{{ 'adm.teller.withdrawalReference' | t }}
+        <input [(ngModel)]="withdrawalReference" (ngModelChange)="withdrawalChanged()" [placeholder]="'adm.teller.withdrawalReferenceHint' | t">
+      </label>
+      <label>{{ 'adm.teller.withdrawalNarration' | t }}
+        <input [(ngModel)]="withdrawalNarration" (ngModelChange)="withdrawalChanged()">
+      </label>
+    </div>
+    <button class="action danger" (click)="withdraw()" [disabled]="withdrawing || !withdrawalValid">{{ 'adm.teller.withdrawalAction' | t }}</button>
+    <p class="error" *ngIf="withdrawalError">{{ withdrawalError | t }}</p>
+    <p class="error" *ngIf="withdrawalErrorText">{{ withdrawalErrorText }}</p>
+    <div class="receipt" *ngIf="withdrawalReceipt">
+      <div class="receipt-head">
+        <strong>{{ 'adm.teller.withdrawalPosted' | t }}</strong>
+        <span class="badge ok">{{ withdrawalReceipt.status | label:'txnStatus' }}</span>
+      </div>
+      <dl>
+        <dt>{{ 'adm.teller.entry' | t }}</dt><dd class="num">{{ withdrawalReceipt.entryNumber }}</dd>
+        <dt>{{ 'adm.teller.reference' | t }}</dt><dd class="num">{{ withdrawalReceipt.reference }}</dd>
+        <dt>{{ 'adm.amount' | t }}</dt><dd class="num">{{ withdrawalReceipt.amount | money }}</dd>
+        <dt>{{ 'adm.teller.debit' | t }}</dt><dd class="num">{{ withdrawalReceipt.accountNumber | acctNo }}</dd>
+        <dt>{{ 'adm.teller.credit' | t }}</dt><dd class="num">{{ withdrawalCashLeg }}</dd>
+        <dt>{{ 'adm.teller.newBalance' | t }}</dt><dd class="num">{{ withdrawalReceipt.balanceAfter | money }}</dd>
+        <dt>{{ 'adm.actor' | t }}</dt><dd>{{ withdrawalReceipt.operator }}</dd>
+        <dt>{{ 'common.date' | t }}</dt><dd class="num">{{ withdrawalReceipt.postedAt | localDate:'datetime' }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="panel" *ngIf="account">
+    <h2>{{ 'adm.teller.withdrawals' | t }}</h2>
+    <div class="table-scroll" *ngIf="withdrawals.length > 0"><table class="table">
+      <thead><tr>
+        <th>{{ 'common.date' | t }}</th><th>{{ 'adm.teller.reference' | t }}</th>
+        <th>{{ 'adm.amount' | t }}</th><th>{{ 'adm.status' | t }}</th>
+        <th>{{ 'adm.actor' | t }}</th><th>{{ 'adm.teller.entry' | t }}</th>
+      </tr></thead>
+      <tbody>
+        <tr *ngFor="let w of withdrawals">
+          <td class="num">{{ w.postedAt | localDate:'datetime' }}</td>
+          <td class="num">{{ w.reference }}</td>
+          <td class="num">{{ w.amount | money }}</td>
+          <td><span class="badge" [class.off]="w.status !== 'COMPLETED'">{{ w.status | label:'txnStatus' }}</span></td>
+          <td>{{ w.operator }}</td>
+          <td class="num">{{ w.entryNumber }}</td>
+        </tr>
+      </tbody>
+    </table></div>
+    <p class="muted" *ngIf="withdrawals.length === 0">{{ 'adm.teller.noWithdrawals' | t }}</p>
   </div>
 
   <div class="panel" *ngIf="treasury">
@@ -231,6 +288,15 @@ export class AdminTellerComponent implements OnInit {
   postErrorText = '';
   receipt: TellerDeposit | null = null;
   private idempotencyKey = '';
+  withdrawalAmount: number | null = null;
+  withdrawalReference = '';
+  withdrawalNarration = '';
+  withdrawing = false;
+  withdrawalError = '';
+  withdrawalErrorText = '';
+  withdrawalReceipt: TellerWithdrawal | null = null;
+  withdrawals: TellerWithdrawal[] = [];
+  private withdrawalIdempotencyKey = '';
 
   treasury: TreasurySnapshot | null = null;
   deposits: TellerDeposit[] = [];
@@ -256,6 +322,15 @@ export class AdminTellerComponent implements OnInit {
     return this.receipt.source === 'CHEQUE'
       ? 'CHEQUE-CLEARING'
       : this.receipt.source === 'INCOMING_TRANSFER' ? 'INCOMING-TRANSFER-CLEARING' : 'CASH-AT-BRANCH';
+  }
+
+  get withdrawalValid(): boolean {
+    return !!this.account && !!this.withdrawalAmount && this.withdrawalAmount > 0
+      && this.withdrawalReference.trim().length > 0;
+  }
+
+  get withdrawalCashLeg(): string {
+    return 'CASH-AT-BRANCH';
   }
 
   get creditLeg(): string {
@@ -314,6 +389,8 @@ export class AdminTellerComponent implements OnInit {
         this.customerAccounts = file.accounts;
         this.account = null;
         this.receipt = null;
+        this.withdrawalReceipt = null;
+        this.withdrawals = [];
       },
       error: e => this.findError = errorKey(e)
     });
@@ -322,15 +399,67 @@ export class AdminTellerComponent implements OnInit {
   chooseAccount(account: AdminAccount) {
     this.account = account;
     this.receipt = null;
+    this.withdrawalReceipt = null;
+    this.deposits = [];
+    this.withdrawals = [];
+    this.withdrawalError = '';
+    this.withdrawalErrorText = '';
     this.postError = '';
     this.postErrorText = '';
     this.idempotencyKey = '';
     this.reversed = '';
+    this.withdrawalAmount = null;
+    this.withdrawalReference = '';
+    this.withdrawalNarration = '';
+    this.withdrawalIdempotencyKey = '';
     this.loadDeposits();
+    this.loadWithdrawals();
   }
 
   formChanged() {
     this.idempotencyKey = '';
+  }
+
+  withdrawalChanged() {
+    this.withdrawalIdempotencyKey = '';
+    this.withdrawalError = '';
+    this.withdrawalErrorText = '';
+  }
+
+  withdraw() {
+    if (!this.withdrawalValid || this.withdrawing || !this.account) {
+      return;
+    }
+    this.withdrawing = true;
+    this.withdrawalError = '';
+    this.withdrawalErrorText = '';
+    if (!this.withdrawalIdempotencyKey) {
+      this.withdrawalIdempotencyKey = crypto.randomUUID();
+    }
+    this.admin.postTellerWithdrawal({
+      accountId: this.account.id,
+      amount: Number(this.withdrawalAmount),
+      reference: this.withdrawalReference.trim(),
+      narration: this.withdrawalNarration.trim()
+    }, this.withdrawalIdempotencyKey).subscribe({
+      next: posted => {
+        this.withdrawing = false;
+        this.withdrawalReceipt = posted;
+        this.withdrawalAmount = null;
+        this.withdrawalReference = '';
+        this.withdrawalNarration = '';
+        this.withdrawalIdempotencyKey = '';
+        this.reloadAccount();
+        this.loadDeposits();
+        this.loadWithdrawals();
+        this.loadTreasury();
+      },
+      error: e => {
+        this.withdrawing = false;
+        this.withdrawalError = errorKey(e);
+        this.withdrawalErrorText = (e && e.error && e.error.message) ? e.error.message : '';
+      }
+    });
   }
 
   post() {
@@ -432,6 +561,17 @@ export class AdminTellerComponent implements OnInit {
     this.admin.tellerDeposits(this.account.id).subscribe({
       next: page => this.deposits = page.content,
       error: e => this.reverseError = errorKey(e)
+    });
+  }
+
+  private loadWithdrawals() {
+    if (!this.account) {
+      this.withdrawals = [];
+      return;
+    }
+    this.admin.tellerWithdrawals(this.account.id).subscribe({
+      next: page => this.withdrawals = page.content,
+      error: e => this.withdrawalError = errorKey(e)
     });
   }
 

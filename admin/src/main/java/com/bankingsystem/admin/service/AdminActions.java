@@ -24,6 +24,8 @@ import com.bankingsystem.admin.dto.RoleRequest;
 import com.bankingsystem.admin.dto.TellerDepositRequest;
 import com.bankingsystem.admin.dto.TellerDepositView;
 import com.bankingsystem.admin.dto.TellerReversalRequest;
+import com.bankingsystem.admin.dto.TellerWithdrawalRequest;
+import com.bankingsystem.admin.dto.TellerWithdrawalView;
 import com.bankingsystem.admin.dto.UserStatusRequest;
 import com.bankingsystem.admin.dto.UserView;
 import com.bankingsystem.contract.ApiResponse;
@@ -119,6 +121,16 @@ public class AdminActions {
                 posted.amount() + " paid into account " + posted.accountNumber() + " from "
                         + posted.source() + ", reference " + posted.reference(),
                 request.narration(), posted.customerId(), null);
+        return posted;
+    }
+
+    public TellerWithdrawalView postTellerWithdrawal(TellerWithdrawalRequest request, String idempotencyKey) {
+        AuthenticatedCaller actor = AdminGate.require();
+        TellerWithdrawalView posted = data(tellerClient.withdraw(request, idempotencyKey));
+        record(actor, "TELLER_WITHDRAWAL_POSTED",
+                posted.amount() + " withdrawn from account " + posted.accountNumber()
+                        + ", reference " + posted.reference(),
+                request == null ? null : request.narration(), posted.customerId(), null);
         return posted;
     }
 

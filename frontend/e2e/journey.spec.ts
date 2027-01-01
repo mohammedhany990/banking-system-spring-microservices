@@ -480,7 +480,7 @@ test('complete banking journey', async ({ page }) => {
   await tellerPage.getByRole('button', { name: 'Open the account' }).click();
   await expect(tellerPage.getByRole('heading', { name: 'Post a deposit' })).toBeVisible();
   await tellerPage.getByLabel('Where the money came from').selectOption('CASH');
-  await tellerPage.getByLabel('Amount').fill('500');
+  await tellerPage.getByLabel('Amount').fill('550');
   await tellerPage.getByLabel('Reference').fill('BR-0001');
   await tellerPage.getByLabel('Narration').fill('Opening deposit at the branch');
   await tellerPage.getByRole('button', { name: 'Post the deposit' }).click();
@@ -501,10 +501,18 @@ test('complete banking journey', async ({ page }) => {
   const phoneOverflow = await tellerPage.evaluate(() =>
     document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
   expect(phoneOverflow).toBe(false);
+  await tellerPage.getByLabel('Withdrawal amount').fill('50');
+  await tellerPage.getByLabel('Withdrawal reference').fill('BR-WD-0001');
+  await tellerPage.getByLabel('Withdrawal narration').fill('Cash paid at the branch');
+  await tellerPage.getByRole('button', { name: 'Post the withdrawal' }).click();
+  const withdrawalReceipt = tellerPage.locator('.receipt').nth(1);
+  await expect(withdrawalReceipt).toBeVisible({ timeout: 30000 });
+  await expect(withdrawalReceipt).toContainText('BR-WD-0001');
+  await expect(withdrawalReceipt).toContainText('CASH-AT-BRANCH');
+  await expect(tellerPage.getByText('BR-WD-0001')).toHaveCount(2);
+  await adminShot(tellerPage, '04e-teller-withdrawal');
   await adminContext.close();
 
-  // The customer reads the same deposit: the balance moved and the row says where the money
-  // came from and against which reference.
   await page.goto(firstAcctHref!);
   await expect(page.locator('.stat-value')).toContainText('500');
   await expect(page.getByText('Cash at branch')).toBeVisible();
@@ -533,7 +541,15 @@ test('complete banking journey', async ({ page }) => {
   expect(reversal.status(), await reversal.text()).toBe(200);
 
   const customerApi = await apiAs(page);
+  const balanceBeforeBlockedWithdrawal = Number((await (await customerApi.get(
+    '/account-service/api/v1/accounts/' + acctId)).json()).data.balance);
+  const customerWithdrawal = await customerApi.post('/transaction-service/api/v1/transactions/withdraw', {
+    headers: { 'Idempotency-Key': 'customer-withdrawal-must-be-refused' },
+    data: { accountId: acctId, amount: 1 },
+  });
+  expect(customerWithdrawal.status(), await customerWithdrawal.text()).toBe(403);
   const accountNow = await (await customerApi.get('/account-service/api/v1/accounts/' + acctId)).json();
+  expect(Number(accountNow?.data?.balance)).toBe(balanceBeforeBlockedWithdrawal);
   // /statement is the CSV the customer downloads; /statement-detail is the page's own figures.
   const statementNow = await (await customerApi.get(
     '/transaction-service/api/v1/transactions/account/' + acctId + '/statement-detail')).json();
@@ -547,6 +563,7 @@ test('complete banking journey', async ({ page }) => {
   await reversalApi.dispose();
 
   await page.goto('/transfer');
+  await expect(page.getByRole('button', { name: 'Withdraw', exact: true })).toHaveCount(0);
 
   // 4. Save a beneficiary and transfer to it
   await page.getByLabel('Nickname').fill('Ahmed');
@@ -686,7 +703,8 @@ test('complete banking journey', async ({ page }) => {
   expect(csv).toContain('Opening balance,0.00');
   expect(csv).toContain('Closing balance,400.00');
   expect(csv).toContain('Date,Direction,Type,Status,Reference,Amount,Signed amount,Balance,Description');
-  expect(csv).toMatch(/IN,Deposit,Completed,[^,]+,500\.00,\+500\.00,500\.00/);
+  expect(csv).toMatch(/IN,Deposit,Completed,[^,]+,550\.00,\+550\.00,550\.00/);
+  expect(csv).toMatch(/OUT,Withdrawal,Completed,[^,]+,50\.00,-50\.00,500\.00/);
   expect(csv).toMatch(/OUT,Transfer,Completed,[^,]+,100\.00,-100\.00,400\.00/);
 
   // 5b. The history filters narrow the table, and clearing brings it back

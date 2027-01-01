@@ -157,8 +157,8 @@ say ""
 say "--- one withdrawal, sent eight times at once ---"
 fund "$ACCOUNT_A" 1000 "headroom-$RUN"
 before=$(balance_of "$A" "$ACCOUNT_A")
-directory=$(fire 8 POST /transaction-service/api/v1/transactions/withdraw "$A" \
-    "{\"accountId\":$ACCOUNT_A,\"amount\":25}" "conc-withdraw-$RUN")
+directory=$(fire 8 POST /admin-service/api/v1/admin/teller/withdrawals "$ADMIN" \
+    "{\"accountId\":$ACCOUNT_A,\"amount\":25,\"reference\":\"CONC-WD-$RUN\"}" "conc-withdraw-$RUN")
 after=$(balance_of "$A" "$ACCOUNT_A")
 accepted=$(answers "$directory" 200)
 say "codes: $(codes_of "$directory")"
@@ -215,10 +215,10 @@ say "customer B held $held, topped up to $before"
 directory=$(mktemp -d)
 seq 1 20 | xargs -P 20 -I{} sh -c "
     code=\$(curl -s -o '$directory/{}.json' -w '%{http_code}' -X POST \
-        '$GW/transaction-service/api/v1/transactions/withdraw' \
-        -H 'Authorization: Bearer $B' -H 'Content-Type: application/json' \
+        '$GW/admin-service/api/v1/admin/teller/withdrawals' \
+        -H 'Authorization: Bearer $ADMIN' -H 'Content-Type: application/json' \
         -H 'Idempotency-Key: conc-floor-$RUN-{}' \
-        -d '{\"accountId\":$ACCOUNT_B,\"amount\":10}')
+        -d '{\"accountId\":$ACCOUNT_B,\"amount\":10,\"reference\":\"CONC-FLOOR-$RUN-{}\"}')
     echo \"{}:\$code\" >> '$directory/codes'
 "
 after=$(balance_of "$B" "$ACCOUNT_B")

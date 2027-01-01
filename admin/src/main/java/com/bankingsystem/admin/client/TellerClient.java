@@ -12,6 +12,9 @@ import com.bankingsystem.admin.dto.TellerDepositRequest;
 import com.bankingsystem.admin.dto.TellerDepositView;
 import com.bankingsystem.admin.dto.TellerPage;
 import com.bankingsystem.admin.dto.TellerReversalRequest;
+import com.bankingsystem.admin.dto.TellerWithdrawalRequest;
+import com.bankingsystem.admin.dto.TellerWithdrawalPage;
+import com.bankingsystem.admin.dto.TellerWithdrawalView;
 import com.bankingsystem.admin.dto.TreasurySnapshot;
 import com.bankingsystem.contract.ApiResponse;
 
@@ -20,6 +23,14 @@ public interface TellerClient {
 
     @PostMapping("/deposits")
     ApiResponse<TellerDepositView> deposit(@RequestBody TellerDepositRequest request,
+            @RequestHeader("Idempotency-Key") String idempotencyKey);
+
+    @GetMapping("/withdrawals")
+    ApiResponse<TellerWithdrawalPage> withdrawals(@RequestParam(value = "accountId", required = false) Long accountId,
+            @RequestParam("page") int page, @RequestParam("size") int size);
+
+    @PostMapping("/withdrawals")
+    ApiResponse<TellerWithdrawalView> withdraw(@RequestBody TellerWithdrawalRequest request,
             @RequestHeader("Idempotency-Key") String idempotencyKey);
 
     @PostMapping("/deposits/{transactionId}/reversal")
