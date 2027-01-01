@@ -15,6 +15,7 @@ import com.bankingsystem.transaction.entity.TransactionStatus;
 import com.bankingsystem.transaction.entity.TransactionType;
 import com.bankingsystem.transaction.exception.ForbiddenOperationException;
 import com.bankingsystem.transaction.exception.InsufficientBalanceException;
+import com.bankingsystem.transaction.exception.AccountNotFoundException;
 import com.bankingsystem.transaction.exception.InvalidTransactionException;
 import com.bankingsystem.transaction.exception.TransferException;
 import com.bankingsystem.contract.ApiResponse;
@@ -473,11 +474,11 @@ public class TransactionService {
             ApiResponse<AccountDto> resolved = accountClient.resolveDirectory(accountNumber);
             AccountDto account = resolved == null ? null : resolved.getData();
             if (account == null) {
-                throw new InvalidTransactionException("No account matches that number");
+                throw new AccountNotFoundException("No account matches that number");
             }
             return account;
         } catch (FeignException.NotFound e) {
-            throw new InvalidTransactionException("No account matches that number");
+            throw new AccountNotFoundException("No account matches that number");
         }
     }
 

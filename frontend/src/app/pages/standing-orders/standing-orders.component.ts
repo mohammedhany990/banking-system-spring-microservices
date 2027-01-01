@@ -27,14 +27,13 @@ import { DateFieldComponent } from '../../core/date-field.component';
         </select>
       </label>
       <label>{{ 'so.toAccount' | t }}
-        <select [(ngModel)]="toAccountId">
-          <optgroup *ngIf="destinationBeneficiaries.length" [label]="'so.beneficiaries' | t">
-            <option *ngFor="let b of destinationBeneficiaries" [ngValue]="b.accountId">{{ b.nickname }} · {{ b.accountNumber | acctNo }}</option>
-          </optgroup>
-          <optgroup *ngIf="destinationAccounts.length" [label]="'so.yourAccounts' | t">
-            <option *ngFor="let a of destinationAccounts" [ngValue]="a.id">{{ a.accountType | label:'accountType' }} · {{ a.accountNumber | acctNo }}</option>
-          </optgroup>
-        </select>
+        <input [(ngModel)]="destinationNumber" [attr.list]="'standing-order-destinations'" inputmode="numeric" autocomplete="off">
+        <datalist id="standing-order-destinations">
+          <option *ngFor="let b of destinationBeneficiaries" [value]="b.accountNumber"
+            [label]="b.nickname + ' · ' + b.accountNumber"></option>
+          <option *ngFor="let a of destinationAccounts" [value]="a.accountNumber"
+            [label]="(a.accountType | label:'accountType') + ' · ' + a.accountNumber"></option>
+        </datalist>
       </label>
     </div>
     <div class="form-row">
@@ -89,7 +88,7 @@ export class StandingOrdersComponent implements OnInit {
   beneficiaries: Beneficiary[] = [];
   orders: StandingOrder[] = [];
   fromAccountId: number | null = null;
-  toAccountId: number | null = null;
+  destinationNumber = '';
   amount: number | null = null;
   frequency = 'MONTHLY';
   firstDate = '';
@@ -109,15 +108,8 @@ export class StandingOrdersComponent implements OnInit {
     return this.activeAccounts.filter(a => a.id !== this.fromAccountId);
   }
 
-  get destinationNumber(): string {
-    const saved = this.beneficiaries.find(b => b.accountId === this.toAccountId);
-    if (saved) { return saved.accountNumber; }
-    const own = this.accounts.find(a => a.id === this.toAccountId);
-    return own ? own.accountNumber : '';
-  }
-
   get valid(): boolean {
-    return !!(this.fromAccountId && this.toAccountId && this.amount && this.amount > 0 && this.firstDate);
+    return !!(this.fromAccountId && this.destinationNumber.trim() && this.amount && this.amount > 0 && this.firstDate);
   }
 
   ngOnInit() {
@@ -136,7 +128,7 @@ export class StandingOrdersComponent implements OnInit {
   create() {
     this.error = '';
     this.created = false;
-    this.banking.createStandingOrder(this.fromAccountId!, this.toAccountId, this.destinationNumber,
+    this.banking.createStandingOrder(this.fromAccountId!, null, this.destinationNumber.trim(),
       Number(this.amount), this.description, this.frequency, this.firstDate).subscribe({
       next: () => { this.created = true; this.load(); },
       error: e => this.error = errorKey(e)
