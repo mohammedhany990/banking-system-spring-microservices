@@ -324,7 +324,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await page.getByRole('button', { name: 'Sign out' }).click();
   await signInCustomer(page, CUSTOMER.email, CUSTOMER.password);
   await page.goto('/loans');
-  await expect(page.getByRole('heading', { name: 'Loans' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Loans', exact: true })).toBeVisible();
   const customerLoanViews = page.getByRole('group', { name: 'Loan view' });
   await expect(customerLoanViews.getByRole('button', { name: 'My loans' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.panel').filter({ hasText: '12,000.00' })).toHaveCount(0);
@@ -333,7 +333,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(customerRejectedLoan).toContainText(LOAN_REJECTION_REASON);
   await shot(page, 'customer-rejected-loans');
   await page.getByRole('button', { name: 'العربية' }).click();
-  await expect(page.getByRole('heading', { name: 'القروض' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'القروض', exact: true })).toBeVisible();
   const arabicLoanViews = page.getByRole('group', { name: 'عرض القروض' });
   await arabicLoanViews.getByRole('button', { name: 'قروضي' }).click();
   await arabicLoanViews.getByRole('button', { name: 'الطلبات المرفوضة' }).click();
