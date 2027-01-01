@@ -48,9 +48,9 @@ class AdminActionsLoanQueueTest {
 
     @Test
     void loanQueueIncludesCustomerNamesAndOnlyReadsEachCustomerOnce() {
-        LoanView first = loan(41L, 7L);
-        LoanView second = loan(42L, 7L);
-        when(loanAdminClient.applications("PENDING")).thenReturn(ApiResponse.<List<LoanView>>builder()
+        LoanView first = loan(41L, 7L, "REJECTED", null);
+        LoanView second = loan(42L, 7L, "REJECTED", "Debt-to-income ratio exceeds the bank limit");
+        when(loanAdminClient.applications("REJECTED")).thenReturn(ApiResponse.<List<LoanView>>builder()
                 .success(true)
                 .data(List.of(first, second))
                 .build());
@@ -60,7 +60,7 @@ class AdminActionsLoanQueueTest {
                         "omar@example.com", null, null, true, "ACTIVE", null))
                 .build());
 
-        List<LoanApplicationView> result = adminActions.loans("PENDING");
+        List<LoanApplicationView> result = adminActions.loans("REJECTED");
 
         assertEquals(2, result.size());
         assertEquals("Omar Khaled Hassan", result.get(0).customerName());
@@ -68,11 +68,12 @@ class AdminActionsLoanQueueTest {
         assertEquals(new BigDecimal("40000.00"), result.get(0).amount());
         assertEquals(12, result.get(0).termInMonths());
         assertEquals(21.75, result.get(0).interestRate(), 0.001);
+        assertEquals("Debt-to-income ratio exceeds the bank limit", result.get(1).rejectionReason());
         verify(customerAdminClient, times(1)).find(7L);
     }
 
-    private LoanView loan(Long id, Long customerId) {
+    private LoanView loan(Long id, Long customerId, String status, String rejectionReason) {
         return new LoanView(id, customerId, 18L, new BigDecimal("40000.00"), 12, 21.75,
-                "PENDING", LocalDate.of(2026, 12, 31), LocalDate.of(2028, 12, 31));
+                status, rejectionReason, LocalDate.of(2026, 12, 31), LocalDate.of(2028, 12, 31));
     }
 }

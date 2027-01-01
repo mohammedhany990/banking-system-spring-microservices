@@ -141,8 +141,8 @@ public class AdminActions {
         }
         return loans.stream()
                 .map(loan -> new LoanApplicationView(loan.id(), loan.customerId(), loan.accountId(), loan.amount(),
-                        loan.termInMonths(), loan.interestRate(), loan.status(), loan.createdAt(), loan.dueDate(),
-                        customerNames.get(loan.customerId())))
+                        loan.termInMonths(), loan.interestRate(), loan.status(), loan.rejectionReason(), loan.createdAt(),
+                        loan.dueDate(), customerNames.get(loan.customerId())))
                 .toList();
     }
 
