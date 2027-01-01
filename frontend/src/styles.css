@@ -336,6 +336,26 @@ select {
 /* ---------- app shell ---------- */
 .shell { min-height: 100vh; }
 .layout { display: flex; min-height: 100vh; }
+.layout.customer-loans {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.layout.customer-loans .main {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.layout.customer-loans .topbar {
+  position: relative;
+  top: auto;
+}
+.layout.customer-loans .content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 
 .sidebar {
   width: 250px;

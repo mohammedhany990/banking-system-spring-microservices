@@ -13,7 +13,7 @@ import { ThemeService } from '../core/theme.service';
   standalone: true,
   imports: [CommonModule, RouterModule, TranslatePipe],
   template: `
-  <div class="layout" [class.menu-open]="menuOpen">
+  <div class="layout" [class.menu-open]="menuOpen" [class.customer-loans]="isLoansPage">
     <aside class="sidebar">
       <div class="sidebar-inner">
       <div class="sidebar-brand">
@@ -140,6 +140,7 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   profile: UserProfile | null = null;
   menuOpen = false;
+  isLoansPage = false;
   unread = 0;
 
   get initials(): string {
@@ -154,6 +155,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.isLoansPage = this.router.url.split('?')[0] === '/loans';
     this.auth.loadProfile().subscribe({
       next: p => this.profile = p,
       error: () => this.router.navigate(['/login'])
@@ -163,7 +165,10 @@ export class ShellComponent implements OnInit, OnDestroy {
     // and once a minute in between rather than only when the shell is built.
     this.router.events
       .pipe(filter(event => event instanceof NavigationEnd))
-      .subscribe(() => this.refreshUnread());
+      .subscribe(event => {
+        this.isLoansPage = (event as NavigationEnd).urlAfterRedirects.split('?')[0] === '/loans';
+        this.refreshUnread();
+      });
     this.unreadTimer = setInterval(() => this.refreshUnread(), 60000);
   }
 
