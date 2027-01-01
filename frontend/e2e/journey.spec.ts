@@ -481,8 +481,8 @@ test('complete banking journey', async ({ page }) => {
   await expect(tellerPage.getByRole('heading', { name: 'Post a deposit' })).toBeVisible();
   await tellerPage.getByLabel('Where the money came from').selectOption('CASH');
   await tellerPage.getByLabel('Amount', { exact: true }).fill('550');
-  await tellerPage.getByLabel('Reference').fill('BR-0001');
-  await tellerPage.getByLabel('Narration').fill('Opening deposit at the branch');
+  await tellerPage.getByLabel('Reference', { exact: true }).fill('BR-0001');
+  await tellerPage.getByLabel('Narration', { exact: true }).fill('Opening deposit at the branch');
   await tellerPage.getByRole('button', { name: 'Post the deposit' }).click();
   const receipt = tellerPage.locator('.receipt');
   await expect(receipt).toBeVisible({ timeout: 30000 });
