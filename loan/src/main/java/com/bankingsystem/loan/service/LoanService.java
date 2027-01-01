@@ -175,6 +175,7 @@ public class LoanService {
         if (Boolean.TRUE.equals(installment.getIsPaid())) {
             throw new LoanValidationException("Installment " + repaymentId + " is already paid");
         }
+        requirePaymentInOrder(loanId, repaymentId);
         AccountDto account = requireAccount(accountId, loan.getCustomerId());
         if (!account.isActive()) {
             throw new LoanValidationException("Account " + account.getAccountNumber()
@@ -334,6 +335,17 @@ public class LoanService {
             return response.getData();
         } catch (FeignException e) {
             throw new PaymentUnavailableException("The payout did not go through, so the loan stays under review");
+        }
+    }
+
+    private void requirePaymentInOrder(Long loanId, Long repaymentId) {
+        LoanRepayment next = loanRepaymentRepository.findByLoanIdOrderByDueDateAsc(loanId).stream()
+                .filter(row -> !Boolean.TRUE.equals(row.getIsPaid()))
+                .findFirst()
+                .orElse(null);
+        if (next == null || !Objects.equals(next.getId(), repaymentId)) {
+            throw new LoanValidationException(
+                    "Installments must be paid in due-date order, starting with the earliest unpaid installment");
         }
     }
 

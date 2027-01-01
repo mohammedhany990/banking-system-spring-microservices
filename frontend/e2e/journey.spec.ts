@@ -1689,8 +1689,16 @@ test('complete banking journey', async ({ page }) => {
   const dueDates = schedule.map((row: { dueDate: string }) => row.dueDate);
   expect([...dueDates].sort()).toEqual(dueDates);
   const firstInstallment = schedule[0];
+  const secondInstallment = schedule[1];
   expect(firstInstallment.status).toBe('PENDING');
+  expect(firstInstallment.dueDate).toBeGreaterThan(bankDate());
   expect(Number(firstInstallment.amountPaid)).toBe(0);
+  const beforeSkippedPayment = await accountBalance(lifeApi, savings.id);
+  const skippedInstallment = await lifeApi.post(
+    '/loan-service/api/v1/loans/' + loan.id + '/repayments/' + secondInstallment.repaymentId + '/pay',
+    { data: { accountId: savings.id } });
+  expect(skippedInstallment.status()).toBe(422);
+  expect(await accountBalance(lifeApi, savings.id)).toBe(beforeSkippedPayment);
 
   // the current account cannot cover an installment, so the bank refuses before it moves money
   const refusedRepayment = await lifeApi.post(
@@ -1710,12 +1718,15 @@ test('complete banking journey', async ({ page }) => {
   await expect(installmentRows).toHaveCount(12);
   await expect(installmentRows.first()).toContainText(/\d+\.\d{2}/);
   await expect(installmentRows.first()).toContainText('Not paid');
+  await expect(installmentRows.nth(1).getByRole('button', { name: 'Repay' })).toBeDisabled();
+  await expect(installmentRows.nth(1)).toContainText('Pay the previous installment first.');
   await shot(page, '16-loan-schedule');
 
   await selectAccount(activeLoan.getByLabel('Repay from'), savings.accountNumber);
   await installmentRows.first().getByRole('button', { name: 'Repay' }).click();
   await expect(activeLoan.getByText('Installment paid.')).toBeVisible();
   await expect(activeLoan).toContainText('1 / 12');
+  await expect(installmentRows.nth(1).getByRole('button', { name: 'Repay' })).toBeEnabled();
 
   const scheduleAfterPay = await (await lifeApi.get(
     '/loan-service/api/v1/loans/' + loan.id + '/repayment-schedule')).json();

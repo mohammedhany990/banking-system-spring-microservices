@@ -122,6 +122,7 @@ import { NoticeComponent } from '../../core/notice.component';
       </div>
       <app-notice kind="success" *ngIf="repayMessage">{{ repayMessage | t }}</app-notice>
       <app-notice kind="error" *ngIf="scheduleError">{{ scheduleError | t }}</app-notice>
+      <p class="muted small-text" *ngIf="hasUnpaid">{{ 'loans.payInOrder' | t }}</p>
       <table class="table" *ngIf="schedule.length > 0">
         <thead><tr>
           <th>#</th>
@@ -136,7 +137,9 @@ import { NoticeComponent } from '../../core/notice.component';
             <td>{{ s.dueDate | localDate }}</td>
             <td>{{ s.amountDue | money }}</td>
             <td><span class="badge" [class.off]="s.status === 'OVERDUE'" [class.muted]="s.status !== 'PAID' && s.status !== 'OVERDUE'">{{ s.status | label:'repaymentStatus' }}</span></td>
-            <td><button class="link" *ngIf="s.status !== 'PAID'" (click)="repay(l, s)" [disabled]="paying">{{ 'loans.repay' | t }}</button></td>
+            <td><button class="link" *ngIf="s.status !== 'PAID'" (click)="repay(l, s)"
+              [disabled]="paying || !isNextUnpaidInstallment(s)">{{ 'loans.repay' | t }}</button>
+              <small class="muted small-text" *ngIf="s.status !== 'PAID' && !isNextUnpaidInstallment(s)">{{ 'loans.payPreviousFirst' | t }}</small></td>
           </tr>
         </tbody>
       </table>
@@ -316,6 +319,10 @@ export class LoansComponent implements OnInit {
     if (!next) { return; }
     const covering = this.activeAccounts.find(account => Number(account.balance) >= Number(next.amountDue));
     if (covering) { this.repayAccountId = covering.id; }
+  }
+
+  isNextUnpaidInstallment(installment: RepaymentScheduleEntry): boolean {
+    return this.schedule.find(entry => entry.status !== 'PAID')?.repaymentId === installment.repaymentId;
   }
 
   repay(loan: Loan, installment: RepaymentScheduleEntry) {
