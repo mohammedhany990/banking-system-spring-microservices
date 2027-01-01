@@ -1697,7 +1697,8 @@ test('complete banking journey', async ({ page }) => {
   const skippedInstallment = await lifeApi.post(
     '/loan-service/api/v1/loans/' + loan.id + '/repayments/' + secondInstallment.repaymentId + '/pay',
     { data: { accountId: savings.id } });
-  expect(skippedInstallment.status()).toBe(422);
+  expect(skippedInstallment.status()).toBe(400);
+  expect((await skippedInstallment.json()).code).toBe('LOAN_INVALID');
   expect(await accountBalance(lifeApi, savings.id)).toBe(beforeSkippedPayment);
 
   // the current account cannot cover an installment, so the bank refuses before it moves money
