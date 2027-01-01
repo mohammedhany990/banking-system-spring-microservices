@@ -18,12 +18,15 @@ import com.bankingsystem.contract.ApiResponse;
 import com.bankingsystem.loan.dto.CreateLoanRequest;
 import com.bankingsystem.loan.dto.LoanDto;
 import com.bankingsystem.loan.dto.LoanProductDto;
+import com.bankingsystem.loan.dto.LoanRejectionRequest;
 import com.bankingsystem.loan.dto.LoanRepaymentDto;
 import com.bankingsystem.loan.dto.PayInstallmentRequest;
 import com.bankingsystem.loan.dto.RepaymentScheduleDto;
 import com.bankingsystem.loan.helper.LoanCalculator;
+import com.bankingsystem.loan.service.AdminLoanService;
 import com.bankingsystem.loan.service.LoanService;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -32,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 public class LoanController {
 
     private final LoanService loanService;
+    private final AdminLoanService adminLoanService;
 
     @GetMapping("/products")
     public ResponseEntity<List<LoanProductDto>> getLoanProducts() {
@@ -69,8 +73,9 @@ public class LoanController {
     }
 
     @PutMapping("/{loanId}/reject")
-    public ResponseEntity<LoanDto> rejectLoan(@PathVariable Long loanId) {
-        return ResponseEntity.ok(loanService.rejectLoan(loanId));
+    public ResponseEntity<LoanDto> rejectLoan(@PathVariable Long loanId,
+            @Valid @RequestBody LoanRejectionRequest request) {
+        return ResponseEntity.ok(adminLoanService.decide(loanId, false, request.getReason()));
     }
 
     @PutMapping("/{loanId}/cancel")

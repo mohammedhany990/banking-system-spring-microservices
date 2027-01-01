@@ -632,8 +632,8 @@ export class BankingService {
     return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/approve`, {});
   }
 
-  adminRejectLoan(loanId: number): Observable<Loan> {
-    return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/reject`, {});
+  adminRejectLoan(loanId: number, reason: string): Observable<Loan> {
+    return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/reject`, { reason });
   }
 
   notifications(): Observable<AppNotification[]> {

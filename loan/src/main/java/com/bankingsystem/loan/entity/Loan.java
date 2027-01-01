@@ -3,6 +3,7 @@ package com.bankingsystem.loan.entity;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -39,6 +40,9 @@ public class Loan {
 
     @Enumerated(EnumType.STRING)
     private LoanStatus status;
+
+    @Column(name = "rejection_reason", length = 500)
+    private String rejectionReason;
 
     private LocalDate createdAt;
     private LocalDate dueDate;

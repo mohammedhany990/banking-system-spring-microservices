@@ -43,7 +43,7 @@ public class AdminLoanService {
         if (!approved && recordedReason == null) {
             throw new LoanValidationException("A rejection reason is required");
         }
-        LoanDto loan = approved ? loanService.approveLoan(loanId) : loanService.rejectLoan(loanId);
+        LoanDto loan = approved ? loanService.approveLoan(loanId) : loanService.rejectLoan(loanId, recordedReason);
         String amount = MoneyText.amount(loan.getAmount());
         loanAuditTrail.record(loanId, loan.getCustomerId(),
                 approved ? "LOAN_APPROVED" : "LOAN_REJECTED",
