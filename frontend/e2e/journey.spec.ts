@@ -1721,6 +1721,7 @@ test('complete banking journey', async ({ page }) => {
   await expect(installmentRows.first()).toContainText('Not paid');
   await expect(installmentRows.nth(1).getByRole('button', { name: 'Repay' })).toBeDisabled();
   await expect(installmentRows.nth(1)).toContainText('Pay the previous installment first.');
+  await installmentRows.nth(1).scrollIntoViewIfNeeded();
   await shot(page, '16-loan-schedule');
 
   await selectAccount(activeLoan.getByLabel('Repay from'), savings.accountNumber);
