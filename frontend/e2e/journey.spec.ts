@@ -1534,7 +1534,7 @@ test('complete banking journey', async ({ page }) => {
 
   // A run that cannot pay keeps the order and says why on the card, and the customer is told.
   const today = bankDate(0);
-  await page.getByLabel('To account').selectOption({ label: `Landlord · ${landlordNumber}` });
+  await page.getByLabel('To account').fill(landlordNumber);
   await page.getByLabel('Amount').fill('1000');
   await page.getByLabel('Frequency').selectOption('MONTHLY');
   await page.getByLabel('First execution date').fill(shownDate(today));
