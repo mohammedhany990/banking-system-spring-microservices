@@ -1691,7 +1691,7 @@ test('complete banking journey', async ({ page }) => {
   const firstInstallment = schedule[0];
   const secondInstallment = schedule[1];
   expect(firstInstallment.status).toBe('PENDING');
-  expect(firstInstallment.dueDate).toBeGreaterThan(bankDate());
+  expect(firstInstallment.dueDate > bankDate()).toBe(true);
   expect(Number(firstInstallment.amountPaid)).toBe(0);
   const beforeSkippedPayment = await accountBalance(lifeApi, savings.id);
   const skippedInstallment = await lifeApi.post(
