@@ -27,7 +27,11 @@ class InternalCallFilterTest {
     }
 
     private AuthenticatedCaller callWith(InternalCallFilter filter, String suppliedToken) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/customers/1");
+        return callWith(filter, suppliedToken, "/api/v1/customers/1");
+    }
+
+    private AuthenticatedCaller callWith(InternalCallFilter filter, String suppliedToken, String path) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         if (suppliedToken != null) {
             request.addHeader(InternalCall.HEADER, suppliedToken);
         }
@@ -64,7 +68,18 @@ class InternalCallFilterTest {
     }
 
     @Test
-    void aPersonIsNeverTurnedIntoTheBank() throws Exception {
+    void aValidSecretOnAnInternalPathIdentifiesTheBank() throws Exception {
+        CallerContext.set(new AuthenticatedCaller("journey", 1L, 7L, "CUSTOMER"));
+
+        AuthenticatedCaller caller = callWith(new InternalCallFilter(new InternalCallToken(SECRET)), SECRET,
+                "/api/v1/internal/transactions/withdraw");
+
+        assertEquals(InternalCall.ROLE, caller.role());
+        assertNull(caller.customerId());
+    }
+
+    @Test
+    void aPersonIsNeverTurnedIntoTheBankOnAnOrdinaryPath() throws Exception {
         CallerContext.set(new AuthenticatedCaller("journey", 1L, 7L, "CUSTOMER"));
 
         AuthenticatedCaller caller = callWith(new InternalCallFilter(new InternalCallToken(SECRET)), SECRET);

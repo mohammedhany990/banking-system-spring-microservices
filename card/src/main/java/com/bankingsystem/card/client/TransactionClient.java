@@ -12,7 +12,7 @@ import com.bankingsystem.contract.ApiResponse;
 @FeignClient(name = "transaction-service")
 public interface TransactionClient {
 
-    @PostMapping("/api/v1/transactions/withdraw")
+    @PostMapping("/api/v1/internal/transactions/withdraw")
     ApiResponse<TransactionResponse> withdraw(@RequestBody WithdrawRequest withdrawRequest,
             @RequestHeader("Idempotency-Key") String idempotencyKey);
 }

@@ -47,6 +47,9 @@ class WorldPolicyTest {
         assertThat(WorldPolicy.refuses(CUSTOMER, "/user-service/api/v1/internal/customers/4/email")).isTrue();
         assertThat(WorldPolicy.refuses(OPERATOR, "/user-service/api/v1/internal/customers/4/email")).isTrue();
         assertThat(WorldPolicy.refuses(SERVICE, "/user-service/api/v1/internal/customers/4/email")).isFalse();
+        assertThat(WorldPolicy.refuses(CUSTOMER, "/transaction-service/api/v1/internal/transactions/withdraw")).isTrue();
+        assertThat(WorldPolicy.refuses(OPERATOR, "/transaction-service/api/v1/internal/transactions/withdraw")).isTrue();
+        assertThat(WorldPolicy.refuses(SERVICE, "/transaction-service/api/v1/internal/transactions/withdraw")).isFalse();
     }
 
     @Test
