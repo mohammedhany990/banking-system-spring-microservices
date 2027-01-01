@@ -1,14 +1,14 @@
 {
   "business_service_list": "account, admin, card, customer, loan, notification, transaction, user",
   "business_services": 8,
-  "controllers": 34,
+  "controllers": 35,
   "databases": 7,
-  "endpoints": 173,
-  "java_tests": 389,
-  "migrations": 44,
+  "endpoints": 178,
+  "java_tests": 401,
+  "migrations": 45,
   "platform_list": "api-gateway, config-server, eureka-server",
   "platform_processes": 3,
-  "screens": 29,
+  "screens": 30,
   "tables": 30,
-  "test_classes": 78
+  "test_classes": 84
 }
