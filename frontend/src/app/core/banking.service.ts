@@ -255,7 +255,6 @@ export interface Loan {
   productCode: string;
   productName: string;
   status: string;
-  rejectionReason: string | null;
   createdAt: string;
   dueDate: string;
   disbursedAt: string | null;
@@ -633,8 +632,8 @@ export class BankingService {
     return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/approve`, {});
   }
 
-  adminRejectLoan(loanId: number, reason: string): Observable<Loan> {
-    return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/reject`, { reason });
+  adminRejectLoan(loanId: number): Observable<Loan> {
+    return this.http.put<Loan>(`${API}/loan-service/api/v1/loans/${loanId}/reject`, {});
   }
 
   notifications(): Observable<AppNotification[]> {

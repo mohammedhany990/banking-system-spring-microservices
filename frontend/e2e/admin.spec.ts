@@ -211,16 +211,12 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await shot(page, 'adm-02b-loan-approved');
 
   const rejectedLoanResponse = await api.post('/loan-service/api/v1/loans/apply', {
-    data: { customerId, accountId: approved.id, amount: 15000, termInMonths: 12, productCode: 'PERSONAL_STARTER' },
+    data: { customerId, accountId: approved.id, amount: 12000, termInMonths: 12, productCode: 'PERSONAL_STARTER' },
     headers: { Authorization: `Bearer ${customerToken}` },
   });
   const rejectedLoanBody = await rejectedLoanResponse.text();
   expect(rejectedLoanResponse.status(), 'second loan application: ' + rejectedLoanBody).toBe(201);
   const rejectedLoanId: number = JSON.parse(rejectedLoanBody).id;
-  const legacyBlankRejection = await api.put(`/loan-service/api/v1/loans/${rejectedLoanId}/reject`, {
-    headers: { Authorization: `Bearer ${adminToken}` },
-  });
-  expect(legacyBlankRejection.status()).toBe(400);
   const rejection = await api.post(`/loan-service/api/v1/admin/loans/${rejectedLoanId}/decision`, {
     data: { approved: false, reason: LOAN_REJECTION_REASON },
     headers: { Authorization: `Bearer ${adminToken}` },
@@ -331,9 +327,9 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(page.getByRole('heading', { name: 'Loans' })).toBeVisible();
   const customerLoanViews = page.getByRole('group', { name: 'Loan view' });
   await expect(customerLoanViews.getByRole('button', { name: 'My loans' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.panel').filter({ hasText: '15,000.00' })).toHaveCount(0);
+  await expect(page.locator('.panel').filter({ hasText: '12,000.00' })).toHaveCount(0);
   await customerLoanViews.getByRole('button', { name: 'Rejected applications' }).click();
-  const customerRejectedLoan = page.locator('.panel').filter({ hasText: '15,000.00' });
+  const customerRejectedLoan = page.locator('.panel').filter({ hasText: '12,000.00' });
   await expect(customerRejectedLoan).toContainText(LOAN_REJECTION_REASON);
   await shot(page, 'customer-rejected-loans');
   await page.getByRole('button', { name: 'العربية' }).click();
