@@ -50,6 +50,7 @@ public class AdminLoanService {
                 (approved ? "Approved loan " : "Rejected loan ") + loanId + " for " + amount,
                 approved ? "loan_approved" : "loan_rejected",
                 String.valueOf(loanId), amount, recordedReason);
+        loan.setRejectionReason(approved ? null : recordedReason);
         return loan;
     }
 }

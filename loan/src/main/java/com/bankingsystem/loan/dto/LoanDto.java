@@ -22,6 +22,7 @@ public class LoanDto {
     private String productCode;
     private String productName;
     private String status;
+    private String rejectionReason;
     private LocalDate createdAt;
     private LocalDate dueDate;
     private LocalDate disbursedAt;

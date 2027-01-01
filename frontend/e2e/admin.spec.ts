@@ -17,6 +17,7 @@ const CUSTOMER = {
 const ADMIN = { email: 'admin@admin.com', password: process.env.ADMIN_PASSWORD || '12345678' };
 const APPROVAL_REASON = 'Salary certificate checked';
 const LOAN_REASON = 'Income verified for the loan';
+const LOAN_REJECTION_REASON = 'Debt-to-income ratio exceeds the bank limit';
 const FREEZE_REASON = 'Suspected fraud reported by the customer';
 
 async function shot(page: Page, name: string) {
@@ -209,6 +210,35 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   await expect(loanRow).toHaveCount(0);
   await shot(page, 'adm-02b-loan-approved');
 
+  const rejectedLoanResponse = await api.post('/loan-service/api/v1/loans/apply', {
+    data: { customerId, accountId: approved.id, amount: 15000, termInMonths: 12, productCode: 'PERSONAL_STARTER' },
+    headers: { Authorization: `Bearer ${customerToken}` },
+  });
+  const rejectedLoanBody = await rejectedLoanResponse.text();
+  expect(rejectedLoanResponse.status(), 'second loan application: ' + rejectedLoanBody).toBe(201);
+  const rejectedLoanId: number = JSON.parse(rejectedLoanBody).id;
+  const legacyBlankRejection = await api.put(`/loan-service/api/v1/loans/${rejectedLoanId}/reject`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  expect(legacyBlankRejection.status()).toBe(400);
+  const rejection = await api.post(`/loan-service/api/v1/admin/loans/${rejectedLoanId}/decision`, {
+    data: { approved: false, reason: LOAN_REJECTION_REASON },
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  expect(rejection.status(), 'loan rejection: ' + (await rejection.text())).toBe(200);
+  await page.goto('/admin/loans');
+  const rejectedFilter = page.getByRole('group', { name: 'Show applications' });
+  const rejectedList = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' && url.pathname.endsWith('/admin/loans')
+      && url.searchParams.get('status') === 'REJECTED';
+  });
+  await rejectedFilter.getByRole('button', { name: 'Rejected' }).click();
+  await rejectedList;
+  const rejectedRow = page.locator('.request', { hasText: CUSTOMER.fullName });
+  await expect(rejectedRow).toContainText(LOAN_REJECTION_REASON);
+  await shot(page, 'adm-02c-loan-rejected');
+
   // The customer file, and freezing them with a reason.
   await page.locator('.admin-nav a', { hasText: 'Customers' }).click();
   await page.getByPlaceholder('Name or email').fill(CUSTOMER.email);
@@ -297,6 +327,21 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   // A customer cannot reach the admin area at all.
   await page.getByRole('button', { name: 'Sign out' }).click();
   await signInCustomer(page, CUSTOMER.email, CUSTOMER.password);
+  await page.goto('/loans');
+  await expect(page.getByRole('heading', { name: 'Loans' })).toBeVisible();
+  const customerLoanViews = page.getByRole('group', { name: 'Loan view' });
+  await expect(customerLoanViews.getByRole('button', { name: 'My loans' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.panel').filter({ hasText: '15,000.00' })).toHaveCount(0);
+  await customerLoanViews.getByRole('button', { name: 'Rejected applications' }).click();
+  const customerRejectedLoan = page.locator('.panel').filter({ hasText: '15,000.00' });
+  await expect(customerRejectedLoan).toContainText(LOAN_REJECTION_REASON);
+  await shot(page, 'customer-rejected-loans');
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(page.getByRole('heading', { name: 'القروض' })).toBeVisible();
+  const arabicLoanViews = page.getByRole('group', { name: 'عرض القروض' });
+  await arabicLoanViews.getByRole('button', { name: 'قروضي' }).click();
+  await arabicLoanViews.getByRole('button', { name: 'الطلبات المرفوضة' }).click();
+  await expect(page.locator('.panel').filter({ hasText: LOAN_REJECTION_REASON })).toContainText('سبب الرفض');
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/$/);
 });

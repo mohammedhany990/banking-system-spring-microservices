@@ -76,6 +76,7 @@ export interface AdminLoan {
   termInMonths: number;
   interestRate: number;
   status: string;
+  rejectionReason: string | null;
   createdAt: string;
   dueDate: string;
 }

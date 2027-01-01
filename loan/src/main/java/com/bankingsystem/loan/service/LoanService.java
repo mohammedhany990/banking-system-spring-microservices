@@ -41,6 +41,7 @@ import com.bankingsystem.loan.helper.LoanCalculator;
 import com.bankingsystem.loan.helper.LoanMapper;
 import com.bankingsystem.loan.helper.LoanProducts;
 import com.bankingsystem.loan.helper.LoanStatusPolicy;
+import com.bankingsystem.loan.repository.LoanAuditEventRepository;
 import com.bankingsystem.loan.repository.LoanProductRepository;
 import com.bankingsystem.loan.repository.LoanRepaymentRepository;
 import com.bankingsystem.loan.repository.LoanRepository;
@@ -53,6 +54,7 @@ import lombok.RequiredArgsConstructor;
 public class LoanService {
 
     private final LoanRepository loanRepository;
+    private final LoanAuditEventRepository loanAuditEventRepository;
 
     private final LoanRepaymentRepository loanRepaymentRepository;
 
@@ -197,7 +199,7 @@ public class LoanService {
     public LoanDto getLoanById(Long loanId) {
         Loan loan = requireLoan(loanId);
         CallerIdentity.requireOwnership(loan.getCustomerId());
-        return dto(loan, refreshStatus(loan));
+        return dto(loan, refreshStatus(loan), rejectionReason(loan.getId()));
     }
 
     @Transactional
@@ -210,8 +212,10 @@ public class LoanService {
         Map<Long, List<LoanRepayment>> schedules = loanRepaymentRepository
                 .findByLoanIdInOrderByDueDateAsc(loans.stream().map(Loan::getId).toList()).stream()
                 .collect(Collectors.groupingBy(LoanRepayment::getLoanId));
+        Map<Long, String> rejectionReasons = rejectionReasons(loans);
         return loans.stream()
-                .map(loan -> dto(loan, refreshStatus(loan, schedules.getOrDefault(loan.getId(), List.of()))))
+                .map(loan -> dto(loan, refreshStatus(loan, schedules.getOrDefault(loan.getId(), List.of())),
+                        rejectionReasons.get(loan.getId())))
                 .toList();
     }
 
@@ -292,8 +296,10 @@ public class LoanService {
         Map<Long, List<LoanRepayment>> schedules = loanRepaymentRepository
                 .findByLoanIdInOrderByDueDateAsc(loans.stream().map(Loan::getId).toList()).stream()
                 .collect(Collectors.groupingBy(LoanRepayment::getLoanId));
+        Map<Long, String> rejectionReasons = rejectionReasons(loans);
         return loans.stream()
-                .map(loan -> dto(loan, refreshStatus(loan, schedules.getOrDefault(loan.getId(), List.of()))))
+                .map(loan -> dto(loan, refreshStatus(loan, schedules.getOrDefault(loan.getId(), List.of())),
+                        rejectionReasons.get(loan.getId())))
                 .toList();
     }
 
@@ -388,6 +394,10 @@ public class LoanService {
     }
 
     private LoanDto dto(Loan loan, List<LoanRepayment> schedule) {
+        return dto(loan, schedule, null);
+    }
+
+    private LoanDto dto(Loan loan, List<LoanRepayment> schedule, String rejectionReason) {
         LoanCalculator.LoanQuote quote = quoteOrEmpty(loan);
         BigDecimal repaid = schedule.stream()
                 .map(LoanRepayment::getAmountPaid)
@@ -419,6 +429,7 @@ public class LoanService {
                 .productCode(loan.getProductCode())
                 .productName(loan.getProductName())
                 .status(loan.getStatus() == null ? null : loan.getStatus().name())
+                .rejectionReason(rejectionReason)
                 .createdAt(loan.getCreatedAt())
                 .dueDate(loan.getDueDate())
                 .disbursedAt(loan.getDisbursedAt())
@@ -434,6 +445,28 @@ public class LoanService {
                 .installmentsTotal(schedule.isEmpty() ? loan.getTermInMonths() : schedule.size())
                 .nextDueDate(nextDueDate)
                 .build();
+    }
+
+    private String rejectionReason(Long loanId) {
+        return loanAuditEventRepository.findByLoanIdInAndActionOrderByOccurredAtDescIdDesc(
+                        List.of(loanId), "LOAN_REJECTED").stream()
+                .map(event -> event.getReason())
+                .filter(reason -> reason != null && !reason.isBlank())
+                .findFirst()
+                .orElse(null);
+    }
+
+    private Map<Long, String> rejectionReasons(List<Loan> loans) {
+        if (loans.isEmpty()) {
+            return Map.of();
+        }
+        return loanAuditEventRepository.findByLoanIdInAndActionOrderByOccurredAtDescIdDesc(
+                        loans.stream().map(Loan::getId).toList(), "LOAN_REJECTED").stream()
+                .filter(event -> event.getReason() != null && !event.getReason().isBlank())
+                .collect(Collectors.toMap(
+                        event -> event.getLoanId(),
+                        event -> event.getReason(),
+                        (first, later) -> first));
     }
 
     private LoanCalculator.LoanQuote quoteOrEmpty(Loan loan) {

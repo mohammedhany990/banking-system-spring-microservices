@@ -41,8 +41,9 @@ type LoanApplicationFilter = 'PENDING' | 'ACTIVE' | 'REJECTED';
           <span class="badge" [class.ok]="l.status === 'APPROVED'" [class.off]="l.status === 'REJECTED'">{{ l.status | label:'loanStatus' }}</span>
         </div>
       </div>
+      <p class="muted" *ngIf="l.status === 'REJECTED' && l.rejectionReason">{{ 'loans.rejectionReason' | t }}: {{ l.rejectionReason }}</p>
       <div *ngIf="l.status === 'PENDING'" class="decision">
-        <label>{{ 'adm.reason' | t }}<input [(ngModel)]="reasons[l.id]" [name]="'reason' + l.id" [placeholder]="'adm.reasonHint' | t"></label>
+        <label>{{ 'adm.reason' | t }}<input [(ngModel)]="reasons[l.id]" [name]="'reason' + l.id" [placeholder]="'adm.reasonHint' | t" maxlength="500"></label>
         <div class="decision-actions">
           <button class="action" (click)="decide(l.id, true)">{{ 'admin.approve' | t }}</button>
           <button class="action danger" (click)="decide(l.id, false)">{{ 'admin.reject' | t }}</button>

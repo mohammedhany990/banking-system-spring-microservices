@@ -82,7 +82,15 @@ import { NoticeComponent } from '../../core/notice.component';
     <app-problem-reference></app-problem-reference>
   </div>
 
-  <div class="panel" *ngFor="let l of loans">
+  <div class="panel">
+    <div class="row-actions" role="group" [attr.aria-label]="'loans.viewLabel' | t">
+      <button type="button" class="action" [class.filter-active]="loanView === 'CURRENT'" [attr.aria-pressed]="loanView === 'CURRENT'" (click)="loanView = 'CURRENT'">{{ 'loans.currentView' | t }}</button>
+      <button type="button" class="action" [class.filter-active]="loanView === 'REJECTED'" [attr.aria-pressed]="loanView === 'REJECTED'" (click)="loanView = 'REJECTED'">{{ 'loans.rejectedView' | t }}</button>
+    </div>
+    <p class="muted" *ngIf="displayedLoans.length === 0">{{ loanView === 'REJECTED' ? ('loans.noRejected' | t) : ('loans.noCurrent' | t) }}</p>
+  </div>
+
+  <div class="panel" *ngFor="let l of displayedLoans">
     <div class="row-between">
       <div>
         <strong>{{ l.amount | money }}</strong>
@@ -96,6 +104,7 @@ import { NoticeComponent } from '../../core/notice.component';
         <button class="link danger" *ngIf="l.status === 'PENDING'" (click)="cancel(l)">{{ 'common.cancel' | t }}</button>
       </div>
     </div>
+    <p class="muted" *ngIf="l.status === 'REJECTED' && l.rejectionReason">{{ 'loans.rejectionReason' | t }}: {{ l.rejectionReason }}</p>
     <div class="stat-row">
       <div class="stat-card"><div class="stat-label">{{ 'loans.monthly' | t }}</div><div class="stat-value small">{{ l.monthlyPayment | money }}</div></div>
       <div class="stat-card"><div class="stat-label">{{ 'loans.outstanding' | t }}</div><div class="stat-value small">{{ l.outstandingBalance | money }}</div></div>
@@ -134,7 +143,7 @@ import { NoticeComponent } from '../../core/notice.component';
       <p class="muted" *ngIf="schedule.length === 0 && !scheduleError">{{ 'loans.noSchedule' | t }}</p>
     </div>
   </div>
-  <p class="muted" *ngIf="loans.length === 0">{{ 'common.none' | t }}</p>`
+`
 })
 export class LoansComponent implements OnInit {
   private auth = inject(AuthService);
@@ -169,6 +178,7 @@ export class LoansComponent implements OnInit {
   scheduleLoanId: number | null = null;
   schedule: RepaymentScheduleEntry[] = [];
   scheduleError = '';
+  loanView: 'CURRENT' | 'REJECTED' = 'CURRENT';
   repayAccountId: number | null = null;
   repayMessage = '';
   paying = false;
@@ -176,6 +186,12 @@ export class LoansComponent implements OnInit {
 
   get activeAccounts(): Account[] {
     return this.accounts.filter(a => a.active);
+  }
+
+  get displayedLoans(): Loan[] {
+    return this.loans.filter(loan => this.loanView === 'REJECTED'
+      ? loan.status === 'REJECTED'
+      : loan.status !== 'REJECTED');
   }
 
   get applyValid(): boolean {
