@@ -122,6 +122,15 @@ test('admin: approve an account request, freeze the customer, see the audit', as
   expect(approved.active).toBe(true);
   expect(approved.balance).toBe(0);
 
+  const initialLoanQueue = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET' && url.pathname.endsWith('/admin/loans')
+      && url.searchParams.get('status') === 'PENDING' && response.status() === 200;
+  });
+  await page.goto('/admin/loans');
+  await initialLoanQueue;
+  await expect(page.locator('.request', { hasText: CUSTOMER.fullName })).toHaveCount(0);
+
   const loanApplied = await api.post('/loan-service/api/v1/loans/apply', {
     data: {
       customerId, accountId: approved.id, amount: 40000, termInMonths: 12,
@@ -137,6 +146,7 @@ test('admin: approve an account request, freeze the customer, see the audit', as
     headers: { Authorization: `Bearer ${adminToken}` },
   });
   expect(blankRejection.status()).toBe(400);
+  await expect(page.locator('.request', { hasText: CUSTOMER.fullName })).toHaveCount(1, { timeout: 30000 });
 
   await page.goto('/admin');
   const overviewLoanRow = page.locator('.loan-request', { hasText: CUSTOMER.fullName });

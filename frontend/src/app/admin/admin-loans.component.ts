@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -67,8 +67,14 @@ type LoanApplicationFilter = 'PENDING' | 'ACTIVE' | 'REJECTED';
     }
   `]
 })
-export class AdminLoansComponent implements OnInit {
+export class AdminLoansComponent implements OnInit, OnDestroy {
   private admin = inject(AdminService);
+  private refreshTimer?: ReturnType<typeof setInterval>;
+  private loading = false;
+  private reloadAfterCurrentRequest = false;
+  private refreshWhenVisible = () => {
+    if (document.visibilityState === 'visible') this.load();
+  };
 
   applicationFilter: LoanApplicationFilter = 'PENDING';
   loans: AdminLoanApplication[] = [];
@@ -77,14 +83,40 @@ export class AdminLoansComponent implements OnInit {
 
   ngOnInit() {
     this.load();
+    this.refreshTimer = setInterval(this.refreshWhenVisible, 15000);
+    document.addEventListener('visibilitychange', this.refreshWhenVisible);
+  }
+
+  ngOnDestroy() {
+    if (this.refreshTimer) clearInterval(this.refreshTimer);
+    document.removeEventListener('visibilitychange', this.refreshWhenVisible);
   }
 
   load() {
+    if (this.loading) {
+      this.reloadAfterCurrentRequest = true;
+      return;
+    }
+    this.loading = true;
     this.error = '';
     this.admin.loans(this.applicationFilter).subscribe({
-      next: list => this.loans = list,
-      error: e => this.error = errorKey(e)
+      next: list => {
+        this.loans = list;
+        this.finishLoad();
+      },
+      error: e => {
+        this.error = errorKey(e);
+        this.finishLoad();
+      }
     });
+  }
+
+  private finishLoad() {
+    this.loading = false;
+    if (this.reloadAfterCurrentRequest) {
+      this.reloadAfterCurrentRequest = false;
+      this.load();
+    }
   }
 
   setApplicationFilter(filter: LoanApplicationFilter) {
